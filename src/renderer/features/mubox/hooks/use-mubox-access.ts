@@ -14,8 +14,6 @@ export interface MuboxAccess {
     isSupported: boolean;
 }
 
-const COVER_SESSION_MS = 3 * 60 * 60 * 1000;
-
 /**
  * UI gate only: mubox enforces the real rule (ADR-0008). Any signed-in user may download and edit;
  * deleting, the trash and "Try now" are admin only.
@@ -40,21 +38,4 @@ export const useMuboxAccess = (): MuboxAccess => {
     const isAdmin = me?.auth ? me.admin : Boolean(server?.isAdmin);
 
     return { isAdmin: isSupported && isAdmin, isSupported };
-};
-
-/**
- * Keeps mubox's cover cookie fresh: covers are plain <img> requests that can not send the token
- * header, so mubox gives an 8-hour cookie instead. Renewed every 3 hours while the app is open.
- */
-export const useMuboxCoverSession = () => {
-    const { isSupported } = useMuboxAccess();
-
-    useQuery({
-        enabled: isSupported,
-        queryFn: () => muboxFetch<{ ok: boolean }>('/auth/session', { method: 'POST' }),
-        queryKey: muboxKeys.session(),
-        refetchInterval: COVER_SESSION_MS,
-        retry: false,
-        staleTime: COVER_SESSION_MS,
-    });
 };

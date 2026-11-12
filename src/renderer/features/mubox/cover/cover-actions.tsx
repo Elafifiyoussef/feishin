@@ -14,10 +14,10 @@ import {
     uploadTrackCover,
 } from '/@/renderer/features/mubox/api/mubox-api';
 import { afterMuboxChange } from '/@/renderer/features/mubox/batch/after-change';
-import { getMuboxApiBase } from '/@/renderer/features/mubox/constants';
 import { CropArea, CropExport } from '/@/renderer/features/mubox/cover/crop-area';
+import { useMuboxCoverSrc } from '/@/renderer/features/mubox/hooks/use-mubox-cover';
 import '/@/renderer/features/mubox/i18n/register';
-import { bumpCoverVersion, useCoverVersion } from '/@/renderer/features/mubox/lib/cover-version';
+import { bumpCoverVersion } from '/@/renderer/features/mubox/lib/cover-version';
 import { Button } from '/@/shared/components/button/button';
 import { Icon } from '/@/shared/components/icon/icon';
 import { toast } from '/@/shared/components/toast/toast';
@@ -52,7 +52,6 @@ const CoverEditor = ({
     const queryClient = useQueryClient();
     const input = useRef<HTMLInputElement>(null);
     const exportCrop = useRef<CropExport | null>(null);
-    const version = useCoverVersion(target.videoId ?? '');
     const [file, setFile] = useState<File | null>(null);
     const [fileUrl, setFileUrl] = useState<null | string>(null);
     const [problem, setProblem] = useState('');
@@ -69,9 +68,7 @@ const CoverEditor = ({
     }, [file]);
 
     // the editor starts from the current cover; a chosen image replaces it
-    const currentCover = target.videoId
-        ? `${getMuboxApiBase()}/tracks/${encodeURIComponent(target.videoId)}/cover${version ? `?v=${version}` : ''}`
-        : null;
+    const { src: currentCover } = useMuboxCoverSrc(target.videoId);
     const src = fileUrl ?? currentCover;
 
     const pick = (event: ChangeEvent<HTMLInputElement>) => {

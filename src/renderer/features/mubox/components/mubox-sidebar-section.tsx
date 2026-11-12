@@ -2,10 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router';
 
 import { muboxNavItems } from '/@/renderer/features/mubox/components/mubox-nav-items';
-import {
-    useMuboxAccess,
-    useMuboxCoverSession,
-} from '/@/renderer/features/mubox/hooks/use-mubox-access';
+import { useMuboxAccess } from '/@/renderer/features/mubox/hooks/use-mubox-access';
 import { useMuboxServerProbe } from '/@/renderer/features/mubox/hooks/use-mubox-probe';
 import {
     OfflineCollapsedEntry,
@@ -40,8 +37,6 @@ interface MuboxSidebarSectionProps {
 export const MuboxSidebarSection = ({ variant = 'expanded' }: MuboxSidebarSectionProps) => {
     const { t } = useTranslation();
     const items = useVisibleMuboxItems();
-    // the sidebar is always mounted, so it keeps the cover cookie fresh for every mubox page
-    useMuboxCoverSession();
     // servers saved before the connect flow have no mubox address yet: find it (desktop app)
     useMuboxServerProbe();
     // the mubox pages talk to the server: grey them out while the offline library is on

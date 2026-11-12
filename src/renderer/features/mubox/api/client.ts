@@ -106,3 +106,26 @@ export async function muboxFetch<T>(path: string, options: MuboxRequestOptions =
     }
     throw new MuboxError('http', response.status, detail, fields);
 }
+
+/** GET a file (an image) with the sign-in header. Throws a MuboxError like muboxFetch does. */
+export async function muboxFetchBlob(
+    path: string,
+    query?: MuboxRequestOptions['query'],
+    signal?: AbortSignal,
+): Promise<Blob> {
+    let response: Response;
+    try {
+        response = await fetch(buildUrl(path, query), { headers: getAuthHeader(), signal });
+    } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') throw error;
+        throw new MuboxError('unreachable', 0, 'mubox is not reachable');
+    }
+    if (!response.ok) {
+        throw new MuboxError(
+            response.status === 401 ? 'unauthorized' : 'http',
+            response.status,
+            response.statusText,
+        );
+    }
+    return response.blob();
+}
