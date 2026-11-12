@@ -66,7 +66,8 @@
     gap: var(--theme-spacing-md);
     align-items: center;
     justify-content: space-between;
-    font-weight: 500;
+    font-size: var(--theme-font-size-md);
+    font-weight: 600;
 }
 
 .handover-grid {
@@ -74,6 +75,8 @@
     grid-template-columns: max-content minmax(0, 1fr);
     gap: var(--theme-spacing-xs) var(--theme-spacing-lg);
     margin: 0;
+    font-size: var(--theme-font-size-md);
+    line-height: 1.5;
 }
 
 .handover-grid dt {
@@ -88,7 +91,7 @@
 
 .secret {
     font-family: monospace;
-    font-size: var(--theme-font-size-lg);
+    font-size: inherit;
     font-weight: 600;
     letter-spacing: 0.05em;
 }
