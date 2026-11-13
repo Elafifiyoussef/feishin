@@ -27,8 +27,7 @@ import { toast } from '/@/shared/components/toast/toast';
  * the editor starts from (for an album, its first mubox song; none when it has no mubox songs).
  */
 export type CoverTarget =
-    | { album: string; kind: 'album'; videoId?: string }
-    | { kind: 'track'; videoId: string };
+    { album: string; kind: 'album'; videoId?: string } | { kind: 'track'; videoId: string };
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const ACCEPT = 'image/jpeg,image/png,image/webp';

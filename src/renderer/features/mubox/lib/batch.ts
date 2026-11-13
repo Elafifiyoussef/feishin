@@ -15,13 +15,7 @@ export type BatchAction =
     | { type: 'single' };
 
 export type BatchActionKey =
-    | 'album'
-    | 'artist'
-    | 'clear'
-    | 'date'
-    | 'delete'
-    | 'playlist'
-    | 'single';
+    'album' | 'artist' | 'clear' | 'date' | 'delete' | 'playlist' | 'single';
 
 /** Actions that need no input run their preview straight away. */
 export const isAutoAction = (key: BatchActionKey) =>
