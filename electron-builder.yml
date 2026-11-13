@@ -1,5 +1,5 @@
-appId: org.jeffvli.feishin
-productName: Feishin
+appId: app.mubox.desktop
+productName: mubox
 artifactName: ${productName}-${version}-${os}-${arch}.${ext}
 electronVersion: 43.8.7
 directories:
@@ -11,21 +11,23 @@ extraResources:
     - assets/**
 asarUnpack:
     - resources/**
+# Windows only for now (ADR-0011): a per-user NSIS installer, x64. Mac and Linux blocks below stay for later.
 win:
     target:
-        - target: zip
-          arch:
-              - x64
-              - arm64
         - target: nsis
           arch:
               - x64
-              - arm64
     icon: assets/icons/icon.ico
 
 nsis:
+    # adds the "also delete my data" page to the uninstaller
+    include: build/installer.nsh
+    artifactName: ${productName}-Setup-${version}.${ext}
     allowToChangeInstallationDirectory: true
     oneClick: false
+    perMachine: false
+    # uninstalling removes the program, never the settings folder (saved servers, kept offline songs)
+    deleteAppDataOnUninstall: false
     shortcutName: ${productName}
     uninstallDisplayName: ${productName}
     createDesktopShortcut: always
@@ -69,9 +71,10 @@ toolsets:
 
 npmRebuild: false
 afterAllArtifactBuild: scripts/after-all-artifact-build.mjs
+# Updates come only from this fork's own releases, never from upstream Feishin (which has no mubox features).
 publish:
     provider: github
-    owner: jeffvli
+    owner: Elafifiyoussef
     repo: feishin
     channel: latest
     releaseType: draft

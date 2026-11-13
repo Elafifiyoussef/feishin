@@ -61,7 +61,8 @@ export const UpdateSettings = memo(() => {
             description: t('setting.releaseChannel', {
                 context: 'description',
             }),
-            isHidden: disableAutoUpdates(),
+            // one channel only: this fork's own releases
+            isHidden: true,
             title: t('setting.releaseChannel'),
         },
         {

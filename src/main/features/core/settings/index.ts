@@ -15,6 +15,7 @@ import { promises as fs, watch as fsWatch } from 'fs';
 import path from 'path';
 
 import log from '/@/main/logger';
+import { migrateUserData } from '/@/main/migrate-user-data';
 import { Platform, type TitleTheme } from '/@/shared/types/types';
 
 const getFrame = () => {
@@ -33,6 +34,9 @@ const getFrame = () => {
 };
 
 const isDevelopment = process.env.NODE_ENV === 'development';
+
+// the first launch of mubox copies the old Feishin settings folder (before the store reads it)
+if (!isDevelopment) migrateUserData();
 
 const defaultUserDataPath = app.getPath('userData');
 const storePath = isDevelopment

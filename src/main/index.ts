@@ -6,6 +6,7 @@ import {
     BrowserWindow,
     BrowserWindowConstructorOptions,
     desktopCapturer,
+    dialog,
     globalShortcut,
     ipcMain,
     Menu,
@@ -44,6 +45,8 @@ import {
 } from '/@/main/utils/window-bounds';
 import { PlayerRepeat, PlayerStatus, PlayerType, TitleTheme } from '/@/shared/types/types';
 
+// Upstream Feishin's nightly (alpha) bucket is not ours: with no endpoint the alpha channel is off
+// and every channel falls back to this fork's GitHub releases.
 const ALPHA_UPDATER_CONFIG: {
     bucket: string;
     channel: string;
@@ -52,12 +55,12 @@ const ALPHA_UPDATER_CONFIG: {
 } = {
     bucket: '',
     channel: 'alpha',
-    endpoint: 'https://feishin-nightly-bucket.jeffvli.org',
+    endpoint: '',
     provider: 's3',
 };
 
 const GITHUB_UPDATER_CONFIG = {
-    owner: 'jeffvli',
+    owner: 'Elafifiyoussef',
     provider: 'github' as const,
     repo: 'feishin',
 };
@@ -68,7 +71,7 @@ class AppUpdater {
     constructor() {
         const effectiveChannel = store.get('release_channel') as string;
         log.info('Effective update channel:', effectiveChannel);
-        if (effectiveChannel === 'alpha') {
+        if (effectiveChannel === 'alpha' && ALPHA_UPDATER_CONFIG.endpoint) {
             checkAllChannelsAndGetBest().then(({ result, updater: updaterInstance }) => {
                 attachUpdaterMilestoneLogs(updaterInstance);
 
@@ -121,7 +124,11 @@ class AppUpdater {
                 })
                 .catch((err) => log.error('Check for updates failed', err));
         } else {
-            autoUpdater.checkForUpdatesAndNotify();
+            // download in the background; attachUpdaterMilestoneLogs asks before restarting
+            autoUpdater.autoDownload = true;
+            autoUpdater
+                .checkForUpdates()
+                .catch((err) => log.error('Check for updates failed', err));
         }
     }
 }
@@ -150,6 +157,7 @@ function attachUpdaterMilestoneLogs(updater: UpdaterInstance): void {
 
     updater.on('update-downloaded', (info) => {
         log.info('Updater download complete', { version: info.version });
+        if (!isMacOS()) promptRestartForUpdate(updater, info.version);
     });
 
     updater.on('error', (error) => {
@@ -240,13 +248,13 @@ function configureAndGetUpdater(): UpdaterInstance {
 
     const effectiveChannel = store.get('release_channel') as string;
 
-    if (effectiveChannel === 'alpha') {
+    if (effectiveChannel === 'alpha' && ALPHA_UPDATER_CONFIG.endpoint) {
         return createAlphaUpdaterInstance();
     }
 
     autoUpdater.logger = autoUpdaterLogInterface;
     autoUpdater.autoInstallOnAppQuit = true;
-    autoUpdater.autoRunAppAfterInstall = true;
+    autoUpdater.autoRunAppAfterInstall = false;
 
     if (effectiveChannel === 'beta') {
         autoUpdater.channel = 'beta';
@@ -255,7 +263,8 @@ function configureAndGetUpdater(): UpdaterInstance {
         autoUpdater.disableDifferentialDownload = true;
     } else {
         autoUpdater.channel = 'latest';
-        autoUpdater.allowDowngrade = false;
+        // every installer stays on the Releases page: going back to an older one is allowed
+        autoUpdater.allowDowngrade = true;
         autoUpdater.allowPrerelease = false;
     }
 
@@ -277,7 +286,8 @@ function configureAutoUpdaterForChannel(channel: 'beta' | 'latest'): void {
         autoUpdater.disableDifferentialDownload = true;
     } else {
         autoUpdater.channel = 'latest';
-        autoUpdater.allowDowngrade = false;
+        // every installer stays on the Releases page: going back to an older one is allowed
+        autoUpdater.allowDowngrade = true;
         autoUpdater.allowPrerelease = false;
     }
 }
@@ -339,6 +349,30 @@ function createGithubUpdaterInstance(
     }
 
     return updater;
+}
+
+/**
+ * An update is downloaded: ask whether to restart now. It never restarts on its own; "later" installs
+ * it when the app is closed the next time, and the settings folder is never touched by an update.
+ */
+function promptRestartForUpdate(updater: UpdaterInstance, version: string): void {
+    const window = getMainWindow();
+    const options = {
+        buttons: ['Restart now', 'Later'],
+        cancelId: 1,
+        defaultId: 0,
+        detail: 'Restart now to install it, or choose Later: it installs the next time you close the app.',
+        message: `mubox ${version} is ready to install.`,
+        noLink: true,
+        title: 'Update ready',
+        type: 'question' as const,
+    };
+    const choice = window ? dialog.showMessageBox(window, options) : dialog.showMessageBox(options);
+    choice
+        .then(({ response }) => {
+            if (response === 0) updater.quitAndInstall(false, true);
+        })
+        .catch((err) => log.error('Update prompt failed', err));
 }
 
 protocol.registerSchemesAsPrivileged([
@@ -611,7 +645,7 @@ const createTray = () => {
         });
     }
 
-    tray.setToolTip('Feishin');
+    tray.setToolTip('mubox');
     tray.setContextMenu(contextMenu);
 };
 
@@ -852,7 +886,7 @@ async function createWindow(first = true): Promise<void> {
     });
 
     if (isWindows()) {
-        app.setAppUserModelId('org.jeffvli.feishin');
+        app.setAppUserModelId('app.mubox.desktop');
     }
 
     menuBuilder = new MenuBuilder(mainWindow, showMainWindow);
