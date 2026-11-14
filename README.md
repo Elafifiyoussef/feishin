@@ -225,3 +225,5 @@ This project uses [Weblate](https://hosted.weblate.org/projects/feishin/) for tr
 ## License
 
 [GNU General Public License v3.0 ©](https://github.com/jeffvli/feishin/blob/dev/LICENSE)
+
+The Windows desktop app includes an unmodified [Navidrome](https://github.com/navidrome/navidrome) binary (GPL-3.0) for the local library; its license and source link are in `resources/navidrome/`.

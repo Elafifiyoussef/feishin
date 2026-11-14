@@ -9,6 +9,9 @@ files:
     - 'package.json'
 extraResources:
     - assets/**
+    # the bundled Navidrome of the local library ("My music"); fetch it first: pnpm fetch:navidrome
+    - from: resources/navidrome
+      to: navidrome
 asarUnpack:
     - resources/**
 # Windows only for now (ADR-0011): a per-user NSIS installer, x64. Mac and Linux blocks below stay for later.
