@@ -86,6 +86,8 @@ export type ServerListItem = {
     features?: ServerFeatures;
     id: string;
     isAdmin?: boolean;
+    /** The library the desktop app runs itself on this PC (mubox as a local app). */
+    isLocal?: boolean;
     /** Full URL of the mubox backend (`<address>/mubox`), set when the server was added by a mubox address. */
     muboxUrl?: string;
     musicFolderId?: string[];

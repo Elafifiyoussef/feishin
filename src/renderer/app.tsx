@@ -16,6 +16,8 @@ import { useFullscreenAutoOpen } from '/@/renderer/hooks/use-fullscreen-auto-ope
 import { useFullscreenToggle } from '/@/renderer/hooks/use-fullscreen-toggle';
 import { useNativeMenuSync } from '/@/renderer/hooks/use-native-menu-sync';
 import { useSyncSettingsToMain } from '/@/renderer/hooks/use-sync-settings-to-main';
+import { LocalAppGate } from '/@/renderer/features/local-library/components/local-app-gate';
+import { isLocalApp } from '/@/renderer/features/local-library/local-app';
 import { AppRouter } from '/@/renderer/router/app-router';
 import {
     useCssSettings,
@@ -98,8 +100,19 @@ const AppShell = memo(function AppShell() {
             />
             <WebAudioContext.Provider value={webAudioProvider}>
                 <PlayerProvider>
-                    <AudioPlayers />
-                    <AppRouter />
+                    {isLocalApp ? (
+                        // the player waits too: the saved queue streams from the library, which is
+                        // not running yet while the app starts
+                        <LocalAppGate>
+                            <AudioPlayers />
+                            <AppRouter />
+                        </LocalAppGate>
+                    ) : (
+                        <>
+                            <AudioPlayers />
+                            <AppRouter />
+                        </>
+                    )}
                 </PlayerProvider>
             </WebAudioContext.Provider>
             <Suspense fallback={null}>

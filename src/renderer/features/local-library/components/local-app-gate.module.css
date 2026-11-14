@@ -1,0 +1,38 @@
+.page {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100vw;
+    height: 100vh;
+    color: var(--theme-colors-foreground);
+    background: var(--theme-colors-background);
+}
+
+/* the window has no title bar of its own here: the top strip moves it */
+.drag-bar {
+    position: fixed;
+    top: 0;
+    right: 0;
+    left: 0;
+    height: 2rem;
+    -webkit-app-region: drag;
+}
+
+.card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--theme-spacing-lg);
+    width: min(32rem, calc(100vw - 2 * var(--theme-spacing-xl)));
+    padding: var(--theme-spacing-xl);
+    background: var(--theme-colors-surface);
+    border: 1px solid var(--theme-colors-border);
+    border-radius: var(--theme-radius-md);
+}
+
+.mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.25rem;
+    height: 1.25rem;
+}

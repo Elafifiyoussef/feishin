@@ -1,5 +1,6 @@
 import './autodiscover';
 import './dlna';
+import './local-library';
 import './custom-themes';
 import './lyrics';
 import './mubox';

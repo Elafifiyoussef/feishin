@@ -28,6 +28,12 @@ import path, { join } from 'path';
 import semver from 'semver';
 
 import packageJson from '../../package.json';
+import {
+    cancelQuitAfterDownloads,
+    getLocalAppOrigin,
+    isDownloading,
+    quitAfterDownloads,
+} from './features/core/local-library';
 import { disableMediaKeys, enableMediaKeys } from './features/core/player/media-keys';
 import { shutdownServer } from './features/core/remote';
 import { store } from './features/core/settings';
@@ -497,6 +503,7 @@ const hideMainWindowToTray = () => {
 };
 
 export const showMainWindow = () => {
+    cancelQuitAfterDownloads(); // the user is back: no quiet quit after the downloads
     if (!mainWindow || mainWindow.isDestroyed()) {
         void createWindow(false);
         return;
@@ -868,6 +875,15 @@ async function createWindow(first = true): Promise<void> {
             event.preventDefault();
             log.info('Main window hidden to tray');
             hideMainWindowToTray();
+        } else if (!exitFromTray && !forceQuit && isDownloading()) {
+            // the local app: a running download finishes in the tray, then the app quits
+            // (Quit in the tray menu quits at once)
+            event.preventDefault();
+            hideMainWindowToTray();
+            quitAfterDownloads(() => {
+                exitFromTray = true;
+                app.quit();
+            });
         }
 
         if (forceQuit) {
@@ -944,8 +960,13 @@ async function createWindow(first = true): Promise<void> {
 
     // HMR for renderer base on electron-vite cli.
     // Load the remote URL for development or the local html file for production.
+    // The local app (Windows) serves its pages from its own 127.0.0.1 address, next to /mubox and
+    // /navidrome (see features/core/local-library/gateway.ts).
+    const localOrigin = await getLocalAppOrigin();
     if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
         mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL']);
+    } else if (localOrigin) {
+        mainWindow.loadURL(`${localOrigin}/index.html`);
     } else {
         mainWindow.loadFile(join(__dirname, '../renderer/index.html'));
     }
