@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { ALBUM_ARTIST_TABLE_COLUMNS } from '/@/renderer/components/item-list/item-table-list/default-columns';
+import { DownloadedFilter } from '/@/renderer/features/offline/components/downloaded-filter';
 import { sharedQueries } from '/@/renderer/features/shared/api/shared-api';
 import { ListConfigMenu } from '/@/renderer/features/shared/components/list-config-menu';
 import { ListDisplayTypeToggleButton } from '/@/renderer/features/shared/components/list-display-type-toggle-button';
@@ -45,6 +46,7 @@ export const ArtistListHeaderFilters = () => {
                     </>
                 )}
                 <ListRefreshButton listKey={ItemListKey.ARTIST} />
+                <DownloadedFilter compact />
             </Group>
             <Group gap="sm" wrap="nowrap">
                 <ListDisplayTypeToggleButton listKey={ItemListKey.ARTIST} />

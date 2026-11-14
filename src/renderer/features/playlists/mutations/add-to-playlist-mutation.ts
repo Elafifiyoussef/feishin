@@ -3,6 +3,8 @@ import { AxiosError } from 'axios';
 
 import { api } from '/@/renderer/api';
 import { queryKeys } from '/@/renderer/api/query-keys';
+import { syncCollectionById } from '/@/renderer/features/offline/downloads';
+import { collectionId } from '/@/renderer/features/offline/offline-store';
 import { useRecentPlaylists } from '/@/renderer/features/playlists/hooks/use-recent-playlists';
 import { MutationHookArgs } from '/@/renderer/lib/react-query';
 import { useCurrentServerId } from '/@/renderer/store';
@@ -27,6 +29,10 @@ export const useAddToPlaylist = (args: MutationHookArgs) => {
             const serverId = apiClientProps.serverId;
 
             if (!serverId) return;
+
+            syncCollectionById(collectionId(serverId, 'playlist', variables.query.id)).catch(
+                () => {},
+            );
 
             queryClient.invalidateQueries({
                 exact: false,

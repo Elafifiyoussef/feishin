@@ -4,11 +4,7 @@ import { NavLink } from 'react-router';
 import { muboxNavItems } from '/@/renderer/features/mubox/components/mubox-nav-items';
 import { useMuboxAccess } from '/@/renderer/features/mubox/hooks/use-mubox-access';
 import { useMuboxServerProbe } from '/@/renderer/features/mubox/hooks/use-mubox-probe';
-import {
-    OfflineCollapsedEntry,
-    OfflineSidebarEntry,
-} from '/@/renderer/features/offline/components/offline-sidebar-entry';
-import { isOfflineSupported, useOfflineStore } from '/@/renderer/features/offline/offline-store';
+import { useOfflineStore } from '/@/renderer/features/offline/offline-store';
 import '/@/renderer/features/mubox/i18n/register';
 import { CollapsedSidebarItem } from '/@/renderer/features/sidebar/components/collapsed-sidebar-item';
 import { SidebarItem } from '/@/renderer/features/sidebar/components/sidebar-item';
@@ -39,16 +35,14 @@ export const MuboxSidebarSection = ({ variant = 'expanded' }: MuboxSidebarSectio
     const items = useVisibleMuboxItems();
     // servers saved before the connect flow have no mubox address yet: find it (desktop app)
     useMuboxServerProbe();
-    // the mubox pages talk to the server: grey them out while the offline library is on
-    const offlineMode = useOfflineStore((state) => state.offlineMode);
+    // the mubox pages talk to the server: grey them out while it cannot be reached
+    const offlineMode = useOfflineStore((state) => state.offline);
 
-    // kept songs (offline library) exist on the desktop app for every server, mubox or not
-    if (items.length === 0 && !isOfflineSupported) return null;
+    if (items.length === 0) return null;
 
     if (variant === 'collapsed') {
         return (
             <>
-                {isOfflineSupported && <OfflineCollapsedEntry />}
                 {items.map((item) => (
                     <CollapsedSidebarItem
                         activeIcon={<Icon color="primary" icon={item.icon} size="2xl" />}
@@ -73,7 +67,6 @@ export const MuboxSidebarSection = ({ variant = 'expanded' }: MuboxSidebarSectio
                 </Text>
             </Accordion.Control>
             <Accordion.Panel>
-                {isOfflineSupported && <OfflineSidebarEntry />}
                 {items.map((item) => (
                     <SidebarItem disabled={offlineMode} key={item.id} to={item.to}>
                         <Group gap="md">

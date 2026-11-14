@@ -135,15 +135,14 @@ const apiController = <K extends keyof ControllerEndpoint>(
         throw new Error(`No server selected`);
     }
 
-    // the offline library answers instead of the server while it is on (never for signing in)
+    // while the server cannot be reached the downloads answer instead of it (never for signing in)
     const isOffline = endpoint !== 'authenticate' && isOfflineMode();
     if (isOffline && typeof OfflineController[endpoint] !== 'function') {
         throw new Error(i18n.t('mubox.offline.notAvailable') as string);
     }
 
-    const controllerFn = isOffline
-        ? OfflineController[endpoint]
-        : endpoints?.[serverType]?.[endpoint];
+    const serverFn = endpoints?.[serverType]?.[endpoint];
+    const controllerFn = isOffline ? OfflineController[endpoint] : serverFn;
 
     if (typeof controllerFn !== 'function') {
         logger.error(`Endpoint ${endpoint} is not implemented for ${serverType}`, {
@@ -180,8 +179,18 @@ const apiController = <K extends keyof ControllerEndpoint>(
             });
         };
 
+        // a list with the "Downloaded" filter on is answered from the downloads, even online
+        const wantsDownloaded =
+            !isOffline &&
+            (args[0] as undefined | { query?: { _custom?: { downloaded?: unknown } } })?.query
+                ?._custom?.downloaded;
+        const fn =
+            wantsDownloaded && typeof OfflineController[endpoint] === 'function'
+                ? OfflineController[endpoint]
+                : controllerFn;
+
         try {
-            const result = (controllerFn as (...a: unknown[]) => unknown)(...args);
+            const result = (fn as (...a: unknown[]) => unknown)(...args);
             if (result instanceof Promise) {
                 return result.then(
                     (value) => {

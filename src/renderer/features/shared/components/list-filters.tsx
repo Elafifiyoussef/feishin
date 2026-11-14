@@ -6,6 +6,7 @@ import { JellyfinAlbumFilters } from '/@/renderer/features/albums/components/jel
 import { NavidromeAlbumFilters } from '/@/renderer/features/albums/components/navidrome-album-filters';
 import { SubsonicAlbumFilters } from '/@/renderer/features/albums/components/subsonic-album-filters';
 import { useAlbumListFilters } from '/@/renderer/features/albums/hooks/use-album-list-filters';
+import { DownloadedFilter } from '/@/renderer/features/offline/components/downloaded-filter';
 import { ComponentErrorBoundary } from '/@/renderer/features/shared/components/component-error-boundary';
 import { FilterButton } from '/@/renderer/features/shared/components/filter-button';
 import { SaveAsCollectionButton } from '/@/renderer/features/shared/components/save-as-collection-button';
@@ -101,6 +102,7 @@ export const ListFiltersModal = ({ isActive, itemType }: ListFiltersProps) => {
                     </Group>
                 }
             >
+                <DownloadedFilter />
                 <FilterComponent
                     disableArtistFilter={disableArtistFilter}
                     disableGenreFilter={disableGenreFilter}
@@ -129,6 +131,7 @@ export const ListFilters = ({ itemType }: ListFiltersProps) => {
     return (
         <ComponentErrorBoundary>
             <Suspense fallback={<Spinner container />}>
+                <DownloadedFilter />
                 <FilterComponent
                     disableArtistFilter={disableArtistFilter}
                     disableGenreFilter={disableGenreFilter}

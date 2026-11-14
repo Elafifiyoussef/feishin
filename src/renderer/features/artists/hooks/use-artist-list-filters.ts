@@ -1,8 +1,12 @@
+import { useMemo } from 'react';
+import { useSearchParams } from 'react-router';
+
 import { useSearchTermFilter } from '/@/renderer/features/shared/hooks/use-search-term-filter';
 import { useSelectFilter } from '/@/renderer/features/shared/hooks/use-select-filter';
 import { useSortByFilter } from '/@/renderer/features/shared/hooks/use-sort-by-filter';
 import { useSortOrderFilter } from '/@/renderer/features/shared/hooks/use-sort-order-filter';
 import { FILTER_KEYS } from '/@/renderer/features/shared/utils';
+import { parseCustomFiltersParam } from '/@/renderer/utils/query-params';
 import { ArtistListSort } from '/@/shared/types/domain-types';
 import { ItemListKey } from '/@/shared/types/types';
 
@@ -15,7 +19,11 @@ export const useArtistListFilters = () => {
 
     const { value: role } = useSelectFilter(FILTER_KEYS.ARTIST.ROLE, '', ItemListKey.ARTIST);
 
+    const [searchParams] = useSearchParams();
+    const custom = useMemo(() => parseCustomFiltersParam(searchParams, '_custom'), [searchParams]);
+
     const query = {
+        _custom: custom ?? undefined,
         [FILTER_KEYS.ARTIST.ROLE]: role ?? undefined,
         [FILTER_KEYS.SHARED.SEARCH_TERM]: searchTerm ?? undefined,
         [FILTER_KEYS.SHARED.SORT_BY]: sortBy ?? undefined,

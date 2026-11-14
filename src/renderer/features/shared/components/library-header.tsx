@@ -337,6 +337,8 @@ export const calculateTitleSize = (title: string) => {
 };
 
 interface LibraryHeaderMenuProps {
+    /** the Download toggle, shown next to Favorite */
+    download?: ReactNode;
     favorite?: boolean;
     onAlbumRadio?: () => void;
     onArtistRadio?: () => void;
@@ -349,6 +351,7 @@ interface LibraryHeaderMenuProps {
 }
 
 export const LibraryHeaderMenu = ({
+    download,
     favorite,
     onAlbumRadio,
     onArtistRadio,
@@ -444,6 +447,7 @@ export const LibraryHeaderMenu = ({
                         value={rating || 0}
                     />
                 )}
+                {download}
                 {onFavorite && (
                     <ActionIcon
                         disabled={isMutatingFavorite}

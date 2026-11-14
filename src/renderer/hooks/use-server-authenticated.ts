@@ -8,9 +8,22 @@ import { useNavigate } from 'react-router';
 
 import { api } from '/@/renderer/api';
 import { controller } from '/@/renderer/api/controller';
-import { hasKeptSongs, setOfflineMode } from '/@/renderer/features/offline/offline-store';
+import { isServerReachable, useConnectivityWatch } from '/@/renderer/features/offline/connectivity';
+import { syncServer } from '/@/renderer/features/offline/downloads';
+import {
+    hasKeptSongs,
+    isOfflineMode,
+    isOfflineSupported,
+    refreshOffline,
+    setOffline,
+} from '/@/renderer/features/offline/offline-store';
 import { AppRoute } from '/@/renderer/router/routes';
-import { getServerById, useAuthStoreActions, useCurrentServerId } from '/@/renderer/store';
+import {
+    getServerById,
+    useAuthStore,
+    useAuthStoreActions,
+    useCurrentServerId,
+} from '/@/renderer/store';
 import { logger } from '/@/renderer/utils/logger';
 import { toast } from '/@/shared/components/toast/toast';
 import { AuthState } from '/@/shared/types/types';
@@ -65,6 +78,22 @@ export const useServerAuthenticated = () => {
 
                 if (!userId) {
                     throw new Error('No user ID or username available');
+                }
+
+                // Desktop: a server that answers nothing, with downloads on this PC, is not a sign-in
+                // problem. Stay on it and show the downloads; the watcher switches back by itself.
+                if (isOfflineSupported) {
+                    await refreshOffline();
+                    if (
+                        hasKeptSongs(serverWithAuth.id) &&
+                        !(await isServerReachable(serverWithAuth.url))
+                    ) {
+                        setOffline(true);
+                        toast.info({ message: i18n.t('mubox.offline.autoOn') as string });
+                        setReady(AuthState.VALID);
+                        return;
+                    }
+                    setOffline(false);
                 }
 
                 // First, try getUserInfo to check if current credentials are still valid
@@ -295,7 +324,7 @@ export const useServerAuthenticated = () => {
 
                     // songs kept on this device: show those instead of a dead end (desktop app)
                     if (hasKeptSongs(serverWithAuth.id)) {
-                        setOfflineMode(true);
+                        setOffline(true);
                         toast.info({ message: i18n.t('mubox.offline.autoOn') as string });
                         setReady(AuthState.VALID);
                         return;
@@ -370,6 +399,19 @@ export const useServerAuthenticated = () => {
             debouncedAuth.cancel();
         };
     }, [debouncedAuth, serverId]);
+
+    // the server is reachable and signed in: downloaded collections catch up with it
+    useEffect(() => {
+        if (ready === AuthState.VALID && serverId && !isOfflineMode()) {
+            syncServer(serverId).catch(console.error);
+        }
+    }, [ready, serverId]);
+
+    const server = useAuthStore((state) => state.currentServer);
+    const backOnline = useCallback(() => {
+        if (serverId) syncServer(serverId).catch(console.error);
+    }, [serverId]);
+    useConnectivityWatch(server ? { id: server.id, url: server.url } : undefined, backOnline);
 
     return ready;
 };

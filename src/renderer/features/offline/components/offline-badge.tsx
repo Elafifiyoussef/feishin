@@ -4,7 +4,7 @@ import { useIsKept } from '/@/renderer/features/offline/offline-store';
 import { Icon } from '/@/shared/components/icon/icon';
 import { Song } from '/@/shared/types/domain-types';
 
-/** Small "kept offline" mark after a song title. Renders nothing for songs that are not kept (and on the web). */
+/** Circle-with-arrow mark after a downloaded song's title. Nothing for songs that are not downloaded (and on the web). */
 export const OfflineBadge = ({ song }: { song: Pick<Song, '_serverId' | 'id'> | undefined }) => {
     const { t } = useTranslation();
     const isKept = useIsKept(song);
@@ -13,11 +13,15 @@ export const OfflineBadge = ({ song }: { song: Pick<Song, '_serverId' | 'id'> | 
 
     return (
         <span
-            aria-label={t('mubox.offline.kept')}
-            style={{ display: 'inline-flex', marginLeft: 'var(--theme-spacing-xs)' }}
-            title={t('mubox.offline.kept')}
+            aria-label={t('mubox.offline.downloaded')}
+            style={{
+                alignItems: 'center',
+                display: 'inline-flex',
+                marginLeft: 'var(--theme-spacing-sm)',
+            }}
+            title={t('mubox.offline.downloaded')}
         >
-            <Icon color="muted" icon="cache" size="sm" />
+            <Icon color="muted" icon="circleArrowDown" size="md" />
         </span>
     );
 };

@@ -1,6 +1,11 @@
 import i18n from 'i18next';
 
-import { getKeptSongs, getOfflineCoverUrl } from '/@/renderer/features/offline/offline-store';
+import {
+    getCollectionSongs,
+    getKeptCollections,
+    getKeptSongs,
+    getOfflineCoverUrl,
+} from '/@/renderer/features/offline/offline-store';
 import {
     Album,
     AlbumArtist,
@@ -9,6 +14,8 @@ import {
     Genre,
     InternalControllerEndpoint,
     LibraryItem,
+    Playlist,
+    PlaylistListSort,
     RelatedArtist,
     Song,
     SongListSort,
@@ -325,6 +332,53 @@ const allGenres = (serverId: string): Genre[] => {
     }));
 };
 
+// --- playlists: the downloaded ones ---
+
+const buildPlaylist = (collection: ReturnType<typeof getKeptCollections>[number]): Playlist => {
+    const songs = getCollectionSongs(collection);
+    return {
+        _itemType: LibraryItem.PLAYLIST,
+        _serverId: collection.serverId,
+        _serverType: songs[0]?._serverType as Playlist['_serverType'],
+        blurHash: null,
+        description: null,
+        dominantColor: null,
+        duration: songs.reduce((sum, song) => sum + (song.duration ?? 0), 0),
+        evaluatedAt: null,
+        genres: [],
+        id: collection.id.split(':').slice(2).join(':'),
+        imageId: songs[0]?.imageId ?? songs[0]?.albumId ?? null,
+        imageUrl: songs[0]?.imageUrl ?? null,
+        name: collection.name,
+        owner: null,
+        ownerId: null,
+        public: null,
+        size: songs.reduce((sum, song) => sum + (song.size ?? 0), 0),
+        songCount: songs.length,
+        thumbHash: null,
+    };
+};
+
+const listPlaylists = (serverId: string, query: any) => {
+    const playlists = getKeptCollections(serverId, 'playlist')
+        .map(buildPlaylist)
+        .filter((playlist) => matches(query.searchTerm, playlist.name));
+    const key = (playlist: Playlist): unknown => {
+        switch (query.sortBy) {
+            case PlaylistListSort.DURATION:
+                return playlist.duration;
+            case PlaylistListSort.SONG_COUNT:
+                return playlist.songCount;
+            default:
+                return playlist.name;
+        }
+    };
+    return sorted(playlists, key, query.sortOrder);
+};
+
+const findPlaylist = (serverId: string, id: string) =>
+    getKeptCollections(serverId, 'playlist').find((c) => c.id.endsWith(`:playlist:${id}`));
+
 // --- what the pages are told ---
 
 const notAvailable = () => {
@@ -369,7 +423,10 @@ export const OfflineController: Partial<InternalControllerEndpoint> = {
         listArtists(serverIdOf(args), 'artists', args.query).length,
     getArtistRadio: async () => [],
     getDownloadUrl: () => '',
-    getFavoriteSongs: async () => empty<Song>(),
+    getFavoriteSongs: async (args: any) => {
+        const liked = getKeptCollections(serverIdOf(args), 'liked')[0];
+        return page(liked ? getCollectionSongs(liked) : [], args.query ?? {});
+    },
     getGenreList: async (args: any) => {
         const genres = allGenres(serverIdOf(args)).filter((genre) =>
             matches(args.query.searchTerm, genre.name),
@@ -389,9 +446,18 @@ export const OfflineController: Partial<InternalControllerEndpoint> = {
     getImageUrl: (args: any) => getOfflineCoverUrl(serverIdOf(args), args.query.id) ?? null,
     getInternetRadioStations: async () => empty<never>().items,
     getMusicFolderList: async () => empty<never>(),
-    getPlaylistList: async () => empty<never>(),
-    getPlaylistListCount: async () => 0,
-    getPlaylistSongList: async () => empty<Song>(),
+    getPlaylistDetail: async (args: any) => {
+        const collection = findPlaylist(serverIdOf(args), args.query.id);
+        if (!collection) return notAvailable();
+        return buildPlaylist(collection);
+    },
+    getPlaylistList: async (args: any) =>
+        page(listPlaylists(serverIdOf(args), args.query), args.query),
+    getPlaylistListCount: async (args: any) => listPlaylists(serverIdOf(args), args.query).length,
+    getPlaylistSongList: async (args: any) => {
+        const collection = findPlaylist(serverIdOf(args), args.query.id);
+        return page(collection ? getCollectionSongs(collection) : [], {});
+    },
     getPlayQueue: async () => ({
         changed: '',
         changedBy: '',
@@ -427,6 +493,7 @@ export const OfflineController: Partial<InternalControllerEndpoint> = {
     getSongListCount: async (args: any) => listSongs(serverIdOf(args), args.query).length,
     getStreamUrl: async (args: any) => offlineUrl('file', serverIdOf(args), args.query.id),
     getStructuredLyrics: async () => [],
+    getTagList: async () => ({ excluded: { album: [], song: [] }, tags: [] }),
     getTopSongs: async (args: any) => {
         const songs = getKeptSongs(serverIdOf(args)).filter((song) =>
             [...(song.artists ?? []), ...(song.albumArtists ?? [])].some(

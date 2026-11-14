@@ -3,6 +3,8 @@ import { AxiosError } from 'axios';
 
 import { api } from '/@/renderer/api';
 import { queryKeys } from '/@/renderer/api/query-keys';
+import { syncCollectionById } from '/@/renderer/features/offline/downloads';
+import { collectionId } from '/@/renderer/features/offline/offline-store';
 import { MutationOptions } from '/@/renderer/lib/react-query';
 import { RemoveFromPlaylistArgs, RemoveFromPlaylistResponse } from '/@/shared/types/domain-types';
 
@@ -21,6 +23,10 @@ export const useRemoveFromPlaylist = (options?: MutationOptions) => {
             const serverId = apiClientProps.serverId;
 
             if (!serverId) return;
+
+            syncCollectionById(collectionId(serverId, 'playlist', variables.query.id)).catch(
+                () => {},
+            );
 
             queryClient.invalidateQueries({
                 queryKey: queryKeys.playlists.list(serverId),

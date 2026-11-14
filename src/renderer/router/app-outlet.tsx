@@ -1,9 +1,17 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Navigate, Outlet } from 'react-router';
 import { shallow } from 'zustand/shallow';
 
 import { normalizeServerUrl } from '/@/renderer/features/action-required/utils/server-lock';
 import { isServerLock } from '/@/renderer/features/action-required/utils/window-properties';
+import { isServerReachable } from '/@/renderer/features/offline/connectivity';
+import {
+    hasKeptSongs,
+    isOfflineSupported,
+    refreshOffline,
+    setOffline,
+    useOfflineStore,
+} from '/@/renderer/features/offline/offline-store';
 import { AppRoute } from '/@/renderer/router/routes';
 import { useAuthStore, useAuthStoreActions } from '/@/renderer/store';
 import { ServerType } from '/@/shared/types/domain-types';
@@ -50,14 +58,41 @@ export const AppOutlet = () => {
         }
     }, [currentServer, hasServerLockMismatch, setCurrentServer, updateServer]);
 
+    const offline = useOfflineStore((state) => state.offline);
+    // desktop: a server that cannot be reached, with downloads on this PC, is not a sign-in prompt
+    const [probing, setProbing] = useState(hasMissingCredentials && isOfflineSupported);
+
     // Clear selection when credentials were wiped but currentServer was left set
     useEffect(() => {
-        if (hasMissingCredentials) {
+        if (!hasMissingCredentials || !currentServer) return;
+        let cancelled = false;
+        (async () => {
+            if (isOfflineSupported) {
+                await refreshOffline();
+                if (
+                    hasKeptSongs(currentServer.id) &&
+                    !(await isServerReachable(currentServer.url))
+                ) {
+                    if (!cancelled) {
+                        setOffline(true);
+                        setProbing(false);
+                    }
+                    return;
+                }
+            }
+            if (cancelled) return;
+            setProbing(false);
             setCurrentServer(null);
-        }
-    }, [currentServer?.id, currentServer?.type, hasMissingCredentials, setCurrentServer]);
+        })();
+        return () => {
+            cancelled = true;
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [currentServer?.id, currentServer?.type, currentServer?.url, hasMissingCredentials]);
 
-    const isActionsRequired = !currentServer || hasServerLockMismatch || hasMissingCredentials;
+    const skipGate = hasMissingCredentials && (probing || offline);
+    const isActionsRequired =
+        !currentServer || hasServerLockMismatch || (hasMissingCredentials && !skipGate);
 
     if (isActionsRequired) {
         return <Navigate replace to={AppRoute.ACTION_REQUIRED} />;

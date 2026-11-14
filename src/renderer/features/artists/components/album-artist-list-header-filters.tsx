@@ -1,4 +1,5 @@
 import { ALBUM_ARTIST_TABLE_COLUMNS } from '/@/renderer/components/item-list/item-table-list/default-columns';
+import { DownloadedFilter } from '/@/renderer/features/offline/components/downloaded-filter';
 import { ListConfigMenu } from '/@/renderer/features/shared/components/list-config-menu';
 import { ListDisplayTypeToggleButton } from '/@/renderer/features/shared/components/list-display-type-toggle-button';
 import { ListRefreshButton } from '/@/renderer/features/shared/components/list-refresh-button';
@@ -25,6 +26,7 @@ export const AlbumArtistListHeaderFilters = () => {
                     listKey={ItemListKey.ALBUM_ARTIST}
                 />
                 <ListRefreshButton listKey={ItemListKey.ALBUM_ARTIST} />
+                <DownloadedFilter compact />
             </Group>
             <Group gap="sm" wrap="nowrap">
                 <ListDisplayTypeToggleButton listKey={ItemListKey.ALBUM_ARTIST} />
