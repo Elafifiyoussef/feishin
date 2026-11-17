@@ -14,9 +14,9 @@
   Function un.DeleteDataPageCreate
     nsDialogs::Create 1018
     Pop $0
-    ${NSD_CreateLabel} 0 0 100% 36u "Uninstalling removes the mubox program. Your data (saved servers, settings and the songs you kept offline) stays on this PC unless you tick the box below."
+    ${NSD_CreateLabel} 0 0 100% 44u "Uninstalling removes the mubox program. Your data (the library's database with play counts and playlists, edits, trash and settings) stays on this PC unless you tick the box below. Your music folder is never deleted."
     Pop $0
-    ${NSD_CreateCheckbox} 0 48u 100% 12u "Also delete my mubox data"
+    ${NSD_CreateCheckbox} 0 56u 100% 12u "Also delete my mubox data"
     Pop $DeleteDataCheckbox
     nsDialogs::Show
   FunctionEnd

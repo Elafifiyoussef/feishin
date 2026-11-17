@@ -9,9 +9,12 @@ files:
     - 'package.json'
 extraResources:
     - assets/**
-    # the bundled Navidrome of the local library ("My music"); fetch it first: pnpm fetch:navidrome
+    # the local app's library engine; fetch it first: pnpm fetch:navidrome
     - from: resources/navidrome
       to: navidrome
+    # the mubox backend (Python, ffmpeg, deno, the token helper); copy it first: pnpm fetch:runtime
+    - from: resources/mubox-runtime
+      to: mubox-runtime
 asarUnpack:
     - resources/**
 # Windows only for now (ADR-0011): a per-user NSIS installer, x64. Mac and Linux blocks below stay for later.
@@ -29,7 +32,7 @@ nsis:
     allowToChangeInstallationDirectory: true
     oneClick: false
     perMachine: false
-    # uninstalling removes the program, never the settings folder (saved servers, kept offline songs)
+    # uninstalling removes the program, never the data folder (the library's database, settings) or the music
     deleteAppDataOnUninstall: false
     shortcutName: ${productName}
     uninstallDisplayName: ${productName}

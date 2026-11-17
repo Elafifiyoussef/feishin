@@ -10,3 +10,4 @@ release
 tsconfig.*.tsbuildinfo
 # the bundled Navidrome, downloaded by scripts/fetch-navidrome.mjs
 resources/navidrome
+resources/mubox-runtime
