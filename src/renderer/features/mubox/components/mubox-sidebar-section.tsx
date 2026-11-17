@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router';
 
+import { isLocalApp } from '/@/renderer/features/local-library/is-local-app';
 import { muboxNavItems } from '/@/renderer/features/mubox/components/mubox-nav-items';
 import { useMuboxAccess } from '/@/renderer/features/mubox/hooks/use-mubox-access';
 import { useMuboxServerProbe } from '/@/renderer/features/mubox/hooks/use-mubox-probe';
@@ -17,7 +18,10 @@ const useVisibleMuboxItems = () => {
     const { isAdmin, isSupported } = useMuboxAccess();
 
     if (!isSupported) return [];
-    return muboxNavItems.filter((item) => !item.adminOnly || isAdmin);
+    return muboxNavItems.filter(
+        // Accounts are for a shared server: the local app has one person
+        (item) => (!item.adminOnly || isAdmin) && !(isLocalApp && item.id === 'users'),
+    );
 };
 
 interface MuboxSidebarSectionProps {

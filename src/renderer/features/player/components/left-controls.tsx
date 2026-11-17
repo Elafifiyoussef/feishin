@@ -22,7 +22,6 @@ import { useHotkeys } from '/@/renderer/hooks/use-hotkeys';
 import { AppRoute } from '/@/renderer/router/routes';
 import {
     useAppStore,
-    useAppStoreActions,
     useFullScreenPlayerStore,
     useHotkeySettings,
     usePlayerSong,
@@ -40,7 +39,6 @@ import { LibraryItem } from '/@/shared/types/domain-types';
 
 export const LeftControls = () => {
     const { t } = useTranslation();
-    const { setSideBar } = useAppStoreActions();
     const {
         expanded: isFullScreenPlayerExpanded,
         visualizerExpanded: isFullScreenVisualizerExpanded,
@@ -87,11 +85,6 @@ export const LeftControls = () => {
         } else {
             setFullScreenPlayerStore({ expanded: true });
         }
-    };
-
-    const handleToggleSidebarImage = (e?: MouseEvent<HTMLButtonElement>) => {
-        e?.stopPropagation();
-        setSideBar({ image: true });
     };
 
     const handleToggleContextMenu = (e: MouseEvent<HTMLDivElement>) => {
@@ -182,21 +175,6 @@ export const LeftControls = () => {
                                         />
                                     )}
                                 </Tooltip>
-                                {!sidebarCollapsed && sidebarImageEnabled && (
-                                    <ActionIcon
-                                        className={styles.toggleButton}
-                                        icon="arrowUpS"
-                                        iconProps={{ size: 'xl' }}
-                                        onClick={handleToggleSidebarImage}
-                                        opacity={0.8}
-                                        radius="md"
-                                        size="xs"
-                                        tooltip={{
-                                            label: t('common.expand'),
-                                            openDelay: 0,
-                                        }}
-                                    />
-                                )}
                             </motion.div>
                         </div>
                     )}

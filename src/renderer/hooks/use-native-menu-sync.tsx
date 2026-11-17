@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import packageJson from '../../../package.json';
 
+import { isLocalApp } from '/@/renderer/features/local-library/is-local-app';
 import { openCreatePlaylistModal } from '/@/renderer/features/playlists/components/create-playlist-form';
 import { ServerList } from '/@/renderer/features/servers/components/server-list';
 import { openSettingsModal } from '/@/renderer/features/settings/utils/open-settings-modal';
@@ -83,6 +84,7 @@ export const useNativeMenuSync = () => {
         }
 
         window.api.utils.rendererOpenManageServers(() => {
+            if (isLocalApp) return; // one library on this PC: no servers to manage
             openModal({
                 children: <ServerList />,
                 title: t('page.manageServers.title'),

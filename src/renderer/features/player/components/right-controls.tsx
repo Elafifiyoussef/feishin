@@ -2,6 +2,7 @@ import { t } from 'i18next';
 import { useCallback, useEffect, useMemo, useState, WheelEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { isLocalApp } from '/@/renderer/features/local-library/is-local-app';
 import { PopoverPlayQueue } from '/@/renderer/features/now-playing/components/popover-play-queue';
 import { DlnaCastButton } from '/@/renderer/features/player/components/dlna-cast-button';
 import { DlnaVolumeButton } from '/@/renderer/features/player/components/dlna/volume-button';
@@ -91,9 +92,10 @@ export const RightControls = () => {
     const playbackType = usePlaybackType();
     return (
         <Flex align="flex-end" direction="column" h="100%" px="1rem" py="0.5rem">
+            {/* the local app has no stars and no Auto DJ in the player bar */}
             <Group h="calc(100% / 3)">
-                {showRatings && <RatingButton />}
-                <AutoDJButton />
+                {!isLocalApp && showRatings && <RatingButton />}
+                {!isLocalApp && <AutoDJButton />}
             </Group>
             <Group align="center" gap="xs" wrap="nowrap">
                 <DlnaCastButton />

@@ -16,8 +16,7 @@ import { ServerType } from '/@/shared/types/types';
 
 const bridge = isElectron() ? window.api.localLibrary : null;
 
-/** True in the local app. Then the server features (connect, accounts, offline downloads) are hidden. */
-export const isLocalApp = Boolean(bridge?.supported);
+export { isLocalApp } from '/@/renderer/features/local-library/is-local-app';
 
 const LOCAL_SERVER_ID = 'local';
 

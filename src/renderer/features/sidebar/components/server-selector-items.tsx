@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router';
 
 import { controller } from '/@/renderer/api/controller';
 import { isServerLock } from '/@/renderer/features/action-required/utils/window-properties';
+import { isLocalApp } from '/@/renderer/features/local-library/is-local-app';
 import JellyfinLogo from '/@/renderer/features/servers/assets/jellyfin.png';
 import NavidromeLogo from '/@/renderer/features/servers/assets/navidrome.png';
 import OpenSubsonicLogo from '/@/renderer/features/servers/assets/opensubsonic.png';
@@ -160,8 +161,10 @@ export const ServerSelectorItems = () => {
 
     return (
         <>
-            <DropdownMenu.Label>{t('page.appMenu.selectServer')}</DropdownMenu.Label>
-            {Object.values(serverList).map((server) => {
+            {!isLocalApp && (
+                <DropdownMenu.Label>{t('page.appMenu.selectServer')}</DropdownMenu.Label>
+            )}
+            {(isLocalApp ? [] : Object.values(serverList)).map((server) => {
                 const isNavidromeExpired =
                     server.type === ServerType.NAVIDROME && !server.ndCredential;
                 const isJellyfinExpired = server.type === ServerType.JELLYFIN && !server.credential;
@@ -198,13 +201,17 @@ export const ServerSelectorItems = () => {
             })}
             {!isServerLock() && (
                 <>
-                    <DropdownMenu.Divider />
-                    <DropdownMenu.Item
-                        leftSection={<Icon icon="edit" />}
-                        onClick={handleManageServersModal}
-                    >
-                        {t('page.appMenu.manageServers')}
-                    </DropdownMenu.Item>
+                    {!isLocalApp && (
+                        <>
+                            <DropdownMenu.Divider />
+                            <DropdownMenu.Item
+                                leftSection={<Icon icon="edit" />}
+                                onClick={handleManageServersModal}
+                            >
+                                {t('page.appMenu.manageServers')}
+                            </DropdownMenu.Item>
+                        </>
+                    )}
                     {currentServer.isAdmin && (
                         <DropdownMenu.Item
                             leftSection={<Icon icon="refresh" />}
@@ -215,12 +222,14 @@ export const ServerSelectorItems = () => {
                     )}
                 </>
             )}
-            <DropdownMenu.Item
-                leftSection={<Icon color="error" icon="signOut" />}
-                onClick={handleLogout}
-            >
-                {t('page.appMenu.logout')}
-            </DropdownMenu.Item>
+            {!isLocalApp && (
+                <DropdownMenu.Item
+                    leftSection={<Icon color="error" icon="signOut" />}
+                    onClick={handleLogout}
+                >
+                    {t('page.appMenu.logout')}
+                </DropdownMenu.Item>
+            )}
             {!isServerLock() && <></>}
             {musicFolders && musicFolders.items.length > 0 && (
                 <>

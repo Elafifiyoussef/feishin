@@ -2,6 +2,7 @@ import i18n from 'i18next';
 import isElectron from 'is-electron';
 import { createWithEqualityFn } from 'zustand/traditional';
 
+import { isLocalApp } from '/@/renderer/features/local-library/is-local-app';
 import '/@/renderer/features/mubox/i18n/register';
 import { queryClient } from '/@/renderer/lib/react-query';
 import { toast } from '/@/shared/components/toast/toast';
@@ -63,7 +64,8 @@ export const useOfflineStore = createWithEqualityFn<OfflineState>()(() => ({
     pending: [],
 }));
 
-export const isOfflineSupported = Boolean(offlineBridge);
+// the local app has every song on this PC already: nothing to download for offline listening
+export const isOfflineSupported = Boolean(offlineBridge) && !isLocalApp;
 
 export const offlineKey = (serverId: string, songId: string) => `${serverId}/${songId}`;
 
