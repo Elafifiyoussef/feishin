@@ -1,5 +1,6 @@
 import { createReadStream, existsSync, statSync } from 'fs';
 import { createServer, IncomingMessage, request, Server, ServerResponse } from 'http';
+import { connect } from 'net';
 import { extname, join, normalize, sep } from 'path';
 
 import { rendererDir } from '/@/main/features/core/local-library/paths';
@@ -91,6 +92,53 @@ const serveFile = (req: IncomingMessage, res: ServerResponse, urlPath: string) =
         .pipe(res);
 };
 
+/**
+ * `pnpm dev`: the pages come from the Vite dev server (hot reload) instead of the built files, still
+ * through this address, so /mubox and /navidrome stay on the same origin.
+ */
+const devServer = () => {
+    const url = process.env.ELECTRON_RENDERER_URL;
+    return url ? new URL(url) : null;
+};
+
+const forwardToDev = (req: IncomingMessage, res: ServerResponse, dev: URL) => {
+    const upstream = request(
+        {
+            headers: { ...req.headers, host: dev.host },
+            host: dev.hostname,
+            method: req.method,
+            path: req.url,
+            port: dev.port,
+        },
+        (answer) => {
+            res.writeHead(answer.statusCode ?? 502, answer.headers);
+            answer.pipe(res);
+        },
+    );
+    upstream.on('error', () => unavailable(res, 'The dev server is not answering'));
+    req.pipe(upstream);
+};
+
+/** Vite's hot reload talks over a websocket: pass it through to the dev server untouched. */
+const forwardUpgrade = (
+    req: IncomingMessage,
+    socket: NodeJS.Socket & { destroy: () => void },
+    head: Buffer,
+) => {
+    const dev = devServer();
+    if (!dev) return socket.destroy();
+    const target = connect(Number(dev.port), dev.hostname, () => {
+        const headers = Object.entries({ ...req.headers, host: dev.host })
+            .map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(', ') : value}`)
+            .join('\r\n');
+        target.write(`${req.method} ${req.url} HTTP/1.1\r\n${headers}\r\n\r\n`);
+        target.write(head);
+        socket.pipe(target).pipe(socket);
+    });
+    target.on('error', () => socket.destroy());
+    socket.on('error', () => target.destroy());
+};
+
 const handle = (upstreams: Upstreams) => (req: IncomingMessage, res: ServerResponse) => {
     // only this app's own address: a web page that points another name at 127.0.0.1 gets nothing
     const host = req.headers.host ?? '';
@@ -107,6 +155,8 @@ const handle = (upstreams: Upstreams) => (req: IncomingMessage, res: ServerRespo
         res.writeHead(405).end();
         return;
     }
+    const dev = devServer();
+    if (dev) return forwardToDev(req, res, dev);
     serveFile(req, res, url.split('?')[0]);
 };
 
@@ -117,6 +167,7 @@ export const startGateway = async (upstreams: Upstreams) => {
     const listen = (candidate: number) =>
         new Promise<Server>((done, fail) => {
             const next = createServer(handle(upstreams));
+            next.on('upgrade', forwardUpgrade);
             next.once('error', fail);
             next.listen(candidate, '127.0.0.1', () => done(next));
         });

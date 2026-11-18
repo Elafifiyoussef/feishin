@@ -11,6 +11,7 @@ import {
 } from '/@/main/features/core/local-library/gateway';
 import {
     dataPaths,
+    devBackendDir,
     isLocalAppSupported,
     navidromeExe,
     runtimeDir,
@@ -195,6 +196,9 @@ const backend = new Service(
             MUBOX_AUTH: 'navidrome', // a web page in a browser cannot call the backend on 127.0.0.1
             MUBOX_HOST: '127.0.0.1',
             MUBOX_PORT: String(port),
+            // `pnpm dev`: the backend runs from the mubox repo's own app/ folder, so a change there only
+            // needs the app restarted
+            ...(devBackendDir() ? { MUBOX_APP_DIR: devBackendDir()! } : {}),
             MUBOX_YTDLP_DIR: dataPaths.ytdlp(),
             MUSIC_DIR: getMusicFolder() ?? '',
             NAVIDROME_PATH: '/navidrome',

@@ -21,14 +21,19 @@ export const navidromeExe = () =>
 export const runtimeDir = () =>
     app.isPackaged
         ? firstExisting([join(process.resourcesPath, 'mubox-runtime')])
-        : firstExisting(
+        : // `pnpm dev`: the runtime the mubox repo builds, so a rebuild needs no copy (and no closing the
+          // app first, which holds the copy's files open); the copy only when the repo is not next to this one
+          firstExisting(
               [
                   process.env.MUBOX_RUNTIME_DIR ?? '',
-                  join(app.getAppPath(), 'resources', 'mubox-runtime'),
-                  // the mubox repo next to this one, as built by its build_runtime.py
                   join(app.getAppPath(), '..', 'mubox', 'dist', 'desktop-runtime'),
+                  join(app.getAppPath(), 'resources', 'mubox-runtime'),
               ].filter(Boolean),
           );
+
+/** `pnpm dev` only: the backend source in the mubox repo next to this one, when it is there. */
+export const devBackendDir = () =>
+    app.isPackaged ? null : firstExisting([join(app.getAppPath(), '..', 'mubox', 'app')]);
 
 export const isLocalAppSupported = () =>
     process.platform === 'win32' && existsSync(navidromeExe()) && runtimeDir() !== null;

@@ -963,10 +963,11 @@ async function createWindow(first = true): Promise<void> {
     // The local app (Windows) serves its pages from its own 127.0.0.1 address, next to /mubox and
     // /navidrome (see features/core/local-library/gateway.ts).
     const localOrigin = await getLocalAppOrigin();
-    if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
-        mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL']);
-    } else if (localOrigin) {
+    if (localOrigin) {
+        // in `pnpm dev` too: the address passes the pages through from the dev server
         mainWindow.loadURL(`${localOrigin}/index.html`);
+    } else if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
+        mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL']);
     } else {
         mainWindow.loadFile(join(__dirname, '../renderer/index.html'));
     }
