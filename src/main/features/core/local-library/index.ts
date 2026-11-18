@@ -549,6 +549,34 @@ ipcMain.handle('local-app-choose-folder', async (event, current?: string) => {
     return result.canceled ? null : (result.filePaths[0] ?? null);
 });
 
+const AUDIO = [
+    'aac',
+    'aiff',
+    'ape',
+    'flac',
+    'm4a',
+    'mp3',
+    'mp4',
+    'oga',
+    'ogg',
+    'opus',
+    'wav',
+    'wma',
+    'wv',
+];
+
+ipcMain.handle('local-app-choose-files', async (event) => {
+    const window = BrowserWindow.fromWebContents(event.sender);
+    const options = {
+        filters: [{ extensions: AUDIO, name: 'Audio' }],
+        properties: ['openFile', 'multiSelections'] as ('multiSelections' | 'openFile')[],
+    };
+    const result = await (window
+        ? dialog.showOpenDialog(window, options)
+        : dialog.showOpenDialog(options));
+    return result.canceled ? [] : result.filePaths;
+});
+
 ipcMain.handle('local-app-rescan', () => rescan());
 ipcMain.handle('local-app-open-logs', () => shell.openPath(dataPaths.logs()));
 ipcMain.handle('local-app-open-music-folder', () => {

@@ -1,4 +1,4 @@
-import { ipcRenderer } from 'electron';
+import { ipcRenderer, webUtils } from 'electron';
 
 import {
     LocalAppCredentials,
@@ -38,6 +38,12 @@ const credentials = (): Promise<LocalAppCredentials | null> =>
 const chooseFolder = (current?: string): Promise<null | string> =>
     ipcRenderer.invoke('local-app-choose-folder', current);
 
+/** Audio files picked in a dialog (several at once); empty when cancelled. */
+const chooseFiles = (): Promise<string[]> => ipcRenderer.invoke('local-app-choose-files');
+
+/** The path on disk of a file dropped on the page. */
+const pathForFile = (file: File): string => webUtils.getPathForFile(file);
+
 const rescan = (): Promise<boolean> => ipcRenderer.invoke('local-app-rescan');
 
 const openLogs = (): Promise<string> => ipcRenderer.invoke('local-app-open-logs');
@@ -54,12 +60,14 @@ const onChange = (cb: (status: LocalAppStatus) => void) => {
 
 export const localLibrary = {
     changePassword,
+    chooseFiles,
     chooseFolder,
     credentials,
     defaults,
     onChange,
     openLogs,
     openMusicFolder,
+    pathForFile,
     rescan,
     resetAccount,
     retry,

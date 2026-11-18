@@ -1,4 +1,10 @@
 /* The page fills the view and never scrolls as a whole: long lists scroll inside their own box */
+.page[data-dragging] {
+    outline: 2px dashed var(--theme-colors-primary-filled);
+    outline-offset: -4px;
+    border-radius: var(--theme-radius-md);
+}
+
 .page {
     display: flex;
     flex-direction: column;

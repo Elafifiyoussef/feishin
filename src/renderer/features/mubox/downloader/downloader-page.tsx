@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import styles from './downloader.module.css';
 
+import { isLocalApp } from '/@/renderer/features/local-library/is-local-app';
 import { getMuboxErrorMessage } from '/@/renderer/features/mubox/api/client';
 import {
     muboxKeys,
@@ -19,6 +20,7 @@ import { CheckResults } from '/@/renderer/features/mubox/downloader/check-result
 import { LinkComposer } from '/@/renderer/features/mubox/downloader/link-composer';
 import { PauseBanner } from '/@/renderer/features/mubox/downloader/pause-banner';
 import { CheckedItem, toCheckedItem } from '/@/renderer/features/mubox/downloader/types';
+import { useAddFiles } from '/@/renderer/features/mubox/downloader/use-add-files';
 import { useEta } from '/@/renderer/features/mubox/downloader/use-eta';
 import { buildSelection, countOf } from '/@/renderer/features/mubox/lib/queue';
 import { toast } from '/@/shared/components/toast/toast';
@@ -27,6 +29,7 @@ import { toast } from '/@/shared/components/toast/toast';
 export const DownloaderPage = () => {
     const { t } = useTranslation();
     const queryClient = useQueryClient();
+    const addFiles = useAddFiles();
     const { data: jobsData } = useQuery(muboxQueries.jobs());
     const { etaText } = useEta();
 
@@ -125,12 +128,21 @@ export const DownloaderPage = () => {
     const showRecent = checked.length === 0;
 
     return (
-        <div className={styles.page}>
+        <div
+            className={styles.page}
+            data-dragging={addFiles.isDragging || undefined}
+            {...(isLocalApp ? addFiles.dropProps : {})}
+        >
             <PauseBanner />
             {/* stacked (narrow): link box, results or activity, then recent downloads; wide: activity on the right */}
             <div className={styles.layout} data-recent={showRecent}>
                 <div className={styles.main}>
                     <LinkComposer
+                        addFiles={
+                            isLocalApp
+                                ? { isAdding: addFiles.isAdding, onAdd: addFiles.choose }
+                                : undefined
+                        }
                         isChecking={checkMutation.isPending}
                         onChange={setText}
                         onCheck={handleCheck}

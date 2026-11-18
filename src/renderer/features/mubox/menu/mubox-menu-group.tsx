@@ -1,5 +1,4 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -11,7 +10,7 @@ import { openCoverEditor } from '/@/renderer/features/mubox/cover/cover-actions'
 import { useMuboxAccess } from '/@/renderer/features/mubox/hooks/use-mubox-access';
 import '/@/renderer/features/mubox/i18n/register';
 import { BatchActionKey } from '/@/renderer/features/mubox/lib/batch';
-import { resolveVideoIds } from '/@/renderer/features/mubox/lib/video-id';
+import { resolveSongs, useResolvedSongs } from '/@/renderer/features/mubox/lib/resolve-songs';
 import { getAlbumSongsById } from '/@/renderer/features/player/utils';
 import { useAuthStore } from '/@/renderer/store/auth.store';
 import { ContextMenu } from '/@/shared/components/context-menu/context-menu';
@@ -37,7 +36,7 @@ export const MuboxMenuGroup = ({ albumIds, albumName, songs }: MuboxMenuGroupPro
     const { t } = useTranslation();
     const { isAdmin, isSupported } = useMuboxAccess();
     const queryClient = useQueryClient();
-    const { ids, unresolved } = useMemo(() => resolveVideoIds(songs ?? []), [songs]);
+    const { ids, unresolved } = useResolvedSongs(songs, isSupported && !albumIds);
 
     if (!isSupported) return null;
 
@@ -46,7 +45,7 @@ export const MuboxMenuGroup = ({ albumIds, albumName, songs }: MuboxMenuGroupPro
         try {
             const serverId = useAuthStore.getState().currentServer?.id ?? '';
             const res = await getAlbumSongsById({ id: albumIds ?? [], queryClient, serverId });
-            const resolved = resolveVideoIds(res?.items ?? []);
+            const resolved = await resolveSongs(res?.items ?? []);
             if (resolved.ids.length > 0) return resolved.ids;
             toast.warn({ message: t('mubox.menu.noTracks') });
         } catch {

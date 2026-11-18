@@ -93,6 +93,15 @@ export const uploadAlbumCover = (album: string, image: Blob) =>
 export const resetAlbumCover = (album: string) =>
     muboxFetch<{ files: number }>('/albums/cover/reset', { body: { album }, method: 'POST' });
 
+export interface AddFilesResult {
+    added: { path: string; title: string; video_id: string }[];
+    skipped: { path: string; reason: string }[];
+}
+
+/** Copies audio files from this PC into the library (desktop app; admin only). */
+export const addLocalFiles = (paths: string[]) =>
+    muboxFetch<AddFilesResult>('/files/add', { body: { paths }, method: 'POST' });
+
 export const fetchTrackDetail = (videoId: string) =>
     muboxFetch<MuboxTrackDetail>(`/tracks/${encodeURIComponent(videoId)}`);
 

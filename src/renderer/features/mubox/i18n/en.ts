@@ -3,6 +3,13 @@ export const muboxEn = {
         adminOnlyDescription: 'Only Navidrome administrators can use this page.',
         adminOnlyTitle: 'Admin only',
     },
+    addFiles: {
+        added_one: '{{count}} file added to the library.',
+        added_other: '{{count}} files added to the library.',
+        button: 'Add files...',
+        skipped_one: '{{name}} was not added: {{reason}}.',
+        skipped_other: '{{count}} files were not added ({{name}}: {{reason}}).',
+    },
     batch: {
         actions: {
             album: 'Album',
