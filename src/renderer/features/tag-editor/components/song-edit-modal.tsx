@@ -10,6 +10,8 @@ import { TagEditorSettings } from './tag-editor-settings';
 import { TagFieldRow } from './tag-field-row';
 
 import { ItemImage } from '/@/renderer/components/item-image/item-image';
+import { openCropArtwork } from '/@/renderer/features/mubox/cover/crop-artwork';
+import { PlaylistAlbumButton } from '/@/renderer/features/mubox/tag-editor/playlist-album-button';
 import { PathSettings } from '/@/renderer/features/settings/components/general/path-settings';
 import { useCurrentServer } from '/@/renderer/store';
 import { Button } from '/@/shared/components/button/button';
@@ -187,11 +189,31 @@ export const SongEditModal = ({ songs }: { songs: Song[] }) => {
                                 {editor.readWarning}
                             </Text>
                         )}
-                        <AddFieldInput
-                            availableFields={editor.availableToAdd}
-                            existingFieldKeys={editor.sortedFieldEntries.map(([key]) => key)}
-                            onAddField={handleAddField}
-                        />
+                        <Group gap="xs" wrap="nowrap">
+                            <div style={{ flex: 1 }}>
+                                <AddFieldInput
+                                    availableFields={editor.availableToAdd}
+                                    existingFieldKeys={editor.sortedFieldEntries.map(
+                                        ([key]) => key,
+                                    )}
+                                    onAddField={handleAddField}
+                                />
+                            </div>
+                            <PlaylistAlbumButton
+                                hasUnsavedChanges={
+                                    Object.keys(editor.editedFields).length > 0 ||
+                                    editor.removedKeys.size > 0
+                                }
+                                onApplied={editor.reload}
+                                songs={
+                                    editor.editScope === EDIT_SCOPE_ALL
+                                        ? editor.resolvedSongs
+                                        : editor.resolvedSongs.filter(
+                                              (song) => song.id === editor.editScope,
+                                          )
+                                }
+                            />
+                        </Group>
                         <ScrollArea className={styles.tableScroller} ref={tableContainerRef}>
                             <Table
                                 classNames={{
@@ -253,6 +275,15 @@ export const SongEditModal = ({ songs }: { songs: Song[] }) => {
                         noArtworkLabel={t('page.itemDetail.noArtwork', 'No Artwork')}
                         onApplyBytes={editor.applyArtworkBytes}
                         onBrowse={editor.handleChangeArtwork}
+                        onCrop={
+                            editor.artworkDisplayUrl
+                                ? () =>
+                                      openCropArtwork(
+                                          editor.artworkDisplayUrl!,
+                                          editor.applyArtworkBytes,
+                                      )
+                                : undefined
+                        }
                         onRemove={editor.handleRemoveArtwork}
                         removeArtworkLabel={t('page.itemDetail.removeArtwork', 'Remove Artwork')}
                         showRemoveButton={editor.showRemoveArtworkButton}

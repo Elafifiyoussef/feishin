@@ -13,6 +13,8 @@ interface ArtworkPanelProps {
     noArtworkLabel: string;
     onApplyBytes: (bytes: Uint8Array, mimeType: string) => void;
     onBrowse: () => void;
+    /** mubox: crop the current artwork to a square (shown when given) */
+    onCrop?: () => void;
     onRemove: () => void;
     removeArtworkLabel: string;
     showRemoveButton: boolean;
@@ -25,6 +27,7 @@ export const ArtworkPanel = ({
     noArtworkLabel,
     onApplyBytes,
     onBrowse,
+    onCrop,
     onRemove,
     removeArtworkLabel,
     showRemoveButton,
@@ -57,6 +60,17 @@ export const ArtworkPanel = ({
                     size="sm"
                     variant="default"
                 />
+                {onCrop && (
+                    <ActionIcon
+                        disabled={!artworkDisplayUrl}
+                        icon="crop"
+                        iconProps={{ size: 'lg' }}
+                        onClick={onCrop}
+                        radius="xl"
+                        size="sm"
+                        variant="default"
+                    />
+                )}
                 <ActionIcon
                     aria-label={removeArtworkLabel}
                     disabled={!showRemoveButton}
