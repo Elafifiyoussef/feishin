@@ -179,6 +179,7 @@ export const muboxEn = {
             okAll_other: '{{count}} links ok',
             okSome: '{{ok}} of {{total}} ok',
             placeholder: 'Paste YouTube or YouTube Music links: videos or playlists, one per line',
+            removeLink: 'Remove this link',
         },
         eta: {
             hours: 'about {{hours}} h {{minutes}} min',

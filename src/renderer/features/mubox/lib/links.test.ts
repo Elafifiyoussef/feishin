@@ -1,0 +1,74 @@
+// Run: node --test --experimental-strip-types src/renderer/features/mubox/lib/links.test.ts
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+// @ts-expect-error Node's test runner needs the explicit .ts extension; the app tsconfig does not allow it
+import * as links from './links.ts';
+
+const { parseLink } = links;
+
+test('videos in every link shape', () => {
+    for (const raw of [
+        'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+        'youtube.com/watch?v=dQw4w9WgXcQ',
+        'https://music.youtube.com/watch?v=dQw4w9WgXcQ&si=x',
+        'https://youtu.be/dQw4w9WgXcQ?t=3',
+        'https://www.youtube.com/shorts/dQw4w9WgXcQ',
+        'https://www.youtube.com/watch?v=dQw4w9WgXcQ/',
+    ]) {
+        assert.deepEqual(parseLink(raw), {
+            id: 'dQw4w9WgXcQ',
+            kind: 'video',
+            url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+        });
+    }
+});
+
+test('a video inside a playlist or album is the playlist', () => {
+    const album = 'OLAK5uy_l2CuHaJasp5A7qVKdU8XIhEI6jNZbasFQ';
+    assert.deepEqual(
+        parseLink(`https://www.youtube.com/watch?v=jC5zXvDmN-s&list=${album}&index=2`),
+        {
+            id: album,
+            kind: 'playlist',
+            url: `https://www.youtube.com/playlist?list=${album}`,
+        },
+    );
+    assert.equal(parseLink('https://youtu.be/dQw4w9WgXcQ?list=PLabcdefghij')?.kind, 'playlist');
+    // a mix cannot be downloaded: then it is the video
+    assert.equal(
+        parseLink('https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=RDdQw4w9WgXcQ')?.kind,
+        'video',
+    );
+    // a bad video id is no link at all, whatever the list
+    assert.equal(parseLink('https://www.youtube.com/watch?v=bad&list=PLabcdefghij'), null);
+});
+
+test('playlists, and the VL prefix', () => {
+    const id = 'OLAK5uy_kx2Xw1hYkRCwJzcHqjgtd3uAMNdBYu0Hk';
+    for (const raw of [
+        `https://music.youtube.com/playlist?list=${id}`,
+        `https://www.youtube.com/playlist?list=VL${id}`,
+    ]) {
+        assert.deepEqual(parseLink(raw), {
+            id,
+            kind: 'playlist',
+            url: `https://www.youtube.com/playlist?list=${id}`,
+        });
+    }
+});
+
+test('what mubox refuses is not a link here either', () => {
+    for (const raw of [
+        'hello',
+        'https://vimeo.com/123',
+        'https://www.youtube.com/watch?v=short',
+        'https://www.youtube.com/playlist?list=RDdQw4w9WgXcQ', // a mix
+        'https://www.youtube.com/playlist?list=LL', // liked, private
+        'https://www.youtube.com/@channel',
+        'https://www.youtube.com/',
+        'ftp://youtube.com/watch?v=dQw4w9WgXcQ',
+    ]) {
+        assert.equal(parseLink(raw), null, raw);
+    }
+});
