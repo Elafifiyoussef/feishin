@@ -83,8 +83,12 @@ type SidebarProps = {
     expanded: string[];
     image: boolean;
     leftWidth: string;
+    /** the Now playing view keeps its own, narrower width */
+    nowPlayingWidth: string;
     rightExpanded: boolean;
     rightHeight: string;
+    /** what the right panel shows: the Now playing view or the queue (lyrics, visualizer) */
+    rightView: 'nowPlaying' | 'queue';
     rightWidth: string;
 };
 
@@ -243,8 +247,10 @@ export const useAppStore = createWithEqualityFn<AppSlice>()(
                     expanded: [],
                     image: false,
                     leftWidth: '400px',
+                    nowPlayingWidth: '320px',
                     rightExpanded: false,
                     rightHeight: '320px',
+                    rightView: 'queue',
                     rightWidth: '600px',
                 },
                 titlebar: {
@@ -268,6 +274,11 @@ export const useAppStore = createWithEqualityFn<AppSlice>()(
                     state.sidebar.rightHeight = '320px';
                 }
 
+                // the Now playing view got narrower: start everyone from the new width
+                if (version <= 5) {
+                    state.sidebar.nowPlayingWidth = '320px';
+                }
+
                 return state;
             },
             name: 'store_app',
@@ -276,7 +287,7 @@ export const useAppStore = createWithEqualityFn<AppSlice>()(
                 const { globalExpanded: _, latestVersion: __, ...rest } = state;
                 return rest;
             },
-            version: 5,
+            version: 6,
         },
     ),
 );

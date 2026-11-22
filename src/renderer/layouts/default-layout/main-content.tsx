@@ -24,25 +24,43 @@ import { constrainRightSidebarWidth, constrainSidebarWidth } from '/@/renderer/u
 import { Spinner } from '/@/shared/components/spinner/spinner';
 
 const MINIMUM_SIDEBAR_WIDTH = 260;
+// the Now playing view: a column like Spotify's, never wider than this
+const NOW_PLAYING_MIN_WIDTH = 260;
+const NOW_PLAYING_MAX_WIDTH = 380;
 
 export const MainContent = ({ shell }: { shell?: boolean }) => {
-    const { collapsed, leftWidth, rightExpanded, rightHeight, rightWidth } = useAppStore(
+    const {
+        collapsed,
+        leftWidth,
+        nowPlayingWidth,
+        rightExpanded,
+        rightHeight,
+        rightView,
+        rightWidth: queueWidth,
+    } = useAppStore(
         (state) => ({
             collapsed: state.sidebar.collapsed,
             leftWidth: state.sidebar.leftWidth,
+            nowPlayingWidth: state.sidebar.nowPlayingWidth,
             rightExpanded: state.sidebar.rightExpanded,
             rightHeight: state.sidebar.rightHeight,
+            rightView: state.sidebar.rightView,
             rightWidth: state.sidebar.rightWidth,
         }),
         shallow,
     );
+    // the Now playing view is a narrow column on the right, whatever the queue's layout is
+    const isNowPlaying = rightView === 'nowPlaying';
+    const rightWidth = isNowPlaying ? nowPlayingWidth : queueWidth;
     const { setSideBar } = useAppStoreActions();
     const sideQueueType = useSideQueueType();
-    const sideQueueLayout = useSideQueueLayout();
+    const queueLayout = useSideQueueLayout();
+    const sideQueueLayout = isNowPlaying ? 'horizontal' : queueLayout;
     // Keep in sync with RightSidebar: hide the grid column when no sidebar panels are visible
     const sidebarPanels = useSidebarPanels();
     const rightSidebarVisible =
-        rightExpanded && sideQueueType === 'sideQueue' && sidebarPanels.length > 0;
+        rightExpanded &&
+        (isNowPlaying || (sideQueueType === 'sideQueue' && sidebarPanels.length > 0));
     const [isResizing, setIsResizing] = useState(false);
     const [isResizingRight, setIsResizingRight] = useState(false);
 
@@ -124,12 +142,14 @@ export const MainContent = ({ shell }: { shell?: boolean }) => {
                 const finalWidth =
                     mainContentRef.current.style.getPropertyValue('--right-sidebar-width');
                 if (finalWidth) {
-                    setSideBar({ rightWidth: finalWidth });
+                    setSideBar(
+                        isNowPlaying ? { nowPlayingWidth: finalWidth } : { rightWidth: finalWidth },
+                    );
                 }
             }
             setIsResizingRight(false);
         }
-    }, [isResizing, isResizingRight, setSideBar, sideQueueLayout]);
+    }, [isNowPlaying, isResizing, isResizingRight, setSideBar, sideQueueLayout]);
 
     const resize = useCallback(
         (mouseMoveEvent: any) => {
@@ -171,12 +191,19 @@ export const MainContent = ({ shell }: { shell?: boolean }) => {
                     const initialMouseX = initialMouseXRef.current;
                     const deltaX = mouseMoveEvent.clientX - initialMouseX;
                     const newWidth = initialWidth - deltaX;
-                    const width = `${constrainRightSidebarWidth(newWidth)}px`;
+                    const width = `${
+                        isNowPlaying
+                            ? Math.min(
+                                  Math.max(newWidth, NOW_PLAYING_MIN_WIDTH),
+                                  NOW_PLAYING_MAX_WIDTH,
+                              )
+                            : constrainRightSidebarWidth(newWidth)
+                    }px`;
                     mainContentRef.current.style.setProperty('--right-sidebar-width', width);
                 }
             }
         },
-        [isResizing, isResizingRight, setSideBar, sideQueueLayout],
+        [isNowPlaying, isResizing, isResizingRight, setSideBar, sideQueueLayout],
     );
 
     useEffect(() => {

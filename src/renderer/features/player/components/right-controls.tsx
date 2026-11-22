@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { isLocalApp } from '/@/renderer/features/local-library/is-local-app';
 import { PopoverPlayQueue } from '/@/renderer/features/now-playing/components/popover-play-queue';
+import { toggleNowPlayingView } from '/@/renderer/features/now-playing/toggle-now-playing';
 import { DlnaCastButton } from '/@/renderer/features/player/components/dlna-cast-button';
 import { DlnaVolumeButton } from '/@/renderer/features/player/components/dlna/volume-button';
 import { PlayerConfig } from '/@/renderer/features/player/components/player-config';
@@ -23,6 +24,7 @@ import {
     AUTO_DJ_MODE,
     AUTO_DJ_STRATEGY,
     type AutoDJStrategy,
+    useAppStore,
     useAppStoreActions,
     useAutoDJSettings,
     useCurrentServer,
@@ -103,6 +105,7 @@ export const RightControls = () => {
                 <PlayerConfig />
                 <LyricsButton />
                 {showFavorites && <FavoriteButton />}
+                <NowPlayingButton />
                 <QueueButton />
                 {playbackType === PlayerType.DLNA ? <DlnaVolumeButton /> : <VolumeButton />}
             </Group>
@@ -342,6 +345,27 @@ const AutoDJButton = () => {
     );
 };
 
+const NowPlayingButton = () => {
+    const { t } = useTranslation();
+    const isOpen = useAppStore(
+        (state) => state.sidebar.rightExpanded && state.sidebar.rightView === 'nowPlaying',
+    );
+
+    return (
+        <ActionIcon
+            icon="image"
+            iconProps={{ color: isOpen ? 'primary' : undefined, size: 'lg' }}
+            onClick={(e) => {
+                e.stopPropagation();
+                toggleNowPlayingView();
+            }}
+            size="sm"
+            tooltip={{ label: t('mubox.nowPlaying.toggle'), openDelay: 0 }}
+            variant="subtle"
+        />
+    );
+};
+
 const QueueButton = () => {
     const { t } = useTranslation();
     const isSidebarRightExpanded = useSidebarRightExpanded();
@@ -349,9 +373,15 @@ const QueueButton = () => {
     const sideQueueType = useSideQueueType();
     const { bindings } = useHotkeySettings();
     const [popoverOpened, setPopoverOpened] = useState(false);
+    const rightView = useAppStore((state) => state.sidebar.rightView);
     const handleToggleQueue = () => {
-        if (sideQueueType === 'sideQueue') setSideBar({ rightExpanded: !isSidebarRightExpanded });
-        else setPopoverOpened((prev) => !prev);
+        if (sideQueueType !== 'sideQueue') return setPopoverOpened((prev) => !prev);
+        // from the Now playing view the queue button shows the queue; otherwise it opens or closes it
+        if (isSidebarRightExpanded && rightView === 'nowPlaying') {
+            setSideBar({ rightView: 'queue' });
+        } else {
+            setSideBar({ rightExpanded: !isSidebarRightExpanded, rightView: 'queue' });
+        }
     };
     useHotkeys([
         [bindings.toggleQueue.isGlobal ? '' : bindings.toggleQueue.hotkey, handleToggleQueue],

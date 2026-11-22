@@ -13,6 +13,7 @@ import {
     JoinedArtists,
 } from '/@/renderer/features/albums/components/joined-artists';
 import { ContextMenuController } from '/@/renderer/features/context-menu/context-menu-controller';
+import { toggleNowPlayingView } from '/@/renderer/features/now-playing/toggle-now-playing';
 import { RadioMetadataDisplay } from '/@/renderer/features/player/components/radio-metadata-display';
 import {
     useIsRadioActive,
@@ -65,6 +66,13 @@ export const LeftControls = () => {
     const isSongDefined = Boolean(currentSong?.id) && !isRadioMode;
     const title = currentSong?.name;
     const artists = currentSong?.artists;
+
+    // a click on the cover opens or closes the Now playing view in the right panel
+    const handleToggleNowPlaying = (e?: MouseEvent<HTMLDivElement>) => {
+        if (e && e.button === 2) return;
+        e?.stopPropagation();
+        toggleNowPlayingView();
+    };
 
     const handleToggleFullScreenPlayer = (e?: KeyboardEvent | MouseEvent<HTMLDivElement>) => {
         // don't toggle if right click
@@ -124,13 +132,13 @@ export const LeftControls = () => {
                                 exit={{ opacity: 0, x: -50 }}
                                 initial={{ opacity: 0, x: -50 }}
                                 key="playerbar-image"
-                                onClick={handleToggleFullScreenPlayer}
+                                onClick={handleToggleNowPlaying}
                                 onContextMenu={handleToggleContextMenu}
                                 role="button"
                                 transition={{ duration: 0.2, ease: 'easeOut' }}
                                 whileHover={{ scale: 1.1 }}
                             >
-                                <Tooltip label={t('player.toggleFullscreenPlayer')}>
+                                <Tooltip label={t('mubox.nowPlaying.toggle')}>
                                     {isRadioMode && hasRadioStationImage ? (
                                         <ItemImage
                                             className={clsx(

@@ -3,6 +3,7 @@ import { forwardRef, Ref } from 'react';
 
 import styles from './right-sidebar.module.css';
 
+import { NowPlayingPanel } from '/@/renderer/features/now-playing/components/now-playing-panel';
 import {
     SidebarPlayQueue,
     useSidebarPanels,
@@ -62,10 +63,14 @@ export const RightSidebar = forwardRef(
         const sideQueueType = useSideQueueType();
         const sideQueueLayout = useSideQueueLayout();
         const sidebarPanels = useSidebarPanels();
-        const isVerticalLayout = sideQueueLayout === 'vertical';
+        const rightView = useAppStore((state) => state.sidebar.rightView);
+        const isNowPlaying = rightView === 'nowPlaying';
+        // the Now playing view is always a column on the right
+        const isVerticalLayout = sideQueueLayout === 'vertical' && !isNowPlaying;
 
         const showRightSidebar =
-            rightExpanded && sideQueueType === 'sideQueue' && sidebarPanels.length > 0;
+            rightExpanded &&
+            (isNowPlaying || (sideQueueType === 'sideQueue' && sidebarPanels.length > 0));
 
         return (
             <>
@@ -86,7 +91,7 @@ export const RightSidebar = forwardRef(
                             placement={isVerticalLayout ? 'top' : 'left'}
                             ref={ref}
                         />
-                        <SidebarPlayQueue />
+                        {isNowPlaying ? <NowPlayingPanel /> : <SidebarPlayQueue />}
                     </aside>
                 )}
             </>
