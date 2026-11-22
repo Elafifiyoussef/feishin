@@ -236,8 +236,8 @@ export const useAppStore = createWithEqualityFn<AppSlice>()(
                 isReorderingQueue: false,
                 latestVersion: null,
                 pageSidebar: {
-                    album: true,
-                    song: true,
+                    album: false,
+                    song: false,
                 },
                 platform: Platform.WINDOWS,
                 privateMode: false,
@@ -279,6 +279,12 @@ export const useAppStore = createWithEqualityFn<AppSlice>()(
                     state.sidebar.nowPlayingWidth = '320px';
                 }
 
+                // the Tracks and Albums filters start unpinned: undo the old default once
+                if (version <= 6 && state.pageSidebar) {
+                    state.pageSidebar.album = false;
+                    state.pageSidebar.song = false;
+                }
+
                 return state;
             },
             name: 'store_app',
@@ -287,7 +293,7 @@ export const useAppStore = createWithEqualityFn<AppSlice>()(
                 const { globalExpanded: _, latestVersion: __, ...rest } = state;
                 return rest;
             },
-            version: 6,
+            version: 7,
         },
     ),
 );

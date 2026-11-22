@@ -62,7 +62,7 @@
 }
 
 .external-links-group {
-    justify-content: center;
+    justify-content: flex-start;
 }
 
 .metadata-pill-group {
@@ -85,10 +85,6 @@
         text-align: left;
     }
 
-    .external-links-group {
-        justify-content: flex-start;
-    }
-
     .metadata-pill-group {
         align-items: flex-start;
     }
@@ -103,6 +99,17 @@
 }
 
 @container (min-width: $mantine-breakpoint-lg) {
+    /* no genres or tags: the song list takes the whole width. The empty column must go as well, or its
+       grid area (not in this template) adds a 300px track of its own */
+    .content-layout:has(> .metadata-column:empty) {
+        grid-template-areas: 'songs';
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .metadata-column:empty {
+        display: none;
+    }
+
     .content-layout {
         grid-template-areas: 'songs metadata';
         grid-template-rows: 1fr;

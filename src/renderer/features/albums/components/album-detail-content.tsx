@@ -520,6 +520,20 @@ export const AlbumDetailContent = () => {
                         <Text pb="md">{replaceURLWithHTMLLinks(comment)}</Text>
                     </Spoiler>
                 )}
+                {/* like the artist page: above the list, left aligned */}
+                <AlbumMetadataExternalLinks
+                    albumArtist={detailQuery?.data?.albumArtistName}
+                    albumName={detailQuery?.data?.name}
+                    externalLinks={externalLinks}
+                    lastFM={lastFM}
+                    listenBrainz={listenBrainz}
+                    mbzId={mbzId || undefined}
+                    mbzReleaseGroupId={detailQuery?.data?.mbzReleaseGroupId}
+                    musicBrainz={musicBrainz}
+                    nativeSpotify={nativeSpotify}
+                    qobuz={qobuz}
+                    spotify={spotify}
+                />
                 <div className={styles.contentLayout}>
                     <div className={styles.songsColumn}>
                         {detailQuery?.data?.songs && detailQuery.data.songs.length > 0 && (
@@ -529,19 +543,6 @@ export const AlbumDetailContent = () => {
                     <div className={styles.metadataColumn}>
                         <AlbumMetadataGenres genres={detailQuery?.data?.genres} />
                         <AlbumMetadataTags album={detailQuery?.data} />
-                        <AlbumMetadataExternalLinks
-                            albumArtist={detailQuery?.data?.albumArtistName}
-                            albumName={detailQuery?.data?.name}
-                            externalLinks={externalLinks}
-                            lastFM={lastFM}
-                            listenBrainz={listenBrainz}
-                            mbzId={mbzId || undefined}
-                            mbzReleaseGroupId={detailQuery?.data?.mbzReleaseGroupId}
-                            musicBrainz={musicBrainz}
-                            nativeSpotify={nativeSpotify}
-                            qobuz={qobuz}
-                            spotify={spotify}
-                        />
                     </div>
                 </div>
                 {labels && (
