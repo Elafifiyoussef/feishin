@@ -349,7 +349,7 @@ export const FullScreenPlayer = () => {
                 pos="absolute"
                 style={{
                     background: `rgb(var(--theme-colors-background-transparent))`,
-                    left: 0,
+                    right: 0,
                     top: 0,
                 }}
             >

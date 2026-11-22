@@ -28,20 +28,6 @@ export const SharedFullscreenPlayerSettings = () => {
 
     return (
         <>
-            <ActionIcon
-                icon="arrowDownS"
-                iconProps={{ size: 'lg' }}
-                onClick={handleToggleFullScreenPlayer}
-                tooltip={{ label: t('common.minimize') }}
-                variant="subtle"
-            />
-            <ActionIcon
-                icon="settings2"
-                iconProps={{ size: 'lg' }}
-                onClick={openFullScreenPlayerSettingsModal}
-                tooltip={{ label: t('common.configure') }}
-                variant="subtle"
-            />
             <ListConfigMenu
                 buttonProps={{
                     variant: 'subtle',
@@ -58,6 +44,20 @@ export const SharedFullscreenPlayerSettings = () => {
                     },
                 }}
                 tableColumnsData={SONG_TABLE_COLUMNS}
+            />
+            <ActionIcon
+                icon="settings2"
+                iconProps={{ size: 'lg' }}
+                onClick={openFullScreenPlayerSettingsModal}
+                tooltip={{ label: t('common.configure') }}
+                variant="subtle"
+            />
+            <ActionIcon
+                icon="x"
+                iconProps={{ size: 'lg' }}
+                onClick={handleToggleFullScreenPlayer}
+                tooltip={{ label: t('common.minimize') }}
+                variant="subtle"
             />
         </>
     );

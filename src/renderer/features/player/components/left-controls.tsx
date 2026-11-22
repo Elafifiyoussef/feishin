@@ -14,6 +14,7 @@ import {
 } from '/@/renderer/features/albums/components/joined-artists';
 import { ContextMenuController } from '/@/renderer/features/context-menu/context-menu-controller';
 import { toggleNowPlayingView } from '/@/renderer/features/now-playing/toggle-now-playing';
+import { FavoriteButton } from '/@/renderer/features/player/components/favorite-button';
 import { RadioMetadataDisplay } from '/@/renderer/features/player/components/radio-metadata-display';
 import {
     useIsRadioActive,
@@ -27,6 +28,7 @@ import {
     useHotkeySettings,
     usePlayerSong,
     useSetFullScreenPlayerStore,
+    useShowFavorites,
     useSidebarImageEnabled,
 } from '/@/renderer/store';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
@@ -59,6 +61,7 @@ export const LeftControls = () => {
     const { currentStationArt } = useRadioPlayer();
     const { bindings } = useHotkeySettings();
     const sidebarImageEnabled = useSidebarImageEnabled();
+    const showFavorites = useShowFavorites();
 
     const isRadioMode = isRadioActive;
     const hasRadioStationImage = Boolean(currentStationArt?.imageId || currentStationArt?.imageUrl);
@@ -292,6 +295,12 @@ export const LeftControls = () => {
                         </>
                     )}
                 </motion.div>
+                {/* the heart sits after the whole block: cover, title, artist and album */}
+                {showFavorites && !isRadioMode && (
+                    <div className={styles.favorite} onClick={stopPropagation}>
+                        <FavoriteButton />
+                    </div>
+                )}
             </LayoutGroup>
         </div>
     );
