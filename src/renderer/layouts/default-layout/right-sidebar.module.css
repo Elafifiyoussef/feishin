@@ -1,9 +1,18 @@
-.right-sidebar-container {
+.slot {
     position: relative;
+    grid-area: right-sidebar;
+    min-width: 0;
+    overflow: hidden;
+}
+
+/* the panel keeps its own width while the column grows: it is uncovered from its left edge as the
+   page makes room, which reads as sliding in from the right */
+.right-sidebar-container {
+    position: absolute;
+    inset: 0 auto 0 0;
     display: flex;
     flex-direction: column;
-    grid-area: right-sidebar;
-    height: 100%;
+    width: var(--right-sidebar-width);
     min-height: 0;
     overflow: hidden;
     background: var(--theme-colors-background-alternate);
@@ -12,6 +21,67 @@
     .current-song-cell:not(.current-playlist-song-cell) svg {
         display: none;
     }
+}
+
+.edge {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    color: var(--theme-colors-foreground-muted);
+    cursor: pointer;
+    background: var(--theme-colors-background-alternate);
+    border-left: 1px solid alpha(var(--theme-colors-border), 0.5);
+    transition: background 0.15s ease;
+    animation: edge-in 0.15s ease 0.15s both;
+}
+
+@keyframes edge-in {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+/* the panel's leading edge showing through the strip, dimmed and a little soft */
+.peek {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 20rem;
+    pointer-events: none;
+    opacity: 0;
+    filter: blur(1.5px);
+    transition: opacity 0.6s ease 0.1s;
+}
+
+.edge svg {
+    position: relative;
+    opacity: 0.6;
+    transition: opacity 0.15s ease;
+}
+
+.edge:hover,
+.edge:focus-visible {
+    color: var(--theme-colors-foreground);
+}
+
+.edge:hover .peek,
+.edge:focus-visible .peek {
+    opacity: 0.5;
+}
+
+.edge:hover svg,
+.edge:focus-visible svg {
+    opacity: 1;
+}
+
+.vertical-slot .right-sidebar-container {
+    width: 100%;
 }
 
 .right-sidebar-container.vertical-layout {

@@ -349,6 +349,7 @@ export const muboxEn = {
         nextInQueue: 'Next in queue',
         nothing: 'Nothing is playing',
         openQueue: 'Open queue',
+        show: 'Show Now playing view',
         showAll: 'Show all',
         showLess: 'Show less',
         title: 'Now playing',

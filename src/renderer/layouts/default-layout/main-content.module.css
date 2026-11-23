@@ -1,4 +1,6 @@
 .main-content-container {
+    --right-closed-width: 2.5rem;
+
     position: relative;
     display: grid;
     grid-area: main-content;
@@ -6,6 +8,17 @@
     grid-template-rows: 1fr;
     gap: 0;
     background: var(--theme-colors-background);
+    transition: grid-template-columns 0.25s ease;
+}
+
+/* dragging a resize handle follows the pointer: no easing then */
+.main-content-container.resizing {
+    transition: none;
+}
+
+/* the closed strip opens a tiny bit under the pointer, for some life */
+.main-content-container:has([data-right-edge]:hover) {
+    --right-closed-width: 3.5rem;
 }
 
 .main-content-container.shell {
@@ -13,11 +26,11 @@
 }
 
 .main-content-container.sidebar-collapsed {
-    grid-template-columns: 80px 1fr;
+    grid-template-columns: 80px 1fr var(--right-closed-width);
 }
 
 .main-content-container.sidebar-expanded {
-    grid-template-columns: var(--sidebar-width) 1fr;
+    grid-template-columns: var(--sidebar-width) 1fr var(--right-closed-width);
 }
 
 .main-content-container.right-expanded {

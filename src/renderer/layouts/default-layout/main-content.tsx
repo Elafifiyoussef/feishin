@@ -223,6 +223,7 @@ export const MainContent = ({ shell }: { shell?: boolean }) => {
     return (
         <motion.div
             className={clsx(styles.mainContentContainer, {
+                [styles.resizing]: isResizing || isResizingRight,
                 [styles.rightExpanded]: rightSidebarVisible,
                 [styles.shell]: shell,
                 [styles.sidebarCollapsed]: collapsed,
