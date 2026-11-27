@@ -136,15 +136,22 @@ export const muboxEn = {
             actions: {
                 cancel: 'Cancel',
                 cancelAll: 'Cancel all',
+                hideDetails: 'Hide details',
                 retry: 'Retry',
                 retryAll: 'Retry all',
+                showDetails: 'Show details',
+            },
+            detail: {
+                playlist: 'Playlist',
+                uploader: 'Uploader',
             },
             failed: 'Failed',
             idle: 'Nothing in progress',
             inProgress: 'In progress',
             note: {
-                byUser: 'for {{name}}',
                 canceled: 'Canceled',
+                downloading: 'Downloading',
+                failed: 'Failed',
                 followsOther: 'Waiting for the same song from another download',
                 waiting: 'Waiting',
             },

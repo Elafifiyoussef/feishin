@@ -130,7 +130,7 @@
 
     /* In progress keeps room for three rows (and its title) before it scrolls: the other lists give way first */
     .activity-section[data-kind='active'][data-many] {
-        min-height: 16.5rem;
+        min-height: 12rem;
     }
 
     .activity-section > .scroll-y,
@@ -217,8 +217,9 @@
     justify-content: space-between;
     margin-bottom: var(--theme-spacing-sm);
 
+    /* no margin of its own, so the title is centered on the button */
     .group-head {
-        margin-bottom: 0;
+        margin: 0;
     }
 }
 
@@ -331,7 +332,20 @@
     white-space: nowrap;
 }
 
-a.title-text {
+/*
+ * One line each (title, then the line under it). The shared auto-scrolling text centers a line that fits,
+ * so the track's auto margins are dropped to keep it on the left like the rest of the row.
+ */
+.line {
+    display: block;
+    min-width: 0;
+
+    > div > div {
+        margin-left: 0;
+    }
+}
+
+.title-link {
     color: inherit;
 
     &:hover {
@@ -352,17 +366,18 @@ a.title-text {
     color: var(--theme-colors-foreground-muted);
 }
 
-.error-text {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    font-size: var(--theme-font-size-sm);
-    color: var(--theme-colors-state-error);
-    white-space: nowrap;
+.actions {
+    display: flex;
+    flex-shrink: 0;
+    gap: var(--theme-spacing-sm);
+    align-items: center;
+    align-self: center;
 }
 
-.actions {
-    flex-shrink: 0;
-    align-self: center;
+/* Retry and Cancel share one width, so those buttons and the arrows before them line up */
+.row-action {
+    display: flex;
+    width: 4.5rem;
 }
 
 .entries {
@@ -383,6 +398,12 @@ a.title-text {
     &[data-skipped='true'] {
         opacity: 0.6;
     }
+}
+
+/* the label of a detail line: the same width on every line, so the values start in one column */
+.detail-label {
+    flex-shrink: 0;
+    min-width: 4.5rem;
 }
 
 .entry-position {

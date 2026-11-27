@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { memo, useMemo } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
@@ -14,13 +14,14 @@ import {
 import { Job, JobsResponse, JobState } from '/@/renderer/features/mubox/api/types';
 import { MuboxCover } from '/@/renderer/features/mubox/components/mubox-cover';
 import { useEta } from '/@/renderer/features/mubox/downloader/use-eta';
-import { useMuboxAccess } from '/@/renderer/features/mubox/hooks/use-mubox-access';
 import { splitActivity, summarize } from '/@/renderer/features/mubox/lib/queue';
 import { AppRoute } from '/@/renderer/router/routes';
 import { Button } from '/@/shared/components/button/button';
 import { AppIconSelection, Icon, IconColor } from '/@/shared/components/icon/icon';
 import { Spinner } from '/@/shared/components/spinner/spinner';
+import { TextScrolling } from '/@/shared/components/text-scrolling/text-scrolling';
 import { TextTitle } from '/@/shared/components/text-title/text-title';
+import { Text } from '/@/shared/components/text/text';
 import { toast } from '/@/shared/components/toast/toast';
 
 const STATE_ICON: Record<JobState, { color: IconColor; icon: AppIconSelection; spin?: boolean }> = {
@@ -37,54 +38,85 @@ const trackUrl = (id: string) => `https://music.youtube.com/watch?v=${encodeURIC
 
 const jobTitle = (job: Job) => job.video_title || job.title || job.video_id;
 
-const MetaLine = ({ parts }: { parts: (false | null | string | undefined)[] }) => {
-    const shown = parts.filter((part): part is string => Boolean(part));
-    if (shown.length === 0) return null;
-    return (
-        <div className={styles.meta}>
-            {shown.map((part, index) => (
-                <span key={`${part}-${index}`}>{index > 0 ? `· ${part}` : part}</span>
-            ))}
-        </div>
-    );
-};
+// The title and the line under it are one line each: a long one scrolls by itself (Feishin's own
+// auto-scrolling text, the one the full screen player uses) instead of wrapping.
+const SCROLL = { gap: 32, pause: 3, speed: 40 };
 
-const TitleLink = ({ job }: { job: Job }) => (
-    <div className={styles.title}>
-        <a
-            className={styles.titleText}
-            href={trackUrl(job.video_id)}
-            rel="noopener noreferrer"
-            target="_blank"
-            title={jobTitle(job)}
+/** One line under a title: muted (red for an error), or plain with muted = false. */
+const Line = ({
+    children,
+    error,
+    muted = true,
+    title,
+}: {
+    children: string;
+    error?: boolean;
+    muted?: boolean;
+    title?: string;
+}) => (
+    <div className={styles.line} title={title}>
+        <TextScrolling
+            isMuted={muted && !error}
+            size="sm"
+            style={error ? { color: 'var(--theme-colors-state-error)' } : undefined}
+            {...SCROLL}
         >
-            {jobTitle(job)}
-        </a>
+            {children}
+        </TextScrolling>
     </div>
 );
 
-/** A job that is waiting, running or failed: state icon, title, and the one action it allows. */
+const MetaLine = ({ parts }: { parts: (false | null | string | undefined)[] }) => {
+    const text = parts.filter((part): part is string => Boolean(part)).join(' · ');
+    if (!text) return null;
+    return <Line>{text}</Line>;
+};
+
+const TitleLink = ({ job }: { job: Job }) => (
+    <a
+        className={`${styles.line} ${styles.titleLink}`}
+        href={trackUrl(job.video_id)}
+        rel="noopener noreferrer"
+        target="_blank"
+        title={jobTitle(job)}
+    >
+        <TextScrolling fw={500} size="md" {...SCROLL}>
+            {jobTitle(job)}
+        </TextScrolling>
+    </a>
+);
+
+/**
+ * A job that is waiting, running or failed: state icon, the title, and what is happening to it
+ * (waiting, downloading, the error). Who, from where and the like open with the arrow, before the
+ * one action the job allows.
+ */
 const ActiveRow = memo(({ job, readOnly }: { job: Job; readOnly?: boolean }) => {
     const { t } = useTranslation();
     const action = useJobAction();
-    const { isAdmin } = useMuboxAccess();
+    const [open, setOpen] = useState(false);
 
-    const from = job.playlist_title
-        ? `${job.playlist_title}${job.position ? ` #${job.position}` : ''}`
-        : '';
-    const note =
-        job.state === 'canceled'
-            ? t('mubox.downloader.activity.note.canceled')
-            : job.state === 'queued'
-              ? job.follows_other
+    const status =
+        job.state === 'failed'
+            ? job.error || t('mubox.downloader.activity.note.failed')
+            : job.state === 'running'
+              ? t('mubox.downloader.activity.note.downloading')
+              : job.state === 'canceled'
+                ? t('mubox.downloader.activity.note.canceled')
+                : job.follows_other
                   ? t('mubox.downloader.activity.note.followsOther')
-                  : t('mubox.downloader.activity.note.waiting')
-              : null;
-    // admins see everyone's downloads, so say whose it is
-    const owner =
-        isAdmin && job.requested_name
-            ? t('mubox.downloader.activity.note.byUser', { name: job.requested_name })
-            : null;
+                  : t('mubox.downloader.activity.note.waiting');
+
+    // what the arrow opens, each with its label; a job with nothing to show has no arrow
+    const details = [
+        { label: t('mubox.downloader.activity.detail.uploader'), value: job.uploader },
+        {
+            label: t('mubox.downloader.activity.detail.playlist'),
+            value: job.playlist_title
+                ? `${job.playlist_title}${job.position ? ` #${job.position}` : ''}`
+                : '',
+        },
+    ].filter((detail): detail is { label: string; value: string } => Boolean(detail.value));
 
     // the example rows are not real jobs: their buttons do nothing
     const run = (what: 'cancel' | 'retry') => {
@@ -96,52 +128,79 @@ const ActiveRow = memo(({ job, readOnly }: { job: Job; readOnly?: boolean }) => 
     };
 
     const mark = STATE_ICON[job.state];
+    const verb =
+        job.state === 'failed' || job.state === 'canceled'
+            ? 'retry'
+            : job.state === 'queued'
+              ? 'cancel'
+              : null;
 
     return (
-        <li className={styles.row}>
-            <span
-                aria-label={t(`mubox.downloader.activity.states.${job.state}`)}
-                className={styles.rowLead}
-                role="img"
-            >
-                <Icon
-                    animate={mark.spin ? 'spin' : undefined}
-                    color={mark.color}
-                    icon={mark.icon}
-                />
-            </span>
-            <div className={styles.body}>
-                <TitleLink job={job} />
-                <MetaLine parts={[job.uploader, from, owner, note]} />
-                {job.state === 'failed' && job.error && (
-                    <div className={styles.errorText} title={job.error}>
-                        {job.error}
-                    </div>
-                )}
+        // the same stacked row as a playlist in the check results: the header, then what opens under it
+        <li className={`${styles.row} ${styles.playlistRow}`}>
+            <div className={styles.rowHead}>
+                <span
+                    aria-label={t(`mubox.downloader.activity.states.${job.state}`)}
+                    className={styles.rowLead}
+                    role="img"
+                >
+                    <Icon
+                        animate={mark.spin ? 'spin' : undefined}
+                        color={mark.color}
+                        icon={mark.icon}
+                    />
+                </span>
+                <div className={styles.body}>
+                    <TitleLink job={job} />
+                    <Line error={job.state === 'failed'} title={status}>
+                        {status}
+                    </Line>
+                </div>
+                <div className={styles.actions}>
+                    {details.length > 0 && (
+                        <Button
+                            aria-expanded={open}
+                            aria-label={t(
+                                open
+                                    ? 'mubox.downloader.activity.actions.hideDetails'
+                                    : 'mubox.downloader.activity.actions.showDetails',
+                            )}
+                            onClick={() => setOpen(!open)}
+                            size="compact-sm"
+                            variant="default"
+                        >
+                            <Icon icon={open ? 'arrowUpS' : 'arrowDownS'} />
+                        </Button>
+                    )}
+                    {/* a row with no action has nothing here: the arrow moves to the right edge */}
+                    {verb && (
+                        <div className={styles.rowAction}>
+                            <Button
+                                fullWidth
+                                loading={action.isPending}
+                                onClick={() => run(verb)}
+                                size="compact-sm"
+                                variant="default"
+                            >
+                                {t(`mubox.downloader.activity.actions.${verb}`)}
+                            </Button>
+                        </div>
+                    )}
+                </div>
             </div>
-            {(job.state === 'failed' || job.state === 'canceled') && (
-                <div className={styles.actions}>
-                    <Button
-                        loading={action.isPending}
-                        onClick={() => run('retry')}
-                        size="compact-sm"
-                        variant="default"
-                    >
-                        {t('mubox.downloader.activity.actions.retry')}
-                    </Button>
-                </div>
-            )}
-            {job.state === 'queued' && (
-                <div className={styles.actions}>
-                    <Button
-                        loading={action.isPending}
-                        onClick={() => run('cancel')}
-                        size="compact-sm"
-                        variant="subtle"
-                    >
-                        {t('mubox.downloader.activity.actions.cancel')}
-                    </Button>
-                </div>
+            {open && (
+                <ul className={styles.entries}>
+                    {details.map((detail) => (
+                        <li className={styles.entry} key={detail.label}>
+                            <Text className={styles.detailLabel} isMuted size="sm">
+                                {detail.label}
+                            </Text>
+                            <div className={styles.body}>
+                                <Line muted={false}>{detail.value}</Line>
+                            </div>
+                        </li>
+                    ))}
+                </ul>
             )}
         </li>
     );
@@ -349,7 +408,7 @@ export const ActivityPanel = ({ data: preset }: { data?: JobsResponse } = {}) =>
                                 loading={bulk.isPending && bulk.variables === 'cancel'}
                                 onClick={() => runBulk('cancel')}
                                 size="compact-sm"
-                                variant="subtle"
+                                variant="default"
                             >
                                 {t('mubox.downloader.activity.actions.cancelAll')}
                             </Button>
