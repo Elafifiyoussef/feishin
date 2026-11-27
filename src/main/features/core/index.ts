@@ -4,7 +4,6 @@ import './local-library';
 import './custom-themes';
 import './lyrics';
 import './mubox';
-import './offline';
 import './player';
 import './remote';
 import './settings';

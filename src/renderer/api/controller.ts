@@ -1,10 +1,8 @@
 import i18n from '/@/i18n/i18n';
 import { JellyfinController } from '/@/renderer/api/jellyfin/jellyfin-controller';
 import { NavidromeController } from '/@/renderer/api/navidrome/navidrome-controller';
-import { OfflineController } from '/@/renderer/api/offline/offline-controller';
 import { SubsonicController } from '/@/renderer/api/subsonic/subsonic-controller';
 import { mergeMusicFolderId } from '/@/renderer/api/utils-music-folder';
-import { isOfflineMode } from '/@/renderer/features/offline/offline-store';
 import { getServerById, useAuthStore, useSettingsStore } from '/@/renderer/store';
 import { logger } from '/@/renderer/utils/logger';
 import { toast } from '/@/shared/components/toast/toast';
@@ -135,14 +133,7 @@ const apiController = <K extends keyof ControllerEndpoint>(
         throw new Error(`No server selected`);
     }
 
-    // while the server cannot be reached the downloads answer instead of it (never for signing in)
-    const isOffline = endpoint !== 'authenticate' && isOfflineMode();
-    if (isOffline && typeof OfflineController[endpoint] !== 'function') {
-        throw new Error(i18n.t('mubox.offline.notAvailable') as string);
-    }
-
-    const serverFn = endpoints?.[serverType]?.[endpoint];
-    const controllerFn = isOffline ? OfflineController[endpoint] : serverFn;
+    const controllerFn = endpoints?.[serverType]?.[endpoint];
 
     if (typeof controllerFn !== 'function') {
         logger.error(`Endpoint ${endpoint} is not implemented for ${serverType}`, {
@@ -159,7 +150,7 @@ const apiController = <K extends keyof ControllerEndpoint>(
     }
 
     if (OMITTED_CONTROLLER_LOG_ENDPOINTS.has(endpoint)) {
-        return controllerFn as NonNullable<InternalControllerEndpoint[K]>;
+        return controllerFn;
     }
 
     return ((...args: unknown[]) => {
@@ -179,18 +170,8 @@ const apiController = <K extends keyof ControllerEndpoint>(
             });
         };
 
-        // a list with the "Downloaded" filter on is answered from the downloads, even online
-        const wantsDownloaded =
-            !isOffline &&
-            (args[0] as undefined | { query?: { _custom?: { downloaded?: unknown } } })?.query
-                ?._custom?.downloaded;
-        const fn =
-            wantsDownloaded && typeof OfflineController[endpoint] === 'function'
-                ? OfflineController[endpoint]
-                : controllerFn;
-
         try {
-            const result = (fn as (...a: unknown[]) => unknown)(...args);
+            const result = (controllerFn as (...a: unknown[]) => unknown)(...args);
             if (result instanceof Promise) {
                 return result.then(
                     (value) => {

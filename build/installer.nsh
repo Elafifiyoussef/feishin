@@ -2,7 +2,7 @@
 ;
 ; The uninstaller gets one extra page with a checkbox, unchecked by default: "Also delete my mubox
 ; data". Left unchecked (and always for a silent uninstall or an update) only the program is
-; removed and %APPDATA%\mubox stays: saved servers, settings and kept offline songs.
+; removed and %APPDATA%\mubox stays: the library's database, settings and downloads.
 
 !include nsDialogs.nsh
 !include LogicLib.nsh

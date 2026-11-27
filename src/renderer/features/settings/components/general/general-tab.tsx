@@ -2,10 +2,8 @@ import { memo, useMemo } from 'react';
 import { Fragment } from 'react/jsx-runtime';
 
 import { isLocalApp } from '/@/renderer/features/local-library/is-local-app';
-import { isOfflineSupported } from '/@/renderer/features/offline/offline-store';
 import { ApplicationSettings } from '/@/renderer/features/settings/components/general/application-settings';
 import { ControlSettings } from '/@/renderer/features/settings/components/general/control-settings';
-import { DownloadSettings } from '/@/renderer/features/settings/components/general/download-settings';
 import { ExternalLinksSettings } from '/@/renderer/features/settings/components/general/external-links-settings';
 import { LocalAppSettings } from '/@/renderer/features/settings/components/general/local-app-settings';
 import { LyricSettings } from '/@/renderer/features/settings/components/general/lyric-settings';
@@ -36,10 +34,6 @@ export const GeneralTab = memo(() => {
 
         if (isLocalApp) {
             baseSections.splice(2, 0, { component: LocalAppSettings, key: 'localApp' });
-        }
-
-        if (isOfflineSupported) {
-            baseSections.splice(2, 0, { component: DownloadSettings, key: 'downloads' });
         }
 
         if (supportsSmartPlaylists) {

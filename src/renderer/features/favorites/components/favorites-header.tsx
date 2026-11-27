@@ -8,7 +8,6 @@ import { AlbumListHeaderFilters } from '/@/renderer/features/albums/components/a
 import { useAlbumListFilters } from '/@/renderer/features/albums/hooks/use-album-list-filters';
 import { AlbumArtistListHeaderFilters } from '/@/renderer/features/artists/components/album-artist-list-header-filters';
 import { useAlbumArtistListFilters } from '/@/renderer/features/artists/hooks/use-album-artist-list-filters';
-import { DownloadToggle } from '/@/renderer/features/offline/components/download-toggle';
 import { FilterBar } from '/@/renderer/features/shared/components/filter-bar';
 import { LibraryHeaderBar } from '/@/renderer/features/shared/components/library-header-bar';
 import { ListSearchInput } from '/@/renderer/features/shared/components/list-search-input';
@@ -74,7 +73,6 @@ export const FavoritesHeader = ({ itemType }: FavoritesHeaderProps) => {
                 <Flex justify="space-between" w="100%">
                     <LibraryHeaderBar ignoreMaxWidth>
                         <PlayButton itemType={itemType} query={playQuery} />
-                        <DownloadToggle kind="liked" />
                         <LibraryHeaderBar.Title>
                             <DropdownMenu position="right">
                                 <DropdownMenu.Target>

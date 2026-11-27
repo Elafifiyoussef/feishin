@@ -2,7 +2,6 @@ import isElectron from 'is-electron';
 import { useEffect } from 'react';
 
 import { lookupMuboxServer } from '/@/renderer/features/mubox/servers/mubox-info';
-import { isOfflineMode } from '/@/renderer/features/offline/offline-store';
 import { useAuthStoreActions, useCurrentServer } from '/@/renderer/store';
 import { ServerType } from '/@/shared/types/domain-types';
 
@@ -43,7 +42,7 @@ export const useMuboxServerProbe = () => {
 
     useEffect(() => {
         if (!isElectron() || !id || !url || known || type !== ServerType.NAVIDROME) return;
-        if (isOfflineMode() || asked.has(id)) return;
+        if (asked.has(id)) return;
         asked.add(id);
 
         (async () => {

@@ -2,7 +2,6 @@ import { MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { PLAYLIST_TABLE_COLUMNS } from '/@/renderer/components/item-list/item-table-list/default-columns';
-import { DownloadedFilter } from '/@/renderer/features/offline/components/downloaded-filter';
 import { openCreatePlaylistModal } from '/@/renderer/features/playlists/components/create-playlist-form';
 import { ListConfigMenu } from '/@/renderer/features/shared/components/list-config-menu';
 import { ListDisplayTypeToggleButton } from '/@/renderer/features/shared/components/list-display-type-toggle-button';
@@ -40,7 +39,6 @@ export const PlaylistListHeaderFilters = () => {
                     listKey={ItemListKey.PLAYLIST}
                 />
                 <ListRefreshButton listKey={ItemListKey.PLAYLIST} />
-                <DownloadedFilter compact />
             </Group>
             <Group gap="sm" wrap="nowrap">
                 <Button onClick={handleCreatePlaylistModal} variant="subtle">

@@ -1,10 +1,7 @@
-import isElectron from 'is-electron';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
 import { PageHeader } from '/@/renderer/components/page-header/page-header';
-import '/@/renderer/features/mubox/i18n/register';
-import { hasKeptSongs, setOffline } from '/@/renderer/features/offline/offline-store';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
 import { AppRoute } from '/@/renderer/router/routes';
@@ -37,18 +34,6 @@ const NoNetworkRoute = () => {
                             {t('error.noNetworkDescription')}
                         </Text>
                     </Stack>
-                    {isElectron() && hasKeptSongs() && (
-                        <Button
-                            leftSection={<Icon icon="server" />}
-                            onClick={() => {
-                                setOffline(true);
-                                navigate(AppRoute.HOME);
-                            }}
-                            variant="default"
-                        >
-                            {t('mubox.offline.useLibrary')}
-                        </Button>
-                    )}
                     <Button
                         leftSection={<Icon icon="refresh" />}
                         onClick={handleRetry}

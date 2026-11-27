@@ -6,7 +6,6 @@ import { useTranslation } from 'react-i18next';
 import { api } from '/@/renderer/api';
 import { queryKeys } from '/@/renderer/api/query-keys';
 import { eventEmitter } from '/@/renderer/events/event-emitter';
-import { syncLikedSoon } from '/@/renderer/features/offline/downloads';
 import {
     applyFavoriteOptimisticUpdates,
     PreviousQueryData,
@@ -62,13 +61,6 @@ export const useDeleteFavorite = (args: MutationHookArgs) => {
             return applyFavoriteOptimisticUpdates(queryClient, variables, false);
         },
         onSuccess: (_data, variables) => {
-            if (
-                variables.query.type === LibraryItem.SONG ||
-                variables.query.type === LibraryItem.PLAYLIST_SONG ||
-                variables.query.type === LibraryItem.QUEUE_SONG
-            ) {
-                syncLikedSoon(variables.apiClientProps.serverId);
-            }
             if (variables.query.type === LibraryItem.SONG) {
                 remote?.updateFavorite(
                     false,

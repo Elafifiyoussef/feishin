@@ -12,7 +12,6 @@ import { lyrics } from './lyrics';
 import { mpris } from './mpris';
 import { mpvPlayer, mpvPlayerListener } from './mpv-player';
 import { mubox } from './mubox';
-import { offline } from './offline';
 import { remote } from './remote';
 import { utils } from './utils';
 import { visualizer } from './visualizer';
@@ -34,7 +33,6 @@ const api = {
     mpvPlayer,
     mpvPlayerListener,
     mubox,
-    offline,
     remote,
     utils,
     visualizer,
