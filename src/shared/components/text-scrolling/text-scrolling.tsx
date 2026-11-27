@@ -66,11 +66,16 @@ export const BaseTextScrolling = ({ children, gap, pause, speed, ...rest }: Text
             }
         });
 
-        window.addEventListener('resize', checkOverflow);
+        // The box can change width without the window resizing (a side panel opens, the sidebar
+        // collapses), so watch the box itself: a title only scrolls while it does not fit.
+        const observer = new ResizeObserver(checkOverflow);
+        if (containerRef.current) {
+            observer.observe(containerRef.current);
+        }
 
         return () => {
             fontsDone = true;
-            window.removeEventListener('resize', checkOverflow);
+            observer.disconnect();
         };
     }, [children]);
 
