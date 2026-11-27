@@ -49,7 +49,6 @@ export const MobileSidebar = () => {
             'Now Playing': t('page.sidebar.nowPlaying'),
             Playlists: t('page.sidebar.playlists'),
             Search: t('page.sidebar.search'),
-            Settings: t('page.sidebar.settings'),
             Tracks: t('page.sidebar.tracks'),
         }),
         [t],

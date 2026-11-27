@@ -1027,7 +1027,6 @@ export enum SidebarItem {
     PLAYLISTS = 'Playlists',
     RADIO = 'Radio',
     SEARCH = 'Search',
-    SETTINGS = 'Settings',
     TRACKS = 'Tracks',
 }
 
@@ -1236,12 +1235,6 @@ export const sidebarItems: SidebarItemType[] = [
         id: 'Radio',
         label: i18n.t('page.sidebar.radio'),
         route: AppRoute.RADIO,
-    },
-    {
-        disabled: true,
-        id: 'Settings',
-        label: i18n.t('page.sidebar.settings'),
-        route: AppRoute.SETTINGS,
     },
 ];
 
@@ -2933,10 +2926,17 @@ export const useSettingsStore = createWithEqualityFn<SettingsSlice>()(
                     });
                 }
 
+                // Settings opens from the app menu, so it is no longer a sidebar option
+                if (version < 35) {
+                    state.general.sidebarItems = state.general.sidebarItems.filter(
+                        (item) => item.id !== 'Settings',
+                    );
+                }
+
                 return persistedState;
             },
             name: 'store_settings',
-            version: 34,
+            version: 35,
         },
     ),
 );
