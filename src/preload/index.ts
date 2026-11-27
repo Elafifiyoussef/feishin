@@ -13,6 +13,7 @@ import { mpris } from './mpris';
 import { mpvPlayer, mpvPlayerListener } from './mpv-player';
 import { mubox } from './mubox';
 import { remote } from './remote';
+import { updater } from './updater';
 import { utils } from './utils';
 import { visualizer } from './visualizer';
 
@@ -34,6 +35,7 @@ const api = {
     mpvPlayerListener,
     mubox,
     remote,
+    updater,
     utils,
     visualizer,
 };

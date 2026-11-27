@@ -10,6 +10,12 @@ import { sharedQueries } from '/@/renderer/features/shared/api/shared-api';
 import { startScanWatch, useScanStatus } from '/@/renderer/features/shared/hooks/use-scan-status';
 import { ServerSelector } from '/@/renderer/features/sidebar/components/server-selector';
 import {
+    checkForUpdate,
+    downloadUpdate,
+    installUpdate,
+    useUpdateState,
+} from '/@/renderer/features/updater/use-update-state';
+import {
     useAppStore,
     useAppStoreActions,
     useAuthStoreActions,
@@ -93,6 +99,56 @@ export const AppContextMenu = () => {
         });
     };
 
+    // one item walks through the update: check, Update, the download, Restart to update
+    const update = useUpdateState();
+
+    const handleUpdate = async () => {
+        if (update.status === 'ready') {
+            void installUpdate();
+            return;
+        }
+
+        const next = await (update.status === 'available' ? downloadUpdate() : checkForUpdate());
+
+        if (next?.status === 'error') {
+            toast.error({
+                message: next.error ?? t('mubox.update.failed'),
+                title: t('mubox.update.failed'),
+            });
+        } else if (next?.status === 'current') {
+            toast.success({ message: t('mubox.update.upToDate') });
+        }
+    };
+
+    const updateItem =
+        update.status === 'unsupported'
+            ? null
+            : update.status === 'checking'
+              ? { disabled: true, icon: 'refresh' as const, label: t('mubox.update.checking') }
+              : update.status === 'available'
+                ? {
+                      disabled: false,
+                      icon: 'download' as const,
+                      label: t('mubox.update.update', { version: update.version }),
+                  }
+                : update.status === 'downloading'
+                  ? {
+                        disabled: true,
+                        icon: 'download' as const,
+                        label: t('mubox.update.downloading', { percent: update.percent ?? 0 }),
+                    }
+                  : update.status === 'ready'
+                    ? {
+                          disabled: false,
+                          icon: 'refresh' as const,
+                          label: t('mubox.update.install'),
+                      }
+                    : {
+                          disabled: false,
+                          icon: 'refresh' as const,
+                          label: t('mubox.update.check'),
+                      };
+
     return (
         <ContextMenu.Content>
             {currentServer && (
@@ -153,6 +209,15 @@ export const AppContextMenu = () => {
             >
                 {t(privateMode ? 'page.appMenu.privateModeOff' : 'page.appMenu.privateModeOn')}
             </ContextMenu.Item>
+            {updateItem && (
+                <ContextMenu.Item
+                    disabled={updateItem.disabled}
+                    leftIcon={updateItem.icon}
+                    onSelect={handleUpdate}
+                >
+                    {updateItem.label}
+                </ContextMenu.Item>
+            )}
             {isElectron() && (
                 <ContextMenu.Item leftIcon="x" onSelect={() => browser?.quit()}>
                     {t('page.appMenu.quit')}

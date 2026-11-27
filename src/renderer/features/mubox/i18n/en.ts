@@ -421,4 +421,15 @@ export const muboxEn = {
         trashed: 'Deleted',
         undo: 'Undo last change',
     },
+    update: {
+        availableMessage: 'mubox v{{version}} is ready to download. Open the menu to update.',
+        availableTitle: 'Update available',
+        check: 'Check for updates',
+        checking: 'Checking for updates',
+        downloading: 'Downloading update, {{percent}}%',
+        failed: 'The update did not work',
+        install: 'Restart to update',
+        update: 'Update to v{{version}}',
+        upToDate: 'mubox is up to date',
+    },
 };
