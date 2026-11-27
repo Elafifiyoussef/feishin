@@ -91,7 +91,7 @@ const TitleLink = ({ job }: { job: Job }) => (
  * (waiting, downloading, the error). Who, from where and the like open with the arrow, before the
  * one action the job allows.
  */
-const ActiveRow = memo(({ job, readOnly }: { job: Job; readOnly?: boolean }) => {
+const ActiveRow = memo(({ job }: { job: Job }) => {
     const { t } = useTranslation();
     const action = useJobAction();
     const [open, setOpen] = useState(false);
@@ -118,9 +118,7 @@ const ActiveRow = memo(({ job, readOnly }: { job: Job; readOnly?: boolean }) => 
         },
     ].filter((detail): detail is { label: string; value: string } => Boolean(detail.value));
 
-    // the example rows are not real jobs: their buttons do nothing
     const run = (what: 'cancel' | 'retry') => {
-        if (readOnly) return;
         action.mutate(
             { action: what, id: job.id },
             { onError: (error) => toast.error({ message: getMuboxErrorMessage(error) }) },
@@ -342,12 +340,9 @@ const ListSection = ({
  * The activity panel: what is happening now, what failed (only when something did), and the newest
  * few finished downloads. The full history is in the library tools.
  */
-export const ActivityPanel = ({ data: preset }: { data?: JobsResponse } = {}) => {
+export const ActivityPanel = () => {
     const { t } = useTranslation();
-    // `data` is only passed for the example rows; everywhere else the panel loads and polls /jobs
-    const query = useQuery({ ...muboxQueries.jobs(), enabled: !preset });
-    const data = preset ?? query.data;
-    const isLoading = !preset && query.isLoading;
+    const { data, isLoading } = useQuery(muboxQueries.jobs());
 
     const bulk = useJobsBulkAction();
 
@@ -356,12 +351,10 @@ export const ActivityPanel = ({ data: preset }: { data?: JobsResponse } = {}) =>
     if (isLoading) return <Spinner container />;
     if (!data || !activity) return null;
 
-    const readOnly = Boolean(preset);
     // a running download is left to finish, so only waiting ones can be canceled
     const hasWaiting = activity.active.some((job) => job.state === 'queued');
 
     const runBulk = (what: 'cancel' | 'retry') => {
-        if (readOnly) return;
         bulk.mutate(what, {
             onError: (error) => toast.error({ message: getMuboxErrorMessage(error) }),
         });
@@ -394,7 +387,7 @@ export const ActivityPanel = ({ data: preset }: { data?: JobsResponse } = {}) =>
                 >
                     <ul className={`${styles.list} ${styles.scrollY}`}>
                         {activity.failed.map((job) => (
-                            <ActiveRow job={job} key={job.id} readOnly={readOnly} />
+                            <ActiveRow job={job} key={job.id} />
                         ))}
                     </ul>
                 </ListSection>
@@ -427,7 +420,7 @@ export const ActivityPanel = ({ data: preset }: { data?: JobsResponse } = {}) =>
                     >
                         <ul className={styles.listBare}>
                             {activity.active.map((job) => (
-                                <ActiveRow job={job} key={job.id} readOnly={readOnly} />
+                                <ActiveRow job={job} key={job.id} />
                             ))}
                         </ul>
                     </div>
@@ -441,11 +434,10 @@ export const ActivityPanel = ({ data: preset }: { data?: JobsResponse } = {}) =>
  * The newest few finished downloads. Shown in the left column under the link box whenever there are no
  * check results (after Download the results clear, so this takes their place).
  */
-export const RecentDownloads = ({ data: preset }: { data?: JobsResponse } = {}) => {
+export const RecentDownloads = () => {
     const { i18n, t } = useTranslation();
-    // `data` is only passed for the example rows; otherwise this reads the same polled /jobs query
-    const query = useQuery({ ...muboxQueries.jobs(), enabled: !preset });
-    const data = preset ?? query.data;
+    // the same polled /jobs query as the activity panel
+    const { data } = useQuery(muboxQueries.jobs());
     const recent = useMemo(() => (data ? splitActivity(data.jobs).recent : null), [data]);
 
     if (!recent) return null;
