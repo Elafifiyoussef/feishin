@@ -1,0 +1,9 @@
+/* the room of a top bar button (ActionIcon input-sm, 2.25rem), with nothing of a button: no background, no hover */
+.ring {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: calc(2.25rem * var(--mantine-scale));
+    height: calc(2.25rem * var(--mantine-scale));
+    cursor: default;
+}

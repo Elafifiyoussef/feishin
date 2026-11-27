@@ -23,6 +23,7 @@ import {
 } from '/@/renderer/store';
 import { hasFeature } from '/@/shared/api/utils';
 import { ContextMenu } from '/@/shared/components/context-menu/context-menu';
+import { AppIconSelection } from '/@/shared/components/icon/icon';
 import { toast } from '/@/shared/components/toast/toast';
 import { ServerFeature } from '/@/shared/types/features-types';
 
@@ -120,34 +121,27 @@ export const AppContextMenu = () => {
         }
     };
 
-    const updateItem =
+    // while it downloads, the ring next to this menu's button shows how far it is (UpdateIndicator)
+    const updateItem: null | { disabled: boolean; icon: AppIconSelection; label: string } =
         update.status === 'unsupported'
             ? null
             : update.status === 'checking'
-              ? { disabled: true, icon: 'refresh' as const, label: t('mubox.update.checking') }
+              ? { disabled: true, icon: 'refresh', label: t('mubox.update.checking') }
               : update.status === 'available'
                 ? {
                       disabled: false,
-                      icon: 'download' as const,
+                      icon: 'download',
                       label: t('mubox.update.update', { version: update.version }),
                   }
                 : update.status === 'downloading'
                   ? {
                         disabled: true,
-                        icon: 'download' as const,
+                        icon: 'download',
                         label: t('mubox.update.downloading', { percent: update.percent ?? 0 }),
                     }
                   : update.status === 'ready'
-                    ? {
-                          disabled: false,
-                          icon: 'refresh' as const,
-                          label: t('mubox.update.install'),
-                      }
-                    : {
-                          disabled: false,
-                          icon: 'refresh' as const,
-                          label: t('mubox.update.check'),
-                      };
+                    ? { disabled: false, icon: 'refresh', label: t('mubox.update.install') }
+                    : { disabled: false, icon: 'refresh', label: t('mubox.update.check') };
 
     return (
         <ContextMenu.Content>

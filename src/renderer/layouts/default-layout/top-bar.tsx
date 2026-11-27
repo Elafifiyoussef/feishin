@@ -6,6 +6,7 @@ import styles from './top-bar.module.css';
 
 import { ContextMenuController } from '/@/renderer/features/context-menu/context-menu-controller';
 import { useScanStatus } from '/@/renderer/features/shared/hooks/use-scan-status';
+import { UpdateIndicator } from '/@/renderer/features/updater/update-indicator';
 import { AppRoute } from '/@/renderer/router/routes';
 import { useCommandPalette } from '/@/renderer/store';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
@@ -69,6 +70,7 @@ export const TopBar = () => {
                 </div>
             </div>
             <div className={styles.right}>
+                <UpdateIndicator />
                 <ActionIcon
                     icon={isScanning ? 'spinner' : 'menu'}
                     iconProps={{ animate: isScanning ? 'spin' : undefined, size: 'lg' }}
