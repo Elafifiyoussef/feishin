@@ -136,6 +136,10 @@ const navidrome = new Service(
         cwd: dataPaths.navidrome,
         env: (port) => ({
             ND_ADDRESS: '127.0.0.1',
+            // Navidrome allows 5 logins per 20 seconds from one address. Only this app talks to it, on
+            // this PC, and every start (and every restart while developing) logs in a few times: the
+            // limit only ever answered 429 and kept the app from starting. 0 switches it off.
+            ND_AUTHREQUESTLIMIT: '0',
             ND_DATAFOLDER: dataPaths.navidrome(),
             ND_ENABLEINSIGHTSCOLLECTOR: 'false',
             ND_LOGLEVEL: 'info',
