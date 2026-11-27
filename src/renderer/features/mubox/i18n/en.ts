@@ -177,6 +177,7 @@ export const muboxEn = {
         check: {
             button: 'Check',
             checking: 'Checking, a few seconds per link',
+            failedMany: '{{count}} links could not be checked',
             hint: 'Ctrl + Enter to check',
             label: 'YouTube links',
             okAll_one: '{{count}} link ok',

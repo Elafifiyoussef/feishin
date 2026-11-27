@@ -64,17 +64,44 @@ export const DownloaderPage = () => {
             checkMutation.mutate(input, {
                 onError: (error) => setStatus(getMuboxErrorMessage(error)),
                 onSuccess: (data) => {
-                    const items = data.items.map(toCheckedItem);
-                    setChecked((current) =>
-                        replace ? current.flatMap((i) => (i === replace ? items : [i])) : items,
-                    );
-                    const ok = items.filter((item) => item.status === 'ok').length;
+                    const all = data.items.map(toCheckedItem);
+                    const items = all.filter((item) => item.status === 'ok');
+                    const failed = all.filter((item) => item.status !== 'ok');
+
+                    // a link that could not be checked is a toast, not a row in the results
+                    if (failed.length === 1) {
+                        toast.error({
+                            message: failed[0].error ?? failed[0].status,
+                            title: failed[0].raw,
+                        });
+                    } else if (failed.length > 1) {
+                        toast.error({
+                            message: [
+                                ...new Set(failed.map((item) => item.error ?? item.status)),
+                            ].join(' · '),
+                            title: t('mubox.downloader.check.failedMany', {
+                                count: failed.length,
+                            }),
+                        });
+                    }
+
+                    setChecked((current) => {
+                        if (!replace) return items;
+                        // a whole playlist that failed leaves the video it came from in place
+                        return items.length === 0
+                            ? current
+                            : current.flatMap((i) => (i === replace ? items : [i]));
+                    });
+
                     setStatus(
                         items.length === 0
                             ? ''
-                            : ok === items.length
-                              ? t('mubox.downloader.check.okAll', { count: ok })
-                              : t('mubox.downloader.check.okSome', { ok, total: items.length }),
+                            : items.length === all.length
+                              ? t('mubox.downloader.check.okAll', { count: items.length })
+                              : t('mubox.downloader.check.okSome', {
+                                    ok: items.length,
+                                    total: all.length,
+                                }),
                     );
                     refreshJobs();
                 },

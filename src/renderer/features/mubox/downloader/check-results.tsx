@@ -6,19 +6,12 @@ import { CheckedItem, SelectableCheckEntry } from '/@/renderer/features/mubox/do
 import { Badge } from '/@/shared/components/badge/badge';
 import { Button } from '/@/shared/components/button/button';
 import { Checkbox } from '/@/shared/components/checkbox/checkbox';
-import { AppIconSelection, Icon, IconColor } from '/@/shared/components/icon/icon';
+import { Icon } from '/@/shared/components/icon/icon';
 
 const formatDuration = (seconds?: null | number) =>
     seconds
         ? `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`
         : '';
-
-const STATUS_ICON: Record<string, { color: IconColor; icon: AppIconSelection }> = {
-    blocked: { color: 'warn', icon: 'mediaPause' },
-    error: { color: 'warn', icon: 'warn' },
-    invalid: { color: 'error', icon: 'xCircle' },
-    unavailable: { color: 'error', icon: 'xCircle' },
-};
 
 const Meta = ({ parts }: { parts: (false | null | string | undefined)[] }) => (
     <div className={styles.meta}>
@@ -38,25 +31,6 @@ interface CheckResultRowProps {
 
 const CheckResultRow = ({ item, onChange, onWholePlaylist }: CheckResultRowProps) => {
     const { t } = useTranslation();
-
-    if (item.status !== 'ok') {
-        const mark = STATUS_ICON[item.status] ?? STATUS_ICON.error;
-        return (
-            <li className={styles.row}>
-                <span className={styles.rowLead}>
-                    <Icon color={mark.color} icon={mark.icon} />
-                </span>
-                <div className={styles.body}>
-                    <div className={styles.title}>
-                        <span className={styles.titleText} title={item.raw}>
-                            {item.raw}
-                        </span>
-                    </div>
-                    {item.error && <div className={styles.hint}>{item.error}</div>}
-                </div>
-            </li>
-        );
-    }
 
     const entries = item.entries ?? [];
 
