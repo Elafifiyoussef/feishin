@@ -1,7 +1,7 @@
 import type { TagValue } from '/@/shared/types/tag-editor';
 
 import clsx from 'clsx';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { KnownTag } from '../utils/known-tags';
@@ -69,6 +69,9 @@ const useSuggestionData = (
     return { data: groups, isLoading };
 };
 
+// the chips are Mantine's own; this is how to find one under the mouse
+const PILL_SELECTOR = '.mantine-TagsInput-pill';
+
 const CustomTagsInput = ({
     autocompleteSource,
     customValues,
@@ -79,21 +82,75 @@ const CustomTagsInput = ({
 }: CustomTagsInputProps) => {
     const [searchValue, setSearchValue] = useState('');
     const { data, isLoading } = useSuggestionData(autocompleteSource, customValues, searchValue);
+    // where the chip being edited goes back to, so an edit keeps its place in the list
+    const editIndex = useRef<null | number>(null);
+
+    const handleChange = (next: string[]) => {
+        const index = editIndex.current;
+        editIndex.current = null;
+
+        // the edited text comes back as the last chip: move it to where it was
+        if (index !== null && next.length === value.length + 1) {
+            const rest = next.slice(0, -1);
+            rest.splice(Math.min(index, rest.length), 0, next[next.length - 1]);
+            onChange(rest);
+            return;
+        }
+
+        onChange(next);
+    };
+
+    const handleSearchChange = (next: string) => {
+        setSearchValue(next);
+        // an emptied field ends the edit (after the commit that may be on its way)
+        if (!next) {
+            setTimeout(() => {
+                editIndex.current = null;
+            });
+        }
+    };
+
+    /** Double-click a chip to edit it: its text moves into the field, where it can be changed or copied. */
+    const handleEdit = (event: React.MouseEvent<HTMLDivElement>) => {
+        const target = event.target as HTMLElement;
+        const pill = target.closest(PILL_SELECTOR);
+
+        // not on a chip or its remove button, or another edit is still open
+        if (disabled || !pill || target.closest('button') || searchValue) return;
+
+        const pills = Array.from(event.currentTarget.querySelectorAll(PILL_SELECTOR));
+        const index = pills.indexOf(pill);
+        if (index < 0 || index >= value.length) return;
+
+        const text = value[index];
+        const input = event.currentTarget.querySelector('input');
+
+        editIndex.current = index;
+        setSearchValue(text);
+        onChange(value.filter((_, i) => i !== index));
+
+        requestAnimationFrame(() => {
+            input?.focus();
+            input?.setSelectionRange(text.length, text.length);
+        });
+    };
 
     return (
-        <TagsInput
-            clearable
-            data={data}
-            disabled={disabled}
-            loading={isLoading}
-            onChange={onChange}
-            onSearchChange={setSearchValue}
-            placeholder={mixedPlaceholder}
-            searchValue={searchValue}
-            size="sm"
-            splitChars={[]}
-            value={value}
-        />
+        <div onDoubleClick={handleEdit}>
+            <TagsInput
+                clearable
+                data={data}
+                disabled={disabled}
+                loading={isLoading}
+                onChange={handleChange}
+                onSearchChange={handleSearchChange}
+                placeholder={mixedPlaceholder}
+                searchValue={searchValue}
+                size="sm"
+                splitChars={[]}
+                value={value}
+            />
+        </div>
     );
 };
 
