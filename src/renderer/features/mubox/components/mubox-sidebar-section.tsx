@@ -1,11 +1,9 @@
 import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router';
 
-import { isLocalApp } from '/@/renderer/features/local-library/is-local-app';
 import { muboxNavItems } from '/@/renderer/features/mubox/components/mubox-nav-items';
 import { useMuboxAccess } from '/@/renderer/features/mubox/hooks/use-mubox-access';
 import { useMuboxServerProbe } from '/@/renderer/features/mubox/hooks/use-mubox-probe';
-import { useOfflineStore } from '/@/renderer/features/offline/offline-store';
 import '/@/renderer/features/mubox/i18n/register';
 import { CollapsedSidebarItem } from '/@/renderer/features/sidebar/components/collapsed-sidebar-item';
 import { SidebarItem } from '/@/renderer/features/sidebar/components/sidebar-item';
@@ -18,10 +16,7 @@ const useVisibleMuboxItems = () => {
     const { isAdmin, isSupported } = useMuboxAccess();
 
     if (!isSupported) return [];
-    return muboxNavItems.filter(
-        // Accounts are for a shared server: the local app has one person
-        (item) => (!item.adminOnly || isAdmin) && !(isLocalApp && item.id === 'users'),
-    );
+    return muboxNavItems.filter((item) => !item.adminOnly || isAdmin);
 };
 
 interface MuboxSidebarSectionProps {
@@ -40,7 +35,6 @@ export const MuboxSidebarSection = ({ variant = 'expanded' }: MuboxSidebarSectio
     // servers saved before the connect flow have no mubox address yet: find it (desktop app)
     useMuboxServerProbe();
     // the mubox pages talk to the server: grey them out while it cannot be reached
-    const offlineMode = useOfflineStore((state) => state.offline);
 
     if (items.length === 0) return null;
 
@@ -51,7 +45,6 @@ export const MuboxSidebarSection = ({ variant = 'expanded' }: MuboxSidebarSectio
                     <CollapsedSidebarItem
                         activeIcon={<Icon color="primary" icon={item.icon} size="2xl" />}
                         component={NavLink}
-                        disabled={offlineMode}
                         icon={<Icon color="muted" icon={item.icon} size="2xl" />}
                         key={item.id}
                         label={t(item.labelKey)}
@@ -72,7 +65,7 @@ export const MuboxSidebarSection = ({ variant = 'expanded' }: MuboxSidebarSectio
             </Accordion.Control>
             <Accordion.Panel>
                 {items.map((item) => (
-                    <SidebarItem disabled={offlineMode} key={item.id} to={item.to}>
+                    <SidebarItem key={item.id} to={item.to}>
                         <Group gap="md">
                             <Icon icon={item.icon} />
                             {t(item.labelKey)}
