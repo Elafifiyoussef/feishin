@@ -95,9 +95,11 @@
         min-height: 0;
     }
 
+    /* a window too short for all the lists scrolls this column instead of cutting one off */
     .layout > .activity {
         padding-top: 0;
         padding-left: var(--theme-spacing-xl);
+        overflow-y: auto;
         border-top: none;
         border-left: 1px solid var(--theme-colors-border);
     }
@@ -124,6 +126,11 @@
     /* failed downloads need you, so they give up their room last (In progress shrinks and scrolls first) */
     .activity-section[data-kind='failed'] {
         flex-shrink: 0.1;
+    }
+
+    /* In progress keeps room for three rows (and its title) before it scrolls: the other lists give way first */
+    .activity-section[data-kind='active'][data-many] {
+        min-height: 16.5rem;
     }
 
     .activity-section > .scroll-y,
@@ -209,6 +216,10 @@
     align-items: center;
     justify-content: space-between;
     margin-bottom: var(--theme-spacing-sm);
+
+    .group-head {
+        margin-bottom: 0;
+    }
 }
 
 .banner {

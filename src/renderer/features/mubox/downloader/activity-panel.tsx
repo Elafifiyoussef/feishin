@@ -6,7 +6,11 @@ import { Link } from 'react-router';
 import styles from './downloader.module.css';
 
 import { getMuboxErrorMessage } from '/@/renderer/features/mubox/api/client';
-import { muboxQueries, useJobAction } from '/@/renderer/features/mubox/api/mubox-api';
+import {
+    muboxQueries,
+    useJobAction,
+    useJobsBulkAction,
+} from '/@/renderer/features/mubox/api/mubox-api';
 import { Job, JobsResponse, JobState } from '/@/renderer/features/mubox/api/types';
 import { MuboxCover } from '/@/renderer/features/mubox/components/mubox-cover';
 import { useEta } from '/@/renderer/features/mubox/downloader/use-eta';
@@ -60,7 +64,7 @@ const TitleLink = ({ job }: { job: Job }) => (
 );
 
 /** A job that is waiting, running or failed: state icon, title, and the one action it allows. */
-const ActiveRow = memo(({ job }: { job: Job }) => {
+const ActiveRow = memo(({ job, readOnly }: { job: Job; readOnly?: boolean }) => {
     const { t } = useTranslation();
     const action = useJobAction();
     const { isAdmin } = useMuboxAccess();
@@ -82,11 +86,14 @@ const ActiveRow = memo(({ job }: { job: Job }) => {
             ? t('mubox.downloader.activity.note.byUser', { name: job.requested_name })
             : null;
 
-    const run = (what: 'cancel' | 'retry') =>
+    // the example rows are not real jobs: their buttons do nothing
+    const run = (what: 'cancel' | 'retry') => {
+        if (readOnly) return;
         action.mutate(
             { action: what, id: job.id },
             { onError: (error) => toast.error({ message: getMuboxErrorMessage(error) }) },
         );
+    };
 
     const mark = STATE_ICON[job.state];
 
@@ -245,16 +252,29 @@ const Summary = ({ data }: { data?: JobsResponse }) => {
 };
 
 const ListSection = ({
+    action,
     children,
     kind,
+    many,
     title,
 }: {
+    /** a button for the whole list, on the right of the title */
+    action?: React.ReactNode;
     children: React.ReactNode;
-    kind?: 'failed';
+    kind?: 'active' | 'failed';
+    /** three rows or more: the list keeps room for three before it scrolls */
+    many?: boolean;
     title: string;
 }) => (
-    <section className={styles.activitySection} data-kind={kind}>
-        <h3 className={styles.groupHead}>{title}</h3>
+    <section className={styles.activitySection} data-kind={kind} data-many={many || undefined}>
+        {action ? (
+            <div className={styles.sectionHead}>
+                <h3 className={styles.groupHead}>{title}</h3>
+                {action}
+            </div>
+        ) : (
+            <h3 className={styles.groupHead}>{title}</h3>
+        )}
         {children}
     </section>
 );
@@ -270,10 +290,23 @@ export const ActivityPanel = ({ data: preset }: { data?: JobsResponse } = {}) =>
     const data = preset ?? query.data;
     const isLoading = !preset && query.isLoading;
 
+    const bulk = useJobsBulkAction();
+
     const activity = useMemo(() => (data ? splitActivity(data.jobs) : null), [data]);
 
     if (isLoading) return <Spinner container />;
     if (!data || !activity) return null;
+
+    const readOnly = Boolean(preset);
+    // a running download is left to finish, so only waiting ones can be canceled
+    const hasWaiting = activity.active.some((job) => job.state === 'queued');
+
+    const runBulk = (what: 'cancel' | 'retry') => {
+        if (readOnly) return;
+        bulk.mutate(what, {
+            onError: (error) => toast.error({ message: getMuboxErrorMessage(error) }),
+        });
+    };
 
     return (
         <aside className={styles.activity}>
@@ -286,17 +319,46 @@ export const ActivityPanel = ({ data: preset }: { data?: JobsResponse } = {}) =>
             </div>
 
             {activity.failed.length > 0 && (
-                <ListSection kind="failed" title={t('mubox.downloader.activity.failed')}>
+                <ListSection
+                    action={
+                        <Button
+                            loading={bulk.isPending && bulk.variables === 'retry'}
+                            onClick={() => runBulk('retry')}
+                            size="compact-sm"
+                            variant="default"
+                        >
+                            {t('mubox.downloader.activity.actions.retryAll')}
+                        </Button>
+                    }
+                    kind="failed"
+                    title={t('mubox.downloader.activity.failed')}
+                >
                     <ul className={`${styles.list} ${styles.scrollY}`}>
                         {activity.failed.map((job) => (
-                            <ActiveRow job={job} key={job.id} />
+                            <ActiveRow job={job} key={job.id} readOnly={readOnly} />
                         ))}
                     </ul>
                 </ListSection>
             )}
 
             {activity.active.length > 0 && (
-                <ListSection title={t('mubox.downloader.activity.inProgress')}>
+                <ListSection
+                    action={
+                        hasWaiting ? (
+                            <Button
+                                loading={bulk.isPending && bulk.variables === 'cancel'}
+                                onClick={() => runBulk('cancel')}
+                                size="compact-sm"
+                                variant="subtle"
+                            >
+                                {t('mubox.downloader.activity.actions.cancelAll')}
+                            </Button>
+                        ) : undefined
+                    }
+                    kind="active"
+                    many={activity.active.length >= 3}
+                    title={t('mubox.downloader.activity.inProgress')}
+                >
                     {/* Long batches scroll inside this box instead of pushing the page down */}
                     <div
                         aria-label={t('mubox.downloader.activity.inProgress')}
@@ -306,7 +368,7 @@ export const ActivityPanel = ({ data: preset }: { data?: JobsResponse } = {}) =>
                     >
                         <ul className={styles.listBare}>
                             {activity.active.map((job) => (
-                                <ActiveRow job={job} key={job.id} />
+                                <ActiveRow job={job} key={job.id} readOnly={readOnly} />
                             ))}
                         </ul>
                     </div>

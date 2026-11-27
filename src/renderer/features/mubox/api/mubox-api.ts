@@ -206,6 +206,16 @@ export const useJobAction = () => {
     });
 };
 
+/** Cancel every waiting download, or queue every failed or canceled one again. */
+export const useJobsBulkAction = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (action: 'cancel' | 'retry') =>
+            muboxFetch<{ count: number }>(`/jobs/${action}-all`, { method: 'POST' }),
+        onSettled: () => queryClient.invalidateQueries({ queryKey: muboxKeys.jobs() }),
+    });
+};
+
 export const muboxLibraryQueries = {
     /** GET /batch/last: the one batch that can be undone (global, one level), or none. */
     lastBatch: () =>

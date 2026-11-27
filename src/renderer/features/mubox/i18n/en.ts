@@ -135,7 +135,9 @@ export const muboxEn = {
         activity: {
             actions: {
                 cancel: 'Cancel',
+                cancelAll: 'Cancel all',
                 retry: 'Retry',
+                retryAll: 'Retry all',
             },
             failed: 'Failed',
             idle: 'Nothing in progress',
