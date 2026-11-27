@@ -1,16 +1,12 @@
 .button-container {
     align-items: center;
     width: 100%;
-    cursor: pointer;
+    user-select: none;
 }
 
 .button-group {
     padding: var(--theme-spacing-sm);
     border-radius: var(--theme-radius-md);
-}
-
-.button-group:hover {
-    background: var(--theme-colors-surface);
 }
 
 .logo {
@@ -24,15 +20,6 @@
 .button-stack {
     flex: 1;
     min-width: 0;
-}
-
-.popover-target {
-    width: 100%;
-    user-select: none;
-}
-
-.scroll-area {
-    max-height: calc(100vh - 50px);
 }
 
 .server-logo {

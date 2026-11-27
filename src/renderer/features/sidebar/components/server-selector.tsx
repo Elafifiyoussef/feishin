@@ -8,14 +8,10 @@ import NavidromeLogo from '/@/renderer/features/servers/assets/navidrome.png';
 import OpenSubsonicLogo from '/@/renderer/features/servers/assets/opensubsonic.png';
 import { sharedQueries } from '/@/renderer/features/shared/api/shared-api';
 import { useScanStatus } from '/@/renderer/features/shared/hooks/use-scan-status';
-import { ServerSelectorItems } from '/@/renderer/features/sidebar/components/server-selector-items';
 import { useCurrentServer } from '/@/renderer/store';
 import { hasFeature } from '/@/shared/api/utils';
 import { Box } from '/@/shared/components/box/box';
-import { DropdownMenu } from '/@/shared/components/dropdown-menu/dropdown-menu';
 import { Group } from '/@/shared/components/group/group';
-import { Icon } from '/@/shared/components/icon/icon';
-import { ScrollArea } from '/@/shared/components/scroll-area/scroll-area';
 import { Stack } from '/@/shared/components/stack/stack';
 import { Text } from '/@/shared/components/text/text';
 import { ServerType } from '/@/shared/types/domain-types';
@@ -77,35 +73,23 @@ export const ServerSelector = () => {
               : OpenSubsonicLogo;
 
     return (
-        <DropdownMenu offset={0} position="right-start" withinPortal={false}>
-            <DropdownMenu.Target>
-                <div className={styles.popoverTarget}>
-                    <Box className={styles.buttonContainer}>
-                        <Group className={styles.buttonGroup} gap="sm">
-                            <img className={styles.logo} src={logo} />
-                            <Stack className={styles.buttonStack} gap={2}>
-                                <Text fw={600} size="sm" truncate>
-                                    {currentServer.name}
-                                </Text>
-                                <Text isMuted size="xs" truncate>
-                                    {musicFolderDisplayText}
-                                </Text>
-                                {scanStatusText && (
-                                    <Text isMuted size="xs" truncate>
-                                        {scanStatusText}
-                                    </Text>
-                                )}
-                            </Stack>
-                            <Icon icon="ellipsisVertical" size="sm" />
-                        </Group>
-                    </Box>
-                </div>
-            </DropdownMenu.Target>
-            <DropdownMenu.Dropdown miw="16rem">
-                <ScrollArea className={styles.scrollArea}>
-                    <ServerSelectorItems />
-                </ScrollArea>
-            </DropdownMenu.Dropdown>
-        </DropdownMenu>
+        <Box className={styles.buttonContainer}>
+            <Group className={styles.buttonGroup} gap="sm">
+                <img className={styles.logo} src={logo} />
+                <Stack className={styles.buttonStack} gap={2}>
+                    <Text fw={600} size="sm" truncate>
+                        {currentServer.name}
+                    </Text>
+                    <Text isMuted size="xs" truncate>
+                        {musicFolderDisplayText}
+                    </Text>
+                    {scanStatusText && (
+                        <Text isMuted size="xs" truncate>
+                            {scanStatusText}
+                        </Text>
+                    )}
+                </Stack>
+            </Group>
+        </Box>
     );
 };

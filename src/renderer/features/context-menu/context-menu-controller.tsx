@@ -5,6 +5,7 @@ import { useParams } from 'react-router';
 
 import { AlbumArtistContextMenu } from '/@/renderer/features/context-menu/menus/album-artist-context-menu';
 import { AlbumContextMenu } from '/@/renderer/features/context-menu/menus/album-context-menu';
+import { AppContextMenu } from '/@/renderer/features/context-menu/menus/app-context-menu';
 import { ArtistContextMenu } from '/@/renderer/features/context-menu/menus/artist-context-menu';
 import { FolderContextMenu } from '/@/renderer/features/context-menu/menus/folder-context-menu';
 import { GenreContextMenu } from '/@/renderer/features/context-menu/menus/genre-context-menu';
@@ -80,6 +81,7 @@ export const ContextMenuController = createCallable<ContextMenuControllerProps, 
                         }}
                     />
                 </ContextMenu.Target>
+                {cmd.type === 'app' && <AppContextMenu />}
                 {cmd.type === LibraryItem.QUEUE_SONG && <QueueContextMenu {...cmd} />}
                 {cmd.type === LibraryItem.ALBUM && <AlbumContextMenu {...cmd} />}
                 {cmd.type === LibraryItem.ALBUM_ARTIST && <AlbumArtistContextMenu {...cmd} />}
@@ -97,6 +99,7 @@ export const ContextMenuController = createCallable<ContextMenuControllerProps, 
 export type ContextMenuCommand =
     | AlbumArtistContextMenuProps
     | AlbumContextMenuProps
+    | AppContextMenuProps
     | ArtistContextMenuProps
     | FolderContextMenuProps
     | GenreContextMenuProps
@@ -113,6 +116,11 @@ type AlbumArtistContextMenuProps = {
 type AlbumContextMenuProps = {
     items: Album[];
     type: LibraryItem.ALBUM;
+};
+
+/** The app menu: no items, it is the same everywhere. */
+type AppContextMenuProps = {
+    type: 'app';
 };
 
 type ArtistContextMenuProps = {

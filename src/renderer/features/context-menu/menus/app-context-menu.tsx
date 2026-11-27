@@ -1,0 +1,163 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import isElectron from 'is-electron';
+import { useTranslation } from 'react-i18next';
+
+import styles from './app-context-menu.module.css';
+
+import { controller } from '/@/renderer/api/controller';
+import { openSettingsModal } from '/@/renderer/features/settings/utils/open-settings-modal';
+import { sharedQueries } from '/@/renderer/features/shared/api/shared-api';
+import { startScanWatch, useScanStatus } from '/@/renderer/features/shared/hooks/use-scan-status';
+import { ServerSelector } from '/@/renderer/features/sidebar/components/server-selector';
+import {
+    useAppStore,
+    useAppStoreActions,
+    useAuthStoreActions,
+    useCurrentServer,
+} from '/@/renderer/store';
+import { hasFeature } from '/@/shared/api/utils';
+import { ContextMenu } from '/@/shared/components/context-menu/context-menu';
+import { toast } from '/@/shared/components/toast/toast';
+import { ServerFeature } from '/@/shared/types/features-types';
+
+const browser = isElectron() ? window.api.browser : null;
+
+/**
+ * The app menu (the button at the right of the top bar): the title card, rescan, the music folder
+ * list, settings, private mode and quit. Built like every other menu of the app (ContextMenu).
+ */
+export const AppContextMenu = () => {
+    const { t } = useTranslation();
+    const queryClient = useQueryClient();
+    const privateMode = useAppStore((state) => state.privateMode);
+    const { setPrivateMode } = useAppStoreActions();
+    const { setMusicFolderId } = useAuthStoreActions();
+    const currentServer = useCurrentServer();
+    const { isScanning, isWatching } = useScanStatus();
+
+    const { data: musicFolders } = useQuery(
+        currentServer
+            ? sharedQueries.musicFolders({ query: null, serverId: currentServer.id })
+            : { enabled: false, queryKey: ['disabled'] },
+    );
+
+    const supportsMultiSelect = hasFeature(currentServer, ServerFeature.MUSIC_FOLDER_MULTISELECT);
+
+    const isFolderSelected = (folderId: string) =>
+        supportsMultiSelect
+            ? currentServer?.musicFolderId?.includes(folderId) || false
+            : (Array.isArray(currentServer?.musicFolderId)
+                  ? currentServer?.musicFolderId[0]
+                  : currentServer?.musicFolderId) === folderId;
+
+    const hasNoFolderSelected = !musicFolders?.items.some((folder) => isFolderSelected(folder.id));
+
+    const handleRescanLibrary = async () => {
+        if (!currentServer || isWatching || isScanning) return;
+
+        try {
+            await controller.startLibraryScan({
+                apiClientProps: { serverId: currentServer.id },
+            });
+            startScanWatch();
+        } catch (err) {
+            toast.error({ message: err instanceof Error ? err.message : String(err) });
+        }
+    };
+
+    const handleToggleMusicFolder = (folderId: string) => {
+        const currentIds = currentServer?.musicFolderId || [];
+
+        if (supportsMultiSelect) {
+            const next = currentIds.includes(folderId)
+                ? currentIds.filter((id) => id !== folderId)
+                : [...currentIds, folderId];
+            setMusicFolderId(next.length > 0 ? next : undefined);
+        } else {
+            setMusicFolderId(isFolderSelected(folderId) ? undefined : [folderId]);
+        }
+
+        queryClient.removeQueries();
+    };
+
+    const handleClearMusicFolders = () => {
+        setMusicFolderId(undefined);
+        queryClient.removeQueries();
+    };
+
+    const handleTogglePrivateMode = () => {
+        setPrivateMode(!privateMode);
+        toast.info({
+            message: t(privateMode ? 'form.privateMode.disabled' : 'form.privateMode.enabled'),
+            title: t('form.privateMode.title'),
+        });
+    };
+
+    return (
+        <ContextMenu.Content>
+            {currentServer && (
+                <>
+                    <div className={styles.header}>
+                        <ServerSelector />
+                    </div>
+                    <ContextMenu.Divider />
+                </>
+            )}
+            {currentServer?.isAdmin && (
+                <ContextMenu.Item leftIcon="refresh" onSelect={handleRescanLibrary}>
+                    {t('page.appMenu.rescanLibrary')}
+                </ContextMenu.Item>
+            )}
+            {musicFolders && musicFolders.items.length > 0 && (
+                <ContextMenu.Submenu>
+                    <ContextMenu.SubmenuTarget>
+                        <ContextMenu.Item
+                            leftIcon="folder"
+                            onSelect={(event) => event.preventDefault()}
+                            rightIcon="arrowRightS"
+                        >
+                            {t('page.appMenu.selectMusicFolder')}
+                        </ContextMenu.Item>
+                    </ContextMenu.SubmenuTarget>
+                    <ContextMenu.SubmenuContent>
+                        <ContextMenu.Item
+                            isSelected={hasNoFolderSelected}
+                            leftIcon="minus"
+                            onSelect={handleClearMusicFolders}
+                        >
+                            {t('common.none')}
+                        </ContextMenu.Item>
+                        {musicFolders.items.map((folder) => {
+                            const isSelected = isFolderSelected(folder.id);
+                            return (
+                                <ContextMenu.Item
+                                    isSelected={isSelected}
+                                    key={`musicFolder-${folder.id}`}
+                                    leftIcon={isSelected ? 'check' : 'folder'}
+                                    onSelect={() => handleToggleMusicFolder(folder.id)}
+                                >
+                                    {folder.name}
+                                </ContextMenu.Item>
+                            );
+                        })}
+                    </ContextMenu.SubmenuContent>
+                </ContextMenu.Submenu>
+            )}
+            <ContextMenu.Divider />
+            <ContextMenu.Item leftIcon="settings" onSelect={() => openSettingsModal()}>
+                {t('page.appMenu.settings')}
+            </ContextMenu.Item>
+            <ContextMenu.Item
+                leftIcon={privateMode ? 'lock' : 'lockOpen'}
+                onSelect={handleTogglePrivateMode}
+            >
+                {t(privateMode ? 'page.appMenu.privateModeOff' : 'page.appMenu.privateModeOn')}
+            </ContextMenu.Item>
+            {isElectron() && (
+                <ContextMenu.Item leftIcon="x" onSelect={() => browser?.quit()}>
+                    {t('page.appMenu.quit')}
+                </ContextMenu.Item>
+            )}
+        </ContextMenu.Content>
+    );
+};

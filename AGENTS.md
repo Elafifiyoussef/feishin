@@ -44,3 +44,7 @@ Conventional Commits + allowed scopes: read `docs/agents/commits.md` when writin
 ## Working mode
 
 Ponytail (lazy senior / YAGNI ladder) on coding tasks. See the `ponytail` skill.
+
+### UI rules for this fork
+
+Never invent UI. Before building any control, menu, dialog or layout, find the existing one in the app and reuse it with its own components (`/@/shared/components`), spacing and look. Menus and nested menus: the shared `ContextMenu` parts (`Item`, `Submenu`, `SubmenuTarget`, `SubmenuContent`) opened through `ContextMenuController`, like the Play entry in `features/context-menu/actions/play-action.tsx`; not a new Mantine menu. If nothing fits, say so and ask before creating something new. Say what already exists before building a mubox version of it.

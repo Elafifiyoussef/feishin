@@ -46,14 +46,6 @@ export const SidebarSettings = memo(() => {
         });
     };
 
-    const handleSetSidebarCollapsedNavigation = (e: ChangeEvent<HTMLInputElement>) => {
-        setSettings({
-            general: {
-                sidebarCollapsedNavigation: e.target.checked,
-            },
-        });
-    };
-
     const [localFilterRegex, setLocalFilterRegex] = useState(
         settings.sidebarPlaylistListFilterRegex,
     );
@@ -296,18 +288,6 @@ export const SidebarSettings = memo(() => {
             indent: true,
             isHidden: !foldersEnabled || !isTreeView,
             title: t('setting.sidebarPlaylistFolderTreeLineColor', { postProcess: 'sentenceCase' }),
-        },
-        {
-            control: (
-                <Switch
-                    checked={settings.sidebarCollapsedNavigation}
-                    onChange={handleSetSidebarCollapsedNavigation}
-                />
-            ),
-            description: t('setting.sidebarCollapsedNavigation', {
-                context: 'description',
-            }),
-            title: t('setting.sidebarCollapsedNavigation'),
         },
         {
             control: (

@@ -3,11 +3,10 @@ import { useNavigate } from 'react-router';
 
 import styles from './action-bar.module.css';
 
+import { ContextMenuController } from '/@/renderer/features/context-menu/context-menu-controller';
 import { useScanStatus } from '/@/renderer/features/shared/hooks/use-scan-status';
-import { AppMenu } from '/@/renderer/features/titlebar/components/app-menu';
 import { useCommandPalette } from '/@/renderer/store';
 import { Button } from '/@/shared/components/button/button';
-import { DropdownMenu } from '/@/shared/components/dropdown-menu/dropdown-menu';
 import { Grid } from '/@/shared/components/grid/grid';
 import { Group } from '/@/shared/components/group/group';
 import { Icon } from '/@/shared/components/icon/icon';
@@ -48,20 +47,18 @@ export const ActionBar = () => {
                 </Grid.Col>
                 <Grid.Col span={5}>
                     <Group gap="sm" grow wrap="nowrap">
-                        <DropdownMenu position="bottom-start">
-                            <DropdownMenu.Target>
-                                <Button p="0">
-                                    <Icon
-                                        animate={isScanning ? 'spin' : undefined}
-                                        icon={isScanning ? 'spinner' : 'menu'}
-                                        size="lg"
-                                    />
-                                </Button>
-                            </DropdownMenu.Target>
-                            <DropdownMenu.Dropdown>
-                                <AppMenu />
-                            </DropdownMenu.Dropdown>
-                        </DropdownMenu>
+                        <Button
+                            onClick={(event) =>
+                                ContextMenuController.call({ cmd: { type: 'app' }, event })
+                            }
+                            p="0"
+                        >
+                            <Icon
+                                animate={isScanning ? 'spin' : undefined}
+                                icon={isScanning ? 'spinner' : 'menu'}
+                                size="lg"
+                            />
+                        </Button>
                         <NavigateButtons />
                     </Group>
                 </Grid.Col>
