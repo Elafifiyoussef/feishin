@@ -1,6 +1,5 @@
-// Component adapted from https://github.com/bvaughn/react-window/issues/826
-
 import clsx from 'clsx';
+// Component adapted from https://github.com/bvaughn/react-window/issues/826
 import { motion } from 'motion/react';
 import React, {
     type JSXElementConstructor,
@@ -30,6 +29,7 @@ import {
     useItemListState,
 } from '/@/renderer/components/item-list/helpers/item-list-state';
 import { parseTableColumns } from '/@/renderer/components/item-list/helpers/parse-table-columns';
+import { useClearSelectionOnBackgroundClick } from '/@/renderer/components/item-list/helpers/use-clear-selection-on-background-click';
 import { useListHotkeys } from '/@/renderer/components/item-list/helpers/use-list-hotkeys';
 import { useContainerWidthTracking } from '/@/renderer/components/item-list/item-table-list/hooks/use-container-width-tracking';
 import { useRowInteractionDelegate } from '/@/renderer/components/item-list/item-table-list/hooks/use-row-interaction-delegate';
@@ -1644,6 +1644,7 @@ const BaseItemTableList = ({
     const extractRowId = useMemo(() => createExtractRowId(getRowId), [getRowId]);
 
     const internalState = useItemListState(getDataFn, extractRowId);
+    useClearSelectionOnBackgroundClick(internalState);
 
     const getStateItem = useCallback(
         (item: any): ItemListStateItemWithRequiredProperties | null => {

@@ -291,6 +291,7 @@ const ItemCardStandardImageArea = memo(function ItemCardStandardImageArea({
     return enableNavigation && navigationPath && (imageAsLink ?? !internalState) ? (
         <Link
             className={imageContainerClassName}
+            data-card-image=""
             draggable={false}
             onClick={handleImageClick}
             onContextMenu={handleContextMenu}
@@ -305,6 +306,7 @@ const ItemCardStandardImageArea = memo(function ItemCardStandardImageArea({
     ) : (
         <div
             className={imageContainerClassName}
+            data-card-image=""
             onClick={handleImageClick}
             onContextMenu={handleContextMenu}
             onMouseEnter={handleMouseEnter}
@@ -472,6 +474,14 @@ const CompactItemCardImageArea = memo(function CompactItemCardImageArea({
 
 CompactItemCardImageArea.displayName = 'CompactItemCardImageArea';
 
+/** A click or right-click that landed on the cover: the cover has its own handlers. */
+const isOnCover = (event: React.MouseEvent<HTMLElement>) =>
+    !!(event.target as HTMLElement).closest('[data-card-image]');
+
+/** Something inside the card that does its own thing when it is clicked: a link, a button. */
+const isOnControl = (event: React.MouseEvent<HTMLElement>) =>
+    !!(event.target as HTMLElement).closest('a, button, input');
+
 const CompactItemCard = ({
     controls,
     data,
@@ -566,6 +576,12 @@ const CompactItemCard = ({
                 return;
             }
 
+            // the title is the way into an album, an artist, a genre or a playlist: a double
+            // click on the card opens nothing (a song has no page: it plays)
+            if (getItemNavigationPath(data, itemType)) {
+                return;
+            }
+
             controls.onDoubleClick?.({
                 event: e,
                 internalState,
@@ -635,6 +651,7 @@ const CompactItemCard = ({
                     [styles.dragging]: isDragging,
                     [styles.selected]: isSelected,
                 })}
+                data-selectable=""
                 ref={ref}
             >
                 <CompactItemCardImageArea
@@ -714,6 +731,12 @@ const DefaultItemCard = ({
                 return;
             }
 
+            // the title is the way into an album, an artist, a genre or a playlist: a double
+            // click on the card opens nothing (a song has no page: it plays)
+            if (getItemNavigationPath(data, itemType)) {
+                return;
+            }
+
             controls.onDoubleClick?.({
                 event: e,
                 internalState,
@@ -771,6 +794,17 @@ const DefaultItemCard = ({
             handleClick(e as any);
         };
 
+        // the rest of the card does what the cover does (select, open on a double click, the menu)
+        const handleCardClick = (e: React.MouseEvent<HTMLElement>) => {
+            if (isOnCover(e) || isOnControl(e)) return;
+            handleClick(e as any);
+        };
+
+        const handleCardContextMenu = (e: React.MouseEvent<HTMLElement>) => {
+            if (isOnCover(e)) return;
+            handleContextMenu(e);
+        };
+
         const handleLinkDragStart = (e: React.DragEvent<HTMLAnchorElement>) => {
             // Prevent default browser link drag behavior to allow custom drag and drop
             e.preventDefault();
@@ -782,6 +816,9 @@ const DefaultItemCard = ({
                 className={clsx(styles.container, {
                     [styles.selected]: isSelected,
                 })}
+                data-selectable=""
+                onClick={handleCardClick}
+                onContextMenu={handleCardContextMenu}
             >
                 <ItemCardStandardImageArea
                     controls={controls}
@@ -942,6 +979,12 @@ const PosterItemCard = ({
                 return;
             }
 
+            // the title is the way into an album, an artist, a genre or a playlist: a double
+            // click on the card opens nothing (a song has no page: it plays)
+            if (getItemNavigationPath(data, itemType)) {
+                return;
+            }
+
             controls.onDoubleClick?.({
                 event: e,
                 internalState,
@@ -999,6 +1042,17 @@ const PosterItemCard = ({
             handleClick(e as any);
         };
 
+        // the rest of the card does what the cover does (select, open on a double click, the menu)
+        const handleCardClick = (e: React.MouseEvent<HTMLElement>) => {
+            if (isOnCover(e) || isOnControl(e)) return;
+            handleClick(e as any);
+        };
+
+        const handleCardContextMenu = (e: React.MouseEvent<HTMLElement>) => {
+            if (isOnCover(e)) return;
+            handleContextMenu(e);
+        };
+
         const handleLinkDragStart = (e: React.DragEvent<HTMLAnchorElement>) => {
             // Prevent default browser link drag behavior to allow custom drag and drop
             e.preventDefault();
@@ -1011,6 +1065,9 @@ const PosterItemCard = ({
                     [styles.dragging]: isDragging,
                     [styles.selected]: isSelected,
                 })}
+                data-selectable=""
+                onClick={handleCardClick}
+                onContextMenu={handleCardContextMenu}
                 ref={ref}
             >
                 <ItemCardStandardImageArea
@@ -1146,6 +1203,23 @@ export const getDataRows = (type?: 'compact' | 'default' | 'poster'): DataRow[] 
                                         >
                                             {data.name}
                                         </Link>
+                                    );
+                                case LibraryItem.SONG:
+                                    // a song has no page of its own: its title opens its album
+                                    return 'albumId' in data && data.albumId ? (
+                                        <Link
+                                            to={generatePath(AppRoute.LIBRARY_ALBUMS_DETAIL, {
+                                                albumId: data.albumId,
+                                            })}
+                                        >
+                                            <ExplicitIndicator explicitStatus={explicitStatus} />
+                                            {data.name}
+                                        </Link>
+                                    ) : (
+                                        <>
+                                            <ExplicitIndicator explicitStatus={explicitStatus} />
+                                            {data.name}
+                                        </>
                                     );
                                 default:
                                     return (

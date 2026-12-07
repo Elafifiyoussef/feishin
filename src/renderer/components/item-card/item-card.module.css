@@ -11,9 +11,20 @@
     border-radius: var(--theme-radius-md);
 }
 
+/* the tint a selected row of the list view gets, over the card's own background */
 .container.selected {
-    outline: 2px solid var(--theme-colors-primary);
-    outline-offset: var(--card-gap, var(--theme-spacing-md));
+    background-image: linear-gradient(
+        var(--theme-colors-row-selected),
+        var(--theme-colors-row-selected)
+    );
+}
+
+/* the tint a hovered row of the list view gets; the picture-only compact card has no body to tint */
+.container:hover:not(.compact, .selected) {
+    background-image: linear-gradient(
+        var(--theme-colors-row-hover),
+        var(--theme-colors-row-hover)
+    );
 }
 
 .container.dragging {
@@ -192,7 +203,7 @@
 }
 
 .container.poster {
-    padding: 0;
+    padding: var(--theme-spacing-md);
     background-color: inherit;
 }
 

@@ -38,6 +38,7 @@ import {
     ItemListStateItemWithRequiredProperties,
     useItemListState,
 } from '/@/renderer/components/item-list/helpers/item-list-state';
+import { useClearSelectionOnBackgroundClick } from '/@/renderer/components/item-list/helpers/use-clear-selection-on-background-click';
 import { useListHotkeys } from '/@/renderer/components/item-list/helpers/use-list-hotkeys';
 import { ItemControls, ItemListHandle } from '/@/renderer/components/item-list/types';
 import { animationProps } from '/@/shared/components/animations/animation-props';
@@ -419,6 +420,7 @@ const BaseItemGridList = ({
     const extractRowId = useMemo(() => createExtractRowId(getRowId), [getRowId]);
 
     const internalState = useItemListState(getDataFn, extractRowId);
+    useClearSelectionOnBackgroundClick(internalState);
 
     const [initialize, osInstance] = useOverlayScrollbars({
         defer: false,
@@ -886,7 +888,8 @@ const ListComponent = memo((props: ListChildComponentProps<GridItemProps>) => {
                         enableDrag={enableDrag}
                         enableExpansion={props.data.enableExpansion}
                         enableMultiSelect={enableMultiSelect}
-                        imageAsLink={!enableMultiSelect}
+                        // the cover selects; the title is the link (see item-card.tsx)
+                        imageAsLink={false}
                         internalState={props.data.internalState}
                         itemType={itemType}
                         rows={rows}
