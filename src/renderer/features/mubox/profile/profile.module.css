@@ -1,0 +1,129 @@
+.avatar {
+    flex-shrink: 0;
+    object-fit: cover;
+    border-radius: 50%;
+}
+
+/* no picture: the name's first letter on the theme's main color */
+.initial {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--theme-colors-primary-contrast);
+    user-select: none;
+    background: var(--theme-colors-primary-filled);
+}
+
+.page {
+    display: flex;
+    flex-direction: column;
+    gap: var(--theme-spacing-xl);
+    padding: var(--theme-spacing-md);
+}
+
+/* the card: a banner, the picture over its lower left corner, the name beside it */
+.profile-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--theme-spacing-md);
+}
+
+/* your image, or a gradient in the theme's main color with a light and a dark patch */
+.banner {
+    position: relative;
+    width: 100%;
+    max-height: 14rem;
+    aspect-ratio: 3 / 1;
+    background:
+        radial-gradient(
+            circle at 18% 72%,
+            color-mix(in srgb, var(--theme-colors-primary-filled) 55%, black) 0%,
+            transparent 55%
+        ),
+        radial-gradient(
+            circle at 85% 25%,
+            color-mix(in srgb, var(--theme-colors-primary-filled) 55%, white) 0%,
+            transparent 50%
+        ),
+        linear-gradient(
+            135deg,
+            color-mix(in srgb, var(--theme-colors-primary-filled) 80%, black),
+            var(--theme-colors-primary-filled)
+        );
+    background-position: center;
+    background-size: cover;
+    border-radius: var(--theme-radius-md);
+}
+
+.banner-actions {
+    position: absolute;
+    right: var(--theme-spacing-sm);
+    bottom: var(--theme-spacing-sm);
+    opacity: 0;
+    transition: opacity 0.15s ease;
+}
+
+.banner:hover .banner-actions,
+.banner:focus-within .banner-actions {
+    opacity: 1;
+}
+
+/*
+ * the picture sits half over the banner, in a ring of the page's color, and in front of it; the row
+ * itself lets the mouse through, so the whole banner shows its buttons on hover and they stay clickable
+ */
+.identity {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    gap: var(--theme-spacing-md);
+    align-items: flex-end;
+    padding-left: var(--theme-spacing-lg);
+    margin-top: calc(-64px - var(--theme-spacing-md));
+    pointer-events: none;
+}
+
+.avatar-ring {
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+    padding: 6px;
+    pointer-events: auto;
+    background: var(--theme-colors-background);
+    border-radius: 50%;
+}
+
+/* the picture's buttons, like the ones on an artist page's image */
+.picture-actions {
+    position: absolute;
+    right: var(--theme-spacing-xs);
+    bottom: var(--theme-spacing-xs);
+    z-index: 2;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 120ms ease;
+}
+
+.avatar-ring:hover .picture-actions,
+.avatar-ring:focus-within .picture-actions {
+    pointer-events: auto;
+    opacity: 1;
+}
+
+.identity-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding-bottom: var(--theme-spacing-sm);
+    pointer-events: auto;
+}
+
+/* the app menu's top card */
+.card {
+    display: flex;
+    gap: var(--theme-spacing-sm);
+    align-items: center;
+    min-width: 0;
+}

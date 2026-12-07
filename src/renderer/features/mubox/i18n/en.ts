@@ -379,6 +379,18 @@ export const muboxEn = {
         saveFirst: 'Save your other changes first.',
         title: 'Album from a playlist link',
     },
+    profile: {
+        changeBanner: 'Change banner',
+        changePicture: 'Change picture',
+        chooseBanner: 'Choose a banner',
+        choosePicture: 'Choose a picture',
+        name: 'Name',
+        nameHint: 'How the app shows you. Your library account stays {{account}}.',
+        notAnImage: 'Choose an image file.',
+        removeBanner: 'Remove banner',
+        removePicture: 'Remove picture',
+        title: 'Profile',
+    },
     servers: {
         add: 'Add a server',
         removeBody:

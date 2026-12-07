@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 import styles from './app-context-menu.module.css';
 
 import { controller } from '/@/renderer/api/controller';
+import { isLocalApp } from '/@/renderer/features/local-library/local-app';
+import { ProfileCard } from '/@/renderer/features/mubox/profile/profile-card';
 import { openSettingsModal } from '/@/renderer/features/settings/utils/open-settings-modal';
 import { sharedQueries } from '/@/renderer/features/shared/api/shared-api';
 import { startScanWatch, useScanStatus } from '/@/renderer/features/shared/hooks/use-scan-status';
@@ -145,13 +147,23 @@ export const AppContextMenu = () => {
 
     return (
         <ContextMenu.Content>
-            {currentServer && (
+            {/* the local app has one library and one person: your profile instead of the server */}
+            {isLocalApp ? (
                 <>
                     <div className={styles.header}>
-                        <ServerSelector />
+                        <ProfileCard />
                     </div>
                     <ContextMenu.Divider />
                 </>
+            ) : (
+                currentServer && (
+                    <>
+                        <div className={styles.header}>
+                            <ServerSelector />
+                        </div>
+                        <ContextMenu.Divider />
+                    </>
+                )
             )}
             {currentServer?.isAdmin && (
                 <ContextMenu.Item leftIcon="refresh" onSelect={handleRescanLibrary}>

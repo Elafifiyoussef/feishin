@@ -8,6 +8,7 @@ import { useAuthStore } from '/@/renderer/store/auth.store';
 /** Router (hash) paths owned by this feature. */
 export const MuboxPath = {
     DOWNLOAD: '/mubox/download',
+    PROFILE: '/mubox/profile',
     ROOT: '/mubox',
     TRASH: '/mubox/trash',
 } as const;
