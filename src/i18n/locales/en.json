@@ -42,7 +42,8 @@
             "listenbrainz": "Open in ListenBrainz",
             "musicbrainz": "Open in MusicBrainz",
             "qobuz": "Open in Qobuz",
-            "spotify": "Open in Spotify"
+            "spotify": "Open in Spotify",
+            "youtube": "Open in YouTube"
         }
     },
     "common": {
@@ -1097,6 +1098,8 @@
         "spotify": "Show Spotify links",
         "nativeSpotify_description": "Open in the Spotify app instead of your browser",
         "nativeSpotify": "Use Spotify app",
+        "youtube_description": "Show links to YouTube on artist/album pages",
+        "youtube": "Show YouTube links",
         "neteaseTranslation_description": "When enabled, fetches and displays translated lyrics from NetEase if available",
         "neteaseTranslation": "Enable NetEase translations",
         "notify": "Enable song notifications",

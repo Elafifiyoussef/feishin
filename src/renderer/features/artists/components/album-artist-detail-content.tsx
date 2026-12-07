@@ -994,6 +994,7 @@ interface AlbumArtistMetadataExternalLinksProps {
     order?: number;
     qobuz: boolean;
     spotify: boolean;
+    youtube: boolean;
 }
 
 const getListenBrainzUrl = (mbzId: null | string, artistName?: string) => {
@@ -1016,6 +1017,14 @@ const getQobuzUrl = (artistName?: string) => {
     return null;
 };
 
+const getYouTubeUrl = (artistName?: string) => {
+    if (artistName) {
+        return `https://www.youtube.com/results?search_query=${encodeURIComponent(artistName)}`;
+    }
+
+    return null;
+};
+
 const AlbumArtistMetadataExternalLinks = ({
     artistName,
     externalLinks,
@@ -1027,12 +1036,17 @@ const AlbumArtistMetadataExternalLinks = ({
     order,
     qobuz,
     spotify,
+    youtube,
 }: AlbumArtistMetadataExternalLinksProps) => {
     const { t } = useTranslation();
     const listenBrainzUrl = getListenBrainzUrl(mbzId || null, artistName);
     const qobuzUrl = getQobuzUrl(artistName);
+    const youtubeUrl = getYouTubeUrl(artistName);
 
-    if (!externalLinks || (!lastFM && !listenBrainz && !musicBrainz && !qobuz && !spotify)) {
+    if (
+        !externalLinks ||
+        (!lastFM && !listenBrainz && !musicBrainz && !qobuz && !spotify && !youtube)
+    ) {
         return null;
     }
 
@@ -1123,6 +1137,23 @@ const AlbumArtistMetadataExternalLinks = ({
                             target={nativeSpotify ? undefined : '_blank'}
                             tooltip={{
                                 label: t('action.openIn.spotify'),
+                            }}
+                            variant="subtle"
+                        />
+                    )}
+                    {youtube && youtubeUrl && (
+                        <ActionIcon
+                            component="a"
+                            href={youtubeUrl}
+                            icon="brandYouTube"
+                            iconProps={{
+                                size: '2xl',
+                            }}
+                            radius="md"
+                            rel="noopener noreferrer"
+                            target="_blank"
+                            tooltip={{
+                                label: t('action.openIn.youtube'),
                             }}
                             variant="subtle"
                         />
@@ -1231,8 +1262,16 @@ export const AlbumArtistDetailContent = ({
 }: AlbumArtistDetailContentProps) => {
     const artistItems = useArtistItems();
     const artistRadioCount = useArtistRadioCount();
-    const { externalLinks, lastFM, listenBrainz, musicBrainz, nativeSpotify, qobuz, spotify } =
-        useExternalLinks();
+    const {
+        externalLinks,
+        lastFM,
+        listenBrainz,
+        musicBrainz,
+        nativeSpotify,
+        qobuz,
+        spotify,
+        youtube,
+    } = useExternalLinks();
     const { albumArtistId, artistId } = useParams() as {
         albumArtistId?: string;
         artistId?: string;
@@ -1331,6 +1370,7 @@ export const AlbumArtistDetailContent = ({
                                 order={externalLinksOrder}
                                 qobuz={qobuz}
                                 spotify={spotify}
+                                youtube={youtube}
                             />
                         )}
                     {enabledItem.biography && (

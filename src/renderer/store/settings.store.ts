@@ -602,6 +602,7 @@ export const GeneralSettingsSchema = z.object({
     useThemePrimaryShade: z.boolean(),
     volumeWheelStep: z.number(),
     volumeWidth: z.number(),
+    youtube: z.boolean(),
     zoomFactor: z.number(),
 });
 
@@ -1431,6 +1432,7 @@ const initialState: SettingsState = {
         useThemePrimaryShade: true,
         volumeWheelStep: 5,
         volumeWidth: 70,
+        youtube: true,
         zoomFactor: 100,
     },
     hotkeys: {
@@ -2938,10 +2940,15 @@ export const useSettingsStore = createWithEqualityFn<SettingsSlice>()(
                     state.general.enableGridMultiSelect = true;
                 }
 
+                // YouTube joins the external links, shown like the others
+                if (version < 37) {
+                    state.general.youtube = true;
+                }
+
                 return persistedState;
             },
             name: 'store_settings',
-            version: 36,
+            version: 37,
         },
     ),
 );
@@ -3179,6 +3186,7 @@ export const useExternalLinks = () =>
             nativeSpotify: state.general.nativeSpotify,
             qobuz: state.general.qobuz,
             spotify: state.general.spotify,
+            youtube: state.general.youtube,
         }),
         shallow,
     );

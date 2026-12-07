@@ -153,6 +153,26 @@ export const ExternalLinksSettings = memo(() => {
             isHidden: !settings.externalLinks || !settings.spotify,
             title: t('setting.nativeSpotify'),
         },
+        {
+            control: (
+                <Switch
+                    defaultChecked={settings.youtube}
+                    onChange={(e) => {
+                        setSettings({
+                            general: {
+                                ...settings,
+                                youtube: e.currentTarget.checked,
+                            },
+                        });
+                    }}
+                />
+            ),
+            description: t('setting.youtube', {
+                context: 'description',
+            }),
+            isHidden: !settings.externalLinks,
+            title: t('setting.youtube'),
+        },
     ];
 
     return <SettingsSection options={options} title={t('common.externalLinks')} />;

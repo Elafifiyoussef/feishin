@@ -345,6 +345,7 @@ interface AlbumMetadataExternalLinksProps {
     nativeSpotify: boolean;
     qobuz: boolean;
     spotify: boolean;
+    youtube: boolean;
 }
 
 const getListenBrainzUrl = (
@@ -371,6 +372,14 @@ const getQobuzUrl = (albumArtist?: string, albumName?: string) => {
     return null;
 };
 
+const getYouTubeUrl = (albumArtist?: string, albumName?: string) => {
+    if (albumArtist || albumName) {
+        return `https://www.youtube.com/results?search_query=${encodeURIComponent([albumArtist, albumName].filter(Boolean).join(' ').trim())}`;
+    }
+
+    return null;
+};
+
 const AlbumMetadataExternalLinks = ({
     albumArtist,
     albumName,
@@ -383,13 +392,18 @@ const AlbumMetadataExternalLinks = ({
     nativeSpotify,
     qobuz,
     spotify,
+    youtube,
 }: AlbumMetadataExternalLinksProps) => {
     const { t } = useTranslation();
 
     const listenBrainzUrl = getListenBrainzUrl(mbzReleaseGroupId || null, albumArtist, albumName);
     const qobuzUrl = getQobuzUrl(albumArtist, albumName);
+    const youtubeUrl = getYouTubeUrl(albumArtist, albumName);
 
-    if (!externalLinks || (!lastFM && !listenBrainz && !musicBrainz && !qobuz && !spotify)) {
+    if (
+        !externalLinks ||
+        (!lastFM && !listenBrainz && !musicBrainz && !qobuz && !spotify && !youtube)
+    ) {
         return null;
     }
 
@@ -490,6 +504,23 @@ const AlbumMetadataExternalLinks = ({
                         variant="subtle"
                     />
                 )}
+                {youtube && youtubeUrl && (
+                    <ActionIcon
+                        component="a"
+                        href={youtubeUrl}
+                        icon="brandYouTube"
+                        iconProps={{
+                            size: '2xl',
+                        }}
+                        radius="md"
+                        rel="noopener noreferrer"
+                        target="_blank"
+                        tooltip={{
+                            label: t('action.openIn.youtube'),
+                        }}
+                        variant="subtle"
+                    />
+                )}
             </Group>
         </Stack>
     );
@@ -502,8 +533,16 @@ export const AlbumDetailContent = () => {
         albumQueries.detail({ query: { id: albumId }, serverId: server.id }),
     );
 
-    const { externalLinks, lastFM, listenBrainz, musicBrainz, nativeSpotify, qobuz, spotify } =
-        useExternalLinks();
+    const {
+        externalLinks,
+        lastFM,
+        listenBrainz,
+        musicBrainz,
+        nativeSpotify,
+        qobuz,
+        spotify,
+        youtube,
+    } = useExternalLinks();
 
     const comment = detailQuery?.data?.comment;
 
@@ -533,6 +572,7 @@ export const AlbumDetailContent = () => {
                     nativeSpotify={nativeSpotify}
                     qobuz={qobuz}
                     spotify={spotify}
+                    youtube={youtube}
                 />
                 <div className={styles.contentLayout}>
                     <div className={styles.songsColumn}>
