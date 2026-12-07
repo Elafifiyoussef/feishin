@@ -10,6 +10,7 @@ import {
 } from '/@/renderer/components/grid-carousel/grid-carousel-v2';
 import { DataRow, MemoizedItemCard } from '/@/renderer/components/item-card/item-card';
 import { useDefaultItemListControls } from '/@/renderer/components/item-list/helpers/item-list-controls';
+import { useCarouselSelection } from '/@/renderer/components/item-list/helpers/use-carousel-selection';
 import { useGridRows } from '/@/renderer/components/item-list/helpers/use-grid-rows';
 import { useCurrentServerId } from '/@/renderer/store';
 import {
@@ -25,12 +26,20 @@ import { ItemListKey } from '/@/shared/types/types';
 interface PlaylistCarouselProps {
     containerQuery?: ReturnType<typeof useGridCarouselContainerQuery>;
     enableRefresh?: boolean;
+    /** cards select like a grid's (on unless set to false) */
+    enableSelection?: boolean;
     query?: Partial<Omit<PlaylistListQuery, 'startIndex'>>;
     title: React.ReactNode | string;
 }
 
 const BasePlaylistInfiniteCarousel = (props: PlaylistCarouselProps & { rows: DataRow[] }) => {
-    const { containerQuery, enableRefresh, query: additionalQuery, title } = props;
+    const {
+        containerQuery,
+        enableRefresh,
+        enableSelection = true,
+        query: additionalQuery,
+        title,
+    } = props;
     const {
         data: playlists,
         fetchNextPage,
@@ -41,12 +50,20 @@ const BasePlaylistInfiniteCarousel = (props: PlaylistCarouselProps & { rows: Dat
 
     const controls = useDefaultItemListControls();
 
-    const cards = useMemo(() => {
+    const items = useMemo(() => {
         const allItems = playlists?.pages.flatMap((page: PlaylistListResponse) => page.items) || [];
 
-        return allItems.map((playlist: Playlist) => ({
+        return allItems;
+    }, [playlists]);
+
+    // the cards select like a grid's (see use-carousel-selection.ts)
+    const selection = useCarouselSelection(items, enableSelection);
+
+    const cards = useMemo(() => {
+        return items.map((playlist: Playlist) => ({
             content: (
                 <MemoizedItemCard
+                    {...selection}
                     controls={controls}
                     data={playlist}
                     enableDrag={false}
@@ -60,7 +77,7 @@ const BasePlaylistInfiniteCarousel = (props: PlaylistCarouselProps & { rows: Dat
             ),
             id: playlist.id,
         }));
-    }, [playlists, controls, props.rows]);
+    }, [items, controls, props.rows, selection]);
 
     const handleNextPage = useCallback(() => {}, []);
 

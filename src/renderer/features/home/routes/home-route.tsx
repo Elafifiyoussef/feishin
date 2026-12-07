@@ -134,6 +134,7 @@ const HomeRoute = () => {
                                     <PlaylistInfiniteCarousel
                                         containerQuery={containerQuery}
                                         enableRefresh={carousels[item.id].enableRefresh}
+                                        enableSelection={false}
                                         key="home-playlists"
                                         title={t('page.home.playlists')}
                                     />
@@ -150,6 +151,7 @@ const HomeRoute = () => {
                                     <AlbumInfiniteCarousel
                                         containerQuery={containerQuery}
                                         enableRefresh={carousel.enableRefresh}
+                                        enableSelection={false}
                                         key={`carousel-${carousel.uniqueId}`}
                                         queryKey={['home', 'album', carousel.uniqueId] as const}
                                         rowCount={1}
@@ -165,6 +167,7 @@ const HomeRoute = () => {
                                     <SongInfiniteCarousel
                                         containerQuery={containerQuery}
                                         enableRefresh={carousel.enableRefresh}
+                                        enableSelection={false}
                                         key={`carousel-${carousel.uniqueId}`}
                                         queryKey={['home', 'song', carousel.uniqueId] as const}
                                         rowCount={1}

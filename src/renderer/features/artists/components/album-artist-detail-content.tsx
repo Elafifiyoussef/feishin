@@ -15,6 +15,7 @@ import { queryKeys } from '/@/renderer/api/query-keys';
 import { DataRow, MemoizedItemCard } from '/@/renderer/components/item-card/item-card';
 import { useDefaultItemListControls } from '/@/renderer/components/item-list/helpers/item-list-controls';
 import { playSongFromItemListControl } from '/@/renderer/components/item-list/helpers/play-row-from-list';
+import { useCarouselSelection } from '/@/renderer/components/item-list/helpers/use-carousel-selection';
 import { useGridRows } from '/@/renderer/components/item-list/helpers/use-grid-rows';
 import { useItemListColumnReorder } from '/@/renderer/components/item-list/helpers/use-item-list-column-reorder';
 import { useItemListColumnResize } from '/@/renderer/components/item-list/helpers/use-item-list-column-resize';
@@ -1404,7 +1405,12 @@ const AlbumSection = memo(function AlbumSection({
     const player = usePlayer();
     const serverId = useCurrentServerId();
 
-    const displayedAlbums = showAll ? albums : albums.slice(0, MAX_SECTION_CARDS);
+    const displayedAlbums = useMemo(
+        () => (showAll ? albums : albums.slice(0, MAX_SECTION_CARDS)),
+        [albums, showAll],
+    );
+    // the cards select like a grid's (see use-carousel-selection.ts)
+    const selection = useCarouselSelection(displayedAlbums);
     const hasMoreAlbums = albums.length > MAX_SECTION_CARDS;
 
     const handlePlay = useCallback(
@@ -1451,6 +1457,7 @@ const AlbumSection = memo(function AlbumSection({
                 layoutId={`${releaseType}-${album.id}`}
             >
                 <MemoizedItemCard
+                    {...selection}
                     controls={controls}
                     data={album}
                     enableDrag
@@ -1462,7 +1469,7 @@ const AlbumSection = memo(function AlbumSection({
                 />
             </motion.div>
         ));
-    }, [controls, displayedAlbums, enableExpansion, releaseType, rows]);
+    }, [controls, displayedAlbums, enableExpansion, releaseType, rows, selection]);
 
     return (
         <Stack gap="md">

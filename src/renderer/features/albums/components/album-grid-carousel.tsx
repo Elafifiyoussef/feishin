@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { GridCarousel } from '/@/renderer/components/grid-carousel/grid-carousel-v2';
 import { MemoizedItemCard } from '/@/renderer/components/item-card/item-card';
 import { useDefaultItemListControls } from '/@/renderer/components/item-list/helpers/item-list-controls';
+import { useCarouselSelection } from '/@/renderer/components/item-list/helpers/use-carousel-selection';
 import { useGridRows } from '/@/renderer/components/item-list/helpers/use-grid-rows';
 import { Album, LibraryItem } from '/@/shared/types/domain-types';
 import { ItemListKey } from '/@/shared/types/types';
@@ -19,14 +20,22 @@ export function AlbumGridCarousel(props: AlbumGridCarouselProps) {
     const rows = useGridRows(LibraryItem.ALBUM, ItemListKey.ALBUM);
     const controls = useDefaultItemListControls();
 
-    const cards = useMemo(() => {
+    const items = useMemo(() => {
         const filteredItems = excludeIds
             ? data.filter((album) => !excludeIds.includes(album.id))
             : data;
 
-        return filteredItems.map((album: Album) => ({
+        return filteredItems;
+    }, [data, excludeIds]);
+
+    // the cards select like a grid's (see use-carousel-selection.ts)
+    const selection = useCarouselSelection(items);
+
+    const cards = useMemo(() => {
+        return items.map((album: Album) => ({
             content: (
                 <MemoizedItemCard
+                    {...selection}
                     controls={controls}
                     data={album}
                     enableDrag
@@ -40,7 +49,7 @@ export function AlbumGridCarousel(props: AlbumGridCarouselProps) {
             ),
             id: album.id,
         }));
-    }, [data, excludeIds, controls, rows]);
+    }, [items, controls, rows, selection]);
 
     const handleNextPage = () => {};
     const handlePrevPage = () => {};

@@ -10,6 +10,7 @@ import {
 } from '/@/renderer/components/grid-carousel/grid-carousel-v2';
 import { DataRow, MemoizedItemCard } from '/@/renderer/components/item-card/item-card';
 import { useDefaultItemListControls } from '/@/renderer/components/item-list/helpers/item-list-controls';
+import { useCarouselSelection } from '/@/renderer/components/item-list/helpers/use-carousel-selection';
 import { useGridRows } from '/@/renderer/components/item-list/helpers/use-grid-rows';
 import { useCurrentServerId } from '/@/renderer/store';
 import {
@@ -55,7 +56,7 @@ const BaseAlbumArtistInfiniteCarousel = (props: AlbumArtistCarouselProps & { row
 
     const controls = useDefaultItemListControls();
 
-    const cards = useMemo(() => {
+    const items = useMemo(() => {
         // Flatten all pages and filter excluded IDs
         const allItems =
             albumArtists?.pages.flatMap((page: AlbumArtistListResponse) => page.items) || [];
@@ -63,9 +64,17 @@ const BaseAlbumArtistInfiniteCarousel = (props: AlbumArtistCarouselProps & { row
             ? allItems.filter((albumArtist) => !excludeIds.includes(albumArtist.id))
             : allItems;
 
-        return filteredItems.map((albumArtist: AlbumArtist) => ({
+        return filteredItems;
+    }, [albumArtists, excludeIds]);
+
+    // the cards select like a grid's (see use-carousel-selection.ts)
+    const selection = useCarouselSelection(items);
+
+    const cards = useMemo(() => {
+        return items.map((albumArtist: AlbumArtist) => ({
             content: (
                 <MemoizedItemCard
+                    {...selection}
                     controls={controls}
                     data={albumArtist}
                     enableDrag
@@ -78,7 +87,7 @@ const BaseAlbumArtistInfiniteCarousel = (props: AlbumArtistCarouselProps & { row
             ),
             id: albumArtist.id,
         }));
-    }, [albumArtists, controls, excludeIds, rows]);
+    }, [items, controls, rows, selection]);
 
     const handleNextPage = useCallback(() => {}, []);
 

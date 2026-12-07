@@ -10,6 +10,7 @@ import {
 } from '/@/renderer/components/grid-carousel/grid-carousel-v2';
 import { DataRow, MemoizedItemCard } from '/@/renderer/components/item-card/item-card';
 import { useDefaultItemListControls } from '/@/renderer/components/item-list/helpers/item-list-controls';
+import { useCarouselSelection } from '/@/renderer/components/item-list/helpers/use-carousel-selection';
 import { useGridRows } from '/@/renderer/components/item-list/helpers/use-grid-rows';
 import { DefaultItemControlProps } from '/@/renderer/components/item-list/types';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
@@ -27,6 +28,8 @@ import { ItemListKey, Play } from '/@/shared/types/types';
 interface SongCarouselProps {
     containerQuery?: ReturnType<typeof useGridCarouselContainerQuery>;
     enableRefresh?: boolean;
+    /** cards select like a grid's (on unless set to false) */
+    enableSelection?: boolean;
     excludeIds?: string[];
     query?: Partial<Omit<SongListQuery, 'startIndex'>>;
     queryKey?: QueryFunctionContext['queryKey'];
@@ -40,6 +43,7 @@ const BaseSongInfiniteCarousel = (props: SongCarouselProps & { rows: DataRow[] }
     const {
         containerQuery,
         enableRefresh,
+        enableSelection = true,
         excludeIds,
         query: additionalQuery,
         queryKey,
@@ -73,16 +77,24 @@ const BaseSongInfiniteCarousel = (props: SongCarouselProps & { rows: DataRow[] }
         };
     }, [baseControls, player]);
 
-    const cards = useMemo(() => {
+    const items = useMemo(() => {
         // Flatten all pages and filter excluded IDs
         const allItems = songs?.pages.flatMap((page: SongListResponse) => page.items) || [];
         const filteredItems = excludeIds
             ? allItems.filter((song) => !excludeIds.includes(song.id))
             : allItems;
 
-        return filteredItems.map((song: Song) => ({
+        return filteredItems;
+    }, [songs, excludeIds]);
+
+    // the cards select like a grid's (see use-carousel-selection.ts)
+    const selection = useCarouselSelection(items, enableSelection);
+
+    const cards = useMemo(() => {
+        return items.map((song: Song) => ({
             content: (
                 <MemoizedItemCard
+                    {...selection}
                     controls={controls}
                     data={song}
                     enableDrag
@@ -95,7 +107,7 @@ const BaseSongInfiniteCarousel = (props: SongCarouselProps & { rows: DataRow[] }
             ),
             id: song.id,
         }));
-    }, [songs, controls, excludeIds, rows]);
+    }, [items, controls, rows, selection]);
 
     const handleNextPage = useCallback(() => {}, []);
 

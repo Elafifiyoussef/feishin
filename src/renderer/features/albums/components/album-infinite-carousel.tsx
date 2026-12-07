@@ -10,6 +10,7 @@ import {
 } from '/@/renderer/components/grid-carousel/grid-carousel-v2';
 import { DataRow, MemoizedItemCard } from '/@/renderer/components/item-card/item-card';
 import { useDefaultItemListControls } from '/@/renderer/components/item-list/helpers/item-list-controls';
+import { useCarouselSelection } from '/@/renderer/components/item-list/helpers/use-carousel-selection';
 import { useGridRows } from '/@/renderer/components/item-list/helpers/use-grid-rows';
 import { useCurrentServerId } from '/@/renderer/store';
 import {
@@ -25,6 +26,8 @@ import { ItemListKey } from '/@/shared/types/types';
 interface AlbumCarouselProps {
     containerQuery?: ReturnType<typeof useGridCarouselContainerQuery>;
     enableRefresh?: boolean;
+    /** cards select like a grid's (on unless set to false) */
+    enableSelection?: boolean;
     excludeIds?: string[];
     query?: Partial<Omit<AlbumListQuery, 'startIndex'>>;
     queryKey?: QueryFunctionContext['queryKey'];
@@ -38,6 +41,7 @@ const BaseAlbumInfiniteCarousel = (props: AlbumCarouselProps & { rows: DataRow[]
     const {
         containerQuery,
         enableRefresh,
+        enableSelection = true,
         excludeIds,
         query: additionalQuery,
         queryKey,
@@ -57,15 +61,23 @@ const BaseAlbumInfiniteCarousel = (props: AlbumCarouselProps & { rows: DataRow[]
 
     const controls = useDefaultItemListControls();
 
-    const cards = useMemo(() => {
+    const items = useMemo(() => {
         const allItems = albums?.pages.flatMap((page: AlbumListResponse) => page.items) || [];
         const filteredItems = excludeIds
             ? allItems.filter((album) => !excludeIds.includes(album.id))
             : allItems;
 
-        return filteredItems.map((album: Album) => ({
+        return filteredItems;
+    }, [albums, excludeIds]);
+
+    // the cards select like a grid's (see use-carousel-selection.ts)
+    const selection = useCarouselSelection(items, enableSelection);
+
+    const cards = useMemo(() => {
+        return items.map((album: Album) => ({
             content: (
                 <MemoizedItemCard
+                    {...selection}
                     controls={controls}
                     data={album}
                     enableDrag
@@ -79,7 +91,7 @@ const BaseAlbumInfiniteCarousel = (props: AlbumCarouselProps & { rows: DataRow[]
             ),
             id: album.id,
         }));
-    }, [albums, controls, excludeIds, rows]);
+    }, [items, controls, rows, selection]);
 
     const handleNextPage = useCallback(() => {}, []);
 
