@@ -102,24 +102,6 @@ const hasRequiredItemProperties = (item: unknown): item is { id: string; serverI
     );
 };
 
-/**
- * Type guard to check if an item has the required properties for ItemListStateItemWithRequiredProperties
- */
-const hasRequiredStateItemProperties = (
-    item: unknown,
-): item is ItemListStateItemWithRequiredProperties => {
-    return (
-        typeof item === 'object' &&
-        item !== null &&
-        'id' in item &&
-        typeof (item as any).id === 'string' &&
-        '_serverId' in item &&
-        typeof (item as any)._serverId === 'string' &&
-        '_itemType' in item &&
-        typeof (item as any)._itemType === 'string'
-    );
-};
-
 export enum TableItemSize {
     COMPACT = 40,
     DEFAULT = 66,
@@ -1674,7 +1656,6 @@ const BaseItemTableList = ({
         getItemIndex,
         getRowHeightAtIndex,
         getStateItem,
-        hasRequiredStateItemProperties,
         internalState,
         itemCount: baseItemCount,
         pinnedRightColumnCount,

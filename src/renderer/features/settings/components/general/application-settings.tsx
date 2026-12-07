@@ -710,7 +710,8 @@ export const ApplicationSettings = memo(() => {
             description: t('setting.enableGridMultiSelect', {
                 context: 'description',
             }),
-            isHidden: false,
+            // always on: grids select many items like lists do
+            isHidden: true,
             title: t('setting.enableGridMultiSelect'),
         },
         {

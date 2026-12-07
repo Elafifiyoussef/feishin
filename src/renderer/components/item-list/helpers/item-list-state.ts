@@ -88,6 +88,7 @@ export interface ItemListStateActions {
     getExpandedItemsCached: () => unknown[];
     getSelected: () => unknown[];
     getSelectedIds: () => string[];
+    getSelectionMarks: () => SelectionMarks;
     getVersion: () => number;
     hasDragging: () => boolean;
     hasExpanded: () => boolean;
@@ -101,6 +102,7 @@ export interface ItemListStateActions {
     setDragging: (items: ItemListStateItemWithRequiredProperties[]) => void;
     setExpanded: (items: ItemListStateItemWithRequiredProperties[]) => void;
     setSelected: (items: ItemListStateItemWithRequiredProperties[]) => void;
+    setSelectionMarks: (marks: SelectionMarks) => void;
     toggleExpanded: (item: ItemListStateItemWithRequiredProperties) => void;
     toggleSelected: (item: ItemListStateItemWithRequiredProperties) => void;
 }
@@ -117,6 +119,12 @@ export type ItemListStateItemWithRequiredProperties = Record<string, unknown> & 
     _serverId: string;
     id: string;
 };
+
+/** Where a list's selection pivots and where the keyboard is: see selection-rules.ts. */
+export interface SelectionMarks {
+    anchorId: null | string;
+    cursorId: null | string;
+}
 
 /**
  * Reusable reducer for item grid state management
@@ -292,6 +300,8 @@ export const initialItemListState: ItemListState = {
  * Components can subscribe to specific state slices using useSyncExternalStore
  */
 class ItemListStateStore {
+    // not state: the anchor and the keyboard cursor change nothing on screen
+    selectionMarks: SelectionMarks = { anchorId: null, cursorId: null };
     // Cache for derived values to prevent unnecessary rerenders
     private expandedItemsCache: null | unknown[] = null;
     private expandedItemsCacheVersion: number = -1;
@@ -600,6 +610,15 @@ export const useItemListState = (
         store.dispatch({ extractRowId: extractRowIdFn, payload: items, type: 'SET_SELECTED' });
     }, [extractRowIdFn, getDataFn, store]);
 
+    const getSelectionMarks = useCallback(() => store.selectionMarks, [store]);
+
+    const setSelectionMarks = useCallback(
+        (marks: SelectionMarks) => {
+            store.selectionMarks = marks;
+        },
+        [store],
+    );
+
     const deselectAll = useCallback(() => {
         store.dispatch({ type: 'CLEAR_SELECTED' });
     }, [store]);
@@ -636,6 +655,7 @@ export const useItemListState = (
             getExpandedItemsCached,
             getSelected,
             getSelectedIds,
+            getSelectionMarks,
             getVersion,
             hasDragging,
             hasExpanded,
@@ -649,6 +669,7 @@ export const useItemListState = (
             setDragging,
             setExpanded,
             setSelected,
+            setSelectionMarks,
             toggleExpanded,
             toggleSelected,
         } as ItemListStateActions & {
@@ -676,6 +697,7 @@ export const useItemListState = (
         getExpandedItemsCached,
         getSelected,
         getSelectedIds,
+        getSelectionMarks,
         getVersion,
         hasDragging,
         hasExpanded,
@@ -687,6 +709,7 @@ export const useItemListState = (
         setDragging,
         setExpanded,
         setSelected,
+        setSelectionMarks,
         toggleExpanded,
         toggleSelected,
     ]);

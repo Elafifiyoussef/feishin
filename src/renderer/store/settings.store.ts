@@ -1347,7 +1347,7 @@ const initialState: SettingsState = {
         combinedLyricsAndVisualizer: false,
         confirmQueueChanges: true,
         disabledContextMenu: {},
-        enableGridMultiSelect: false,
+        enableGridMultiSelect: true,
         externalLinks: true,
         followCurrentSong: true,
         followSystemTheme: false,
@@ -2933,10 +2933,15 @@ export const useSettingsStore = createWithEqualityFn<SettingsSlice>()(
                     );
                 }
 
+                // every list and every grid selects many items the same way (see selection-rules.ts)
+                if (version < 36) {
+                    state.general.enableGridMultiSelect = true;
+                }
+
                 return persistedState;
             },
             name: 'store_settings',
-            version: 35,
+            version: 36,
         },
     ),
 );

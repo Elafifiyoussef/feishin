@@ -37,12 +37,13 @@ import { isRowPlayControlColumn } from '/@/renderer/components/item-list/helpers
 import { useDefaultItemListControls } from '/@/renderer/components/item-list/helpers/item-list-controls';
 import {
     ItemListStateActions,
-    ItemListStateItemWithRequiredProperties,
     useItemDraggingState,
     useItemListState,
     useItemSelectionState,
 } from '/@/renderer/components/item-list/helpers/item-list-state';
 import { parseTableColumns } from '/@/renderer/components/item-list/helpers/parse-table-columns';
+import { selectByClick } from '/@/renderer/components/item-list/helpers/selection-controller';
+import { useClearSelectionOnBackgroundClick } from '/@/renderer/components/item-list/helpers/use-clear-selection-on-background-click';
 import { useListHotkeys } from '/@/renderer/components/item-list/helpers/use-list-hotkeys';
 import { getDetailListCellComponent } from '/@/renderer/components/item-list/item-detail-list/columns';
 import {
@@ -231,82 +232,7 @@ const TrackRow = memo(
             (e: React.MouseEvent) => {
                 e.preventDefault();
                 e.stopPropagation();
-                if (e.ctrlKey || e.metaKey) {
-                    internalState.toggleSelected(song);
-                } else if (e.shiftKey) {
-                    const selectedItems = internalState.getSelected();
-                    const lastSelectedItem = selectedItems[selectedItems.length - 1];
-
-                    if (
-                        lastSelectedItem &&
-                        typeof lastSelectedItem === 'object' &&
-                        lastSelectedItem !== null
-                    ) {
-                        const data = internalState.getData();
-                        const validData = data.filter((d) => d && typeof d === 'object');
-                        const lastRowId = internalState.extractRowId(lastSelectedItem);
-                        if (!lastRowId) {
-                            internalState.setSelected([song]);
-                            return;
-                        }
-                        const lastIndex = internalState.findItemIndex(lastRowId);
-                        const currentIndex = internalState.findItemIndex(song.id);
-
-                        if (lastIndex !== -1 && currentIndex !== -1) {
-                            const startIndex = Math.min(lastIndex, currentIndex);
-                            const stopIndex = Math.max(lastIndex, currentIndex);
-                            const rangeItems: ItemListStateItemWithRequiredProperties[] = [];
-                            for (let i = startIndex; i <= stopIndex; i++) {
-                                const rangeItem = validData[i];
-                                if (
-                                    rangeItem &&
-                                    typeof rangeItem === 'object' &&
-                                    '_serverId' in rangeItem &&
-                                    '_itemType' in rangeItem
-                                ) {
-                                    const rangeRowId = internalState.extractRowId(rangeItem);
-                                    if (rangeRowId) {
-                                        rangeItems.push(
-                                            rangeItem as ItemListStateItemWithRequiredProperties,
-                                        );
-                                    }
-                                }
-                            }
-                            const currentSelected = internalState.getSelected();
-                            const newSelected = [
-                                ...currentSelected.filter(
-                                    (
-                                        selectedItem,
-                                    ): selectedItem is ItemListStateItemWithRequiredProperties =>
-                                        typeof selectedItem === 'object' && selectedItem !== null,
-                                ),
-                            ];
-                            rangeItems.forEach((rangeItem) => {
-                                const rangeRowId = internalState.extractRowId(rangeItem);
-                                if (
-                                    rangeRowId &&
-                                    !newSelected.some(
-                                        (selected) =>
-                                            internalState.extractRowId(selected) === rangeRowId,
-                                    )
-                                ) {
-                                    newSelected.push(rangeItem);
-                                }
-                            });
-                            internalState.setSelected(newSelected);
-                        } else {
-                            internalState.setSelected([song]);
-                        }
-                    } else {
-                        internalState.setSelected([song]);
-                    }
-                } else {
-                    const selected = internalState.getSelected();
-                    const onlyThisSelected =
-                        selected.length === 1 &&
-                        internalState.extractRowId(selected[0]) === song.id;
-                    internalState.setSelected(onlyThisSelected ? [] : [song]);
-                }
+                selectByClick(internalState, song, e);
             },
             [internalState, song],
         );
@@ -347,6 +273,7 @@ const TrackRow = memo(
                     [styles.trackRowSizeLarge]: size === 'large',
                     [styles.trackRowWithHorizontalBorder]: rowIndex > 0,
                 })}
+                data-selectable=""
                 onClick={handleClick}
                 onContextMenu={handleContextMenu}
                 onMouseEnter={() => setIsRowHovered(true)}
@@ -1325,6 +1252,7 @@ export const ItemDetailList = ({
     const extractRowIdSong = useCallback((item: unknown) => (item as Song).id, []);
 
     const internalState = useItemListState(getDataFn, extractRowIdSong);
+    useClearSelectionOnBackgroundClick(internalState);
 
     const tableConfig = useSettingsStore((state) => state.lists[listKey]?.detail);
     const trackColumns = useMemo((): ItemTableListColumnConfig[] => {

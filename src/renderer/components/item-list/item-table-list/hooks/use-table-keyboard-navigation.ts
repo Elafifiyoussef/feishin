@@ -4,6 +4,10 @@ import {
     ItemListStateActions,
     ItemListStateItemWithRequiredProperties,
 } from '/@/renderer/components/item-list/helpers/item-list-state';
+import {
+    keyboardCursorId,
+    selectByMove,
+} from '/@/renderer/components/item-list/helpers/selection-controller';
 
 interface UseTableKeyboardNavigationProps {
     calculateScrollTopForIndex: (index: number) => number;
@@ -15,9 +19,6 @@ interface UseTableKeyboardNavigationProps {
     getItemIndex?: (rowId: string) => number | undefined;
     getRowHeightAtIndex: (index: number) => number;
     getStateItem: (item: any) => ItemListStateItemWithRequiredProperties | null;
-    hasRequiredStateItemProperties: (
-        item: unknown,
-    ) => item is ItemListStateItemWithRequiredProperties;
     internalState: ItemListStateActions;
     itemCount?: number;
     pinnedRightColumnCount: number;
@@ -39,7 +40,6 @@ export const useTableKeyboardNavigation = ({
     getItemIndex,
     getRowHeightAtIndex,
     getStateItem,
-    hasRequiredStateItemProperties,
     internalState,
     itemCount,
     pinnedRightColumnCount,
@@ -54,18 +54,14 @@ export const useTableKeyboardNavigation = ({
             e.preventDefault();
             e.stopPropagation();
 
-            const selected = internalState.getSelected();
-            const validSelected = selected.filter(hasRequiredStateItemProperties);
             let currentIndex = -1;
             const totalCount = itemCount ?? data.length;
 
-            if (validSelected.length > 0) {
-                const lastSelected = validSelected[validSelected.length - 1];
-                const rowId = extractRowId(lastSelected);
-                if (rowId) {
-                    currentIndex =
-                        getItemIndex?.(rowId) ?? data.findIndex((d) => extractRowId(d) === rowId);
-                }
+            // the row the keyboard is on (see selection-controller.ts)
+            const rowId = keyboardCursorId(internalState);
+            if (rowId) {
+                currentIndex =
+                    getItemIndex?.(rowId) ?? data.findIndex((d) => extractRowId(d) === rowId);
             }
 
             let newIndex = 0;
@@ -81,7 +77,7 @@ export const useTableKeyboardNavigation = ({
 
             const newItemListItem = getStateItem(newItem);
             if (newItemListItem && extractRowId(newItemListItem)) {
-                internalState.setSelected([newItemListItem]);
+                selectByMove(internalState, newItemListItem, e);
             }
 
             // Check if we need to scroll by determining if the item is at the edge of the viewport
@@ -141,7 +137,6 @@ export const useTableKeyboardNavigation = ({
             extractRowId,
             getRowHeightAtIndex,
             getStateItem,
-            hasRequiredStateItemProperties,
             internalState,
             itemCount,
             pinnedRightColumnCount,

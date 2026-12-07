@@ -4,6 +4,7 @@ import { test } from 'node:test';
 
 import {
     applyClick,
+    applyMove,
     type ClickArgs,
     rangeBetween,
     // @ts-expect-error Node's test runner needs the explicit .ts extension; the app tsconfig does not allow it
@@ -108,4 +109,65 @@ test('Shift + click when the anchor row is gone (a new search) selects just that
         anchorId: 'd',
         selectedIds: ['d'],
     });
+});
+
+// --- arrow keys ------------------------------------------------------------------------------------
+
+const move = (toId: string, rest: Partial<Parameters<typeof applyMove>[0]> = {}) =>
+    applyMove({
+        anchorId: null,
+        ctrl: false,
+        fromId: null,
+        order,
+        selectedIds: [],
+        shift: false,
+        toId,
+        ...rest,
+    });
+
+test('an arrow selects only the next row and makes it the anchor', () => {
+    assert.deepEqual(move('d', { anchorId: 'c', fromId: 'c', selectedIds: ['a', 'c'] }), {
+        anchorId: 'd',
+        selectedIds: ['d'],
+    });
+});
+
+test('Shift + arrow grows from the anchor, and going back shrinks the range', () => {
+    // on c, Shift+Down twice, then Shift+Up once
+    const start = move('c');
+    const down1 = move('d', { ...start, fromId: 'c', shift: true });
+    assert.deepEqual(down1, { anchorId: 'c', selectedIds: ['c', 'd'] });
+    const down2 = move('e', { ...down1, fromId: 'd', shift: true });
+    assert.deepEqual(down2, { anchorId: 'c', selectedIds: ['c', 'd', 'e'] });
+    const up = move('d', { ...down2, fromId: 'e', shift: true });
+    assert.deepEqual(up, { anchorId: 'c', selectedIds: ['c', 'd'] });
+    // and past the anchor the other way
+    const up2 = move('c', { ...up, fromId: 'd', shift: true });
+    const up3 = move('b', { ...up2, fromId: 'c', shift: true });
+    assert.deepEqual(up3, { anchorId: 'c', selectedIds: ['b', 'c'] });
+});
+
+test('Shift + arrow after a Shift click keeps the same anchor', () => {
+    const clicked = click('b');
+    const ranged = click('d', { ...clicked, shift: true });
+    assert.deepEqual(move('e', { ...ranged, fromId: 'd', shift: true }), {
+        anchorId: 'b',
+        selectedIds: ['b', 'c', 'd', 'e'],
+    });
+});
+
+test('Shift + arrow with no anchor starts from the row the keyboard was on', () => {
+    assert.deepEqual(move('e', { fromId: 'd', shift: true }), {
+        anchorId: 'd',
+        selectedIds: ['d', 'e'],
+    });
+    // nothing at all yet: just the row it moved to
+    assert.deepEqual(move('a', { shift: true }), { anchorId: 'a', selectedIds: ['a'] });
+});
+
+test('Ctrl+Shift + arrow adds the range to what was picked before', () => {
+    assert.deepEqual(
+        move('g', { anchorId: 'f', ctrl: true, fromId: 'f', selectedIds: ['a', 'f'], shift: true }),
+        { anchorId: 'f', selectedIds: ['a', 'f', 'g'] },
+    );
 });

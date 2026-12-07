@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router';
 
 import { getTitlePath } from '/@/renderer/components/item-list/helpers/get-title-path';
 import { ItemListStateItemWithRequiredProperties } from '/@/renderer/components/item-list/helpers/item-list-state';
-import { applyClick } from '/@/renderer/components/item-list/helpers/selection-rules';
+import { selectByClick } from '/@/renderer/components/item-list/helpers/selection-controller';
 import { DefaultItemControlProps, ItemControls } from '/@/renderer/components/item-list/types';
 import { ContextMenuController } from '/@/renderer/features/context-menu/context-menu-controller';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
@@ -41,9 +41,6 @@ export const useDefaultItemListControls = (args?: UseDefaultItemListControlsArgs
     const setFavorite = useSetFavorite();
     const setRating = useSetRating();
 
-    // the row a Shift click counts its range from (see selection-rules.ts)
-    const anchorRef = useRef<null | string>(null);
-
     const playerRef = useRef(player);
     const setFavoriteRef = useRef(setFavorite);
     const setRatingRef = useRef(setRating);
@@ -64,65 +61,7 @@ export const useDefaultItemListControls = (args?: UseDefaultItemListControlsArgs
                     return;
                 }
 
-                const rowId = internalState.extractRowId(item);
-                if (!rowId) return;
-
-                // the rows that can be selected, in the order they show
-                const rows = new Map<string, ItemListStateItemWithRequiredProperties>();
-                const order: string[] = [];
-                for (const row of internalState.getData()) {
-                    if (
-                        !row ||
-                        typeof row !== 'object' ||
-                        !('_serverId' in row) ||
-                        !('_itemType' in row)
-                    ) {
-                        continue;
-                    }
-                    const id = internalState.extractRowId(row);
-                    if (id) {
-                        order.push(id);
-                        rows.set(id, row as ItemListStateItemWithRequiredProperties);
-                    }
-                }
-
-                // what is selected stays selected even when its row is not in the data now
-                const selectedRows = new Map<string, ItemListStateItemWithRequiredProperties>();
-                for (const selected of internalState.getSelected()) {
-                    if (typeof selected !== 'object' || selected === null) continue;
-                    const id = internalState.extractRowId(selected);
-                    if (id)
-                        selectedRows.set(id, selected as ItemListStateItemWithRequiredProperties);
-                }
-
-                const result = applyClick({
-                    anchorId: anchorRef.current,
-                    clickedId: rowId,
-                    ctrl: event.ctrlKey || event.metaKey,
-                    order,
-                    selectedIds: [...selectedRows.keys()],
-                    shift: event.shiftKey,
-                });
-
-                anchorRef.current = result.anchorId;
-
-                if (result.selectedIds.length === 0) {
-                    internalState.clearSelected();
-                    return;
-                }
-
-                internalState.setSelected(
-                    result.selectedIds
-                        .map(
-                            (id) =>
-                                rows.get(id) ??
-                                selectedRows.get(id) ??
-                                (id === rowId
-                                    ? (item as ItemListStateItemWithRequiredProperties)
-                                    : undefined),
-                        )
-                        .filter((row): row is ItemListStateItemWithRequiredProperties => !!row),
-                );
+                selectByClick(internalState, item, event);
             },
 
             onColumnReordered: ({
