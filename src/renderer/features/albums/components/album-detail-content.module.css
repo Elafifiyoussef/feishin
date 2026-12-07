@@ -26,12 +26,12 @@
 
 .metadata-column {
     display: flex;
-    flex-direction: column;
-    flex-wrap: wrap;
+    flex-flow: row wrap;
     grid-area: metadata;
     gap: var(--theme-spacing-xl);
-    align-items: center;
-    text-align: center;
+    align-items: flex-start;
+    justify-content: flex-start;
+    text-align: left;
 }
 
 .songs-column {
@@ -66,71 +66,23 @@
 }
 
 .metadata-pill-group {
-    align-items: center;
+    align-items: flex-start;
 }
 
 .pill-group-wrapper {
     display: flex;
+    justify-content: flex-start;
     width: 100%;
 
     & > div {
-        justify-content: center;
+        justify-content: flex-start;
     }
 }
 
-@container (min-width: $mantine-breakpoint-sm) {
-    .metadata-column {
-        flex-direction: row;
-        justify-content: flex-start;
-        text-align: left;
-    }
-
-    .metadata-pill-group {
-        align-items: flex-start;
-    }
-
-    .pill-group-wrapper {
-        justify-content: flex-start;
-
-        & > div {
-            justify-content: flex-start;
-        }
-    }
-}
-
-@container (min-width: $mantine-breakpoint-lg) {
-    /* no genres or tags: the song list takes the whole width. The empty column must go as well, or its
-       grid area (not in this template) adds a 300px track of its own */
-    .content-layout:has(> .metadata-column:empty) {
-        grid-template-areas: 'songs';
-        grid-template-columns: minmax(0, 1fr);
-    }
-
-    .metadata-column:empty {
-        display: none;
-    }
-
-    .content-layout {
-        grid-template-areas: 'songs metadata';
-        grid-template-rows: 1fr;
-        grid-template-columns: minmax(0, 1fr) 300px;
-        gap: var(--theme-spacing-xl);
-        width: 100%;
-        max-width: 100%;
-    }
-
-    /* Prevent sticky headers from extending into the right margins */
-    .songs-column :global(.fs-item-table-list-module-sticky-header),
-    .songs-column :global(.fs-item-table-list-module-sticky-group-row) {
-        padding-right: 0;
-        margin-right: 0;
-    }
-
-    .metadata-column {
-        position: sticky;
-        top: calc(var(--theme-spacing-lg) + 4rem);
-        align-self: start;
-        width: 300px;
-        max-height: calc(100vh - 90px - var(--top-bar-height, 0px) - var(--theme-spacing-lg) - 4rem);
-    }
+/*
+ * Genres and tags stay a row above the song list at every width, under the external links, instead of a
+ * 300px column beside it on wide windows: the list gets the whole width. With none, the row goes.
+ */
+.metadata-column:empty {
+    display: none;
 }
