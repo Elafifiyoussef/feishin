@@ -110,7 +110,7 @@ const CustomTagsInput = ({
         }
     };
 
-    /** Double-click a chip to edit it: its text moves into the field, where it can be changed or copied. */
+    /** Click a chip's text to edit it: the text moves into the field, where it can be changed or copied. */
     const handleEdit = (event: React.MouseEvent<HTMLDivElement>) => {
         const target = event.target as HTMLElement;
         const pill = target.closest(PILL_SELECTOR);
@@ -136,7 +136,7 @@ const CustomTagsInput = ({
     };
 
     return (
-        <div onDoubleClick={handleEdit}>
+        <div onClick={handleEdit}>
             <TagsInput
                 clearable
                 data={data}
