@@ -12,22 +12,21 @@
     padding: var(--theme-spacing-xs) 0;
 }
 
+/* a hint of the genre's color over the box's own background (it was a bar on the left) */
 .genre-container {
     position: relative;
     min-height: 3rem;
     overflow: hidden;
-    background-color: var(--theme-colors-surface);
+    background-color: color-mix(
+        in srgb,
+        var(--genre-color, var(--theme-colors-surface)) 15%,
+        var(--theme-colors-surface)
+    );
     border-radius: var(--theme-radius-md);
-}
 
-.genre-container::before {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    width: 0.5rem;
-    content: '';
-    background-color: var(--genre-color, transparent);
+    /* a hairline edge from the text color, which always stands out from the page: in a theme whose
+       boxes are the page's own color, or next to a genre color close to it, the box still shows */
+    box-shadow: inset 0 0 0 1px alpha(var(--theme-colors-foreground), 0.08);
 }
 
 .genre-link {
