@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 
 import { getTitlePath } from '/@/renderer/components/item-list/helpers/get-title-path';
 import { ItemListStateItemWithRequiredProperties } from '/@/renderer/components/item-list/helpers/item-list-state';
+import { applyClick } from '/@/renderer/components/item-list/helpers/selection-rules';
 import { DefaultItemControlProps, ItemControls } from '/@/renderer/components/item-list/types';
 import { ContextMenuController } from '/@/renderer/features/context-menu/context-menu-controller';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
@@ -40,6 +41,9 @@ export const useDefaultItemListControls = (args?: UseDefaultItemListControlsArgs
     const setFavorite = useSetFavorite();
     const setRating = useSetRating();
 
+    // the row a Shift click counts its range from (see selection-rules.ts)
+    const anchorRef = useRef<null | string>(null);
+
     const playerRef = useRef(player);
     const setFavoriteRef = useRef(setFavorite);
     const setRatingRef = useRef(setRating);
@@ -60,132 +64,65 @@ export const useDefaultItemListControls = (args?: UseDefaultItemListControlsArgs
                     return;
                 }
 
-                // Extract rowId from the item
                 const rowId = internalState.extractRowId(item);
                 if (!rowId) return;
 
-                // Use the item directly (rowId is separate, used only as key in state)
-                const itemListItem = item as ItemListStateItemWithRequiredProperties;
-
-                // Check if ctrl/cmd key is held for multi-selection
-                if (event.ctrlKey || event.metaKey) {
-                    const isCurrentlySelected = internalState.isSelected(rowId);
-
-                    if (isCurrentlySelected) {
-                        // Remove this item from selection
-                        const currentSelected = internalState.getSelected();
-                        const filteredSelected = currentSelected.filter(
-                            (
-                                selectedItem,
-                            ): selectedItem is ItemListStateItemWithRequiredProperties =>
-                                typeof selectedItem === 'object' &&
-                                selectedItem !== null &&
-                                internalState.extractRowId(selectedItem) !== rowId,
-                        );
-                        internalState.setSelected(filteredSelected);
-                    } else {
-                        // Add this item to selection
-                        const currentSelected = internalState.getSelected();
-                        const newSelected = [
-                            ...currentSelected.filter(
-                                (
-                                    selectedItem,
-                                ): selectedItem is ItemListStateItemWithRequiredProperties =>
-                                    typeof selectedItem === 'object' && selectedItem !== null,
-                            ),
-                            itemListItem,
-                        ];
-                        internalState.setSelected(newSelected);
-                    }
-                }
-                // Check if shift key is held for range selection
-                else if (event.shiftKey) {
-                    const selectedItems = internalState.getSelected();
-                    const lastSelectedItem = selectedItems[selectedItems.length - 1];
-
+                // the rows that can be selected, in the order they show
+                const rows = new Map<string, ItemListStateItemWithRequiredProperties>();
+                const order: string[] = [];
+                for (const row of internalState.getData()) {
                     if (
-                        lastSelectedItem &&
-                        typeof lastSelectedItem === 'object' &&
-                        lastSelectedItem !== null
+                        !row ||
+                        typeof row !== 'object' ||
+                        !('_serverId' in row) ||
+                        !('_itemType' in row)
                     ) {
-                        // Get the data array from internalState
-                        const data = internalState.getData();
-                        // Filter out null/undefined values (e.g., header row)
-                        const validData = data.filter((d) => d && typeof d === 'object');
-
-                        // Find the indices of the last selected item and current item
-                        const lastRowId = internalState.extractRowId(lastSelectedItem);
-                        if (!lastRowId) return;
-                        const lastIndex = internalState.findItemIndex(lastRowId);
-                        const currentIndex = internalState.findItemIndex(rowId);
-
-                        if (lastIndex !== -1 && currentIndex !== -1) {
-                            // Create range selection - select ALL items in the range
-                            const startIndex = Math.min(lastIndex, currentIndex);
-                            const stopIndex = Math.max(lastIndex, currentIndex);
-
-                            const rangeItems: ItemListStateItemWithRequiredProperties[] = [];
-                            for (let i = startIndex; i <= stopIndex; i++) {
-                                const rangeItem = validData[i];
-                                if (
-                                    rangeItem &&
-                                    typeof rangeItem === 'object' &&
-                                    '_serverId' in rangeItem &&
-                                    '_itemType' in rangeItem
-                                ) {
-                                    const rangeRowId = internalState.extractRowId(rangeItem);
-                                    if (rangeRowId) {
-                                        rangeItems.push(
-                                            rangeItem as ItemListStateItemWithRequiredProperties,
-                                        );
-                                    }
-                                }
-                            }
-
-                            // Merge with existing selection, avoiding duplicates
-                            const currentSelected = internalState.getSelected();
-                            const newSelected = [
-                                ...currentSelected.filter(
-                                    (
-                                        selectedItem,
-                                    ): selectedItem is ItemListStateItemWithRequiredProperties =>
-                                        typeof selectedItem === 'object' && selectedItem !== null,
-                                ),
-                            ];
-                            rangeItems.forEach((rangeItem) => {
-                                const rangeRowId = internalState.extractRowId(rangeItem);
-                                if (
-                                    rangeRowId &&
-                                    !newSelected.some(
-                                        (selected) =>
-                                            internalState.extractRowId(selected) === rangeRowId,
-                                    )
-                                ) {
-                                    newSelected.push(rangeItem);
-                                }
-                            });
-                            internalState.setSelected(newSelected);
-                        }
-                    } else {
-                        // No previous selection, just select this item
-                        internalState.setSelected([itemListItem]);
+                        continue;
                     }
-                } else {
-                    // Regular click - deselect all others and select only this item
-                    // If this item is already the only selected item, deselect it
-                    const selectedItems = internalState.getSelected();
-                    const isOnlySelected =
-                        selectedItems.length === 1 &&
-                        typeof selectedItems[0] === 'object' &&
-                        selectedItems[0] !== null &&
-                        internalState.extractRowId(selectedItems[0]) === rowId;
-
-                    if (isOnlySelected) {
-                        internalState.clearSelected();
-                    } else {
-                        internalState.setSelected([itemListItem]);
+                    const id = internalState.extractRowId(row);
+                    if (id) {
+                        order.push(id);
+                        rows.set(id, row as ItemListStateItemWithRequiredProperties);
                     }
                 }
+
+                // what is selected stays selected even when its row is not in the data now
+                const selectedRows = new Map<string, ItemListStateItemWithRequiredProperties>();
+                for (const selected of internalState.getSelected()) {
+                    if (typeof selected !== 'object' || selected === null) continue;
+                    const id = internalState.extractRowId(selected);
+                    if (id)
+                        selectedRows.set(id, selected as ItemListStateItemWithRequiredProperties);
+                }
+
+                const result = applyClick({
+                    anchorId: anchorRef.current,
+                    clickedId: rowId,
+                    ctrl: event.ctrlKey || event.metaKey,
+                    order,
+                    selectedIds: [...selectedRows.keys()],
+                    shift: event.shiftKey,
+                });
+
+                anchorRef.current = result.anchorId;
+
+                if (result.selectedIds.length === 0) {
+                    internalState.clearSelected();
+                    return;
+                }
+
+                internalState.setSelected(
+                    result.selectedIds
+                        .map(
+                            (id) =>
+                                rows.get(id) ??
+                                selectedRows.get(id) ??
+                                (id === rowId
+                                    ? (item as ItemListStateItemWithRequiredProperties)
+                                    : undefined),
+                        )
+                        .filter((row): row is ItemListStateItemWithRequiredProperties => !!row),
+                );
             },
 
             onColumnReordered: ({
