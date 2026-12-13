@@ -245,6 +245,28 @@ test(
     },
 );
 
+test('rewritePaths: paths inside JSON values (trash copies, batch undo)', async () => {
+    const base = tmp();
+    const db = join(base, 'mubox.db');
+    const copies = JSON.stringify([
+        { from: '/m/mubox/A/é.opus', id: 3, to: '/data/trash/x.opus' },
+        { from: '/m/mubox2/A/b.opus', id: 4, to: null },
+    ]);
+    makeDb(db, [
+        ['videos', 'title', copies],
+        ['videos', 'title', '[not json'],
+        ['videos', 'title', JSON.stringify({ n: 1 })],
+    ]);
+    const changed = await rewritePaths(PYTHON, db, '/m/mubox', '/n/new', `${db}.bak`);
+    assert.deepEqual(changed, { 'videos.title': 1 });
+    const rows = dump(db);
+    assert.deepEqual(JSON.parse(rows[0].slice('videos 1 None '.length)), [
+        { from: '/n/new/A/é.opus', id: 3, to: '/data/trash/x.opus' },
+        { from: '/m/mubox2/A/b.opus', id: 4, to: null },
+    ]);
+    assert.equal(rows[1], 'videos 2 None [not json');
+});
+
 test('rewritePaths: no database yet', async () => {
     const base = tmp();
     assert.deepEqual(

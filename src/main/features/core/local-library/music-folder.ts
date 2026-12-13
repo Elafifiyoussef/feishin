@@ -309,8 +309,9 @@ export const removeOld = async (from: string, moved: Moved) => {
  * Rewrites the backend's saved song paths from the old folder to the new one, after a backup with
  * SQLite's own backup (it also takes what is still in the -wal file). Runs with the runtime's Python,
  * whose sqlite3 is always there. Every text value that is the old folder or a path inside it changes,
- * in every table, in one transaction: today that is videos.library_path, copies.library_path and
- * trash.from_path. Prints the number of changed values per column as JSON.
+ * in every table, in one transaction, also inside JSON values: today that is videos.library_path,
+ * copies.library_path, trash.from_path, the paths in trash.copies and in batch_items.data (the
+ * backend's app/store.py). Prints the number of changed values per column as JSON.
  */
 export const REWRITE_PATHS_PY = String.raw`
 import json, os, sqlite3, sys
@@ -329,6 +330,32 @@ def moved(value):
         return new + value[len(old):]
     return None
 
+def walk(x, hit):
+    if isinstance(x, str):
+        to = moved(x)
+        if to is None:
+            return x
+        hit.append(1)
+        return to
+    if isinstance(x, list):
+        return [walk(i, hit) for i in x]
+    if isinstance(x, dict):
+        return {k: walk(v, hit) for k, v in x.items()}
+    return x
+
+def fix(value):
+    to = moved(value)
+    if to is not None or value[:1] not in '[{':
+        return to
+    # JSON with paths inside: trash.copies [{id, from, to}], batch_items.data (undo of the last batch)
+    try:
+        data = json.loads(value)
+    except ValueError:
+        return None
+    hit = []
+    data = walk(data, hit)
+    return json.dumps(data, ensure_ascii=False) if hit else None
+
 con = sqlite3.connect(db)
 dst = sqlite3.connect(backup)
 con.backup(dst)
@@ -346,9 +373,9 @@ with con:
             continue  # a table without rowid: mubox has none
         for row in rows:
             for col, value in zip(cols, row[1:]):
-                if not isinstance(value, str) or len(value) < len(old):
+                if not isinstance(value, str):
                     continue
-                to = moved(value)
+                to = fix(value)
                 if to is None:
                     continue
                 con.execute('update "%s" set "%s" = ? where rowid = ?' % (
