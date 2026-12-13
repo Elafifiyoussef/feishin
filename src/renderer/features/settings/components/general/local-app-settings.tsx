@@ -18,6 +18,41 @@ import { Text } from '/@/shared/components/text/text';
 import { toast } from '/@/shared/components/toast/toast';
 
 const PASSWORD_MODAL = 'local-app-change-password';
+const MOVE_MODAL = 'local-app-move-music-folder';
+
+/** The songs move; Settings closes while the library restarts, so the answer comes as a toast. */
+const moveMusicFolder = async (to: string) => {
+    const result = await window.api.localLibrary.moveMusicFolder(to);
+    if (result.error) {
+        toast.error({ message: i18n.t('mubox.localApp.moveFailed', { error: result.error }) });
+        return;
+    }
+    toast.success({ message: i18n.t('mubox.localApp.moveDone', { folder: to }) });
+    if (result.oldFolderRemoved === false) {
+        toast.info({ message: i18n.t('mubox.localApp.moveOldKept') });
+    }
+};
+
+const openMoveModal = (from: string, to: string) =>
+    openModal({
+        children: (
+            <ConfirmModal
+                labels={{
+                    cancel: i18n.t('common.cancel'),
+                    confirm: i18n.t('mubox.localApp.moveConfirm'),
+                }}
+                onCancel={() => closeModal(MOVE_MODAL)}
+                onConfirm={() => {
+                    closeModal(MOVE_MODAL);
+                    moveMusicFolder(to);
+                }}
+            >
+                <Text>{i18n.t('mubox.localApp.moveConfirmBody', { from, to })}</Text>
+            </ConfirmModal>
+        ),
+        modalId: MOVE_MODAL,
+        title: i18n.t('mubox.localApp.moveTitle'),
+    });
 
 const ChangePasswordBody = () => {
     const { t } = useTranslation();
@@ -75,6 +110,13 @@ export const LocalAppSettings = memo(() => {
         setPassword((await bridge.credentials())?.password ?? null);
     };
 
+    const changeFolder = async () => {
+        const from = status?.musicFolder;
+        if (!from) return;
+        const to = await bridge.chooseFolder(from);
+        if (to) openMoveModal(from, to);
+    };
+
     const rescan = async () => {
         if (await bridge.rescan()) toast.success({ message: t('mubox.localApp.rescanStarted') });
         else toast.error({ message: t('mubox.localApp.rescanFailed') });
@@ -115,9 +157,23 @@ export const LocalAppSettings = memo(() => {
             control: (
                 <Stack align="flex-end" gap="xs">
                     <Text size="sm">{status?.musicFolder}</Text>
-                    <Button onClick={() => bridge.openMusicFolder()} variant="default">
-                        {t('mubox.localApp.openFolder')}
-                    </Button>
+                    <Group gap="sm" wrap="nowrap">
+                        <Button onClick={() => bridge.openMusicFolder()} variant="default">
+                            {t('mubox.localApp.openFolder')}
+                        </Button>
+                        <Button
+                            disabled={status?.state !== 'running' || status?.downloading}
+                            onClick={changeFolder}
+                            variant="default"
+                        >
+                            {t('mubox.localApp.change')}
+                        </Button>
+                    </Group>
+                    {status?.downloading && (
+                        <Text isMuted size="sm">
+                            {t('mubox.localApp.moveWaitDownloads')}
+                        </Text>
+                    )}
                 </Stack>
             ),
             description: t('mubox.localApp.musicFolderHelp'),

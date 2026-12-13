@@ -302,6 +302,16 @@ export const muboxEn = {
         lockedBody:
             'The saved password of your library cannot be read on this PC (this happens after copying the data to another PC or Windows user). Resetting gives the account a new password. Your music, play counts and playlists stay.',
         lockedTitle: 'Your library needs a new password',
+        moveConfirm: 'Move songs',
+        moveConfirmBody:
+            'Your songs move from {{from}} to {{to}}. The library closes while they move and opens again after. Play counts, stars and playlists stay.',
+        moveDone: 'Your songs are now in {{folder}}.',
+        moveFailed: 'The music folder did not change. {{error}}',
+        moveOldKept: 'The old folder had other files in it, so it was kept.',
+        moveProgress: '{{done}} of {{total}}',
+        moveTitle: 'Move your songs?',
+        moveWaitDownloads: 'You can change the folder when the downloads finish.',
+        moving: 'Moving your songs...',
         musicFolder: 'Music folder',
         musicFolderHelp:
             'Downloads are saved here. Music you put in this folder shows in the library.',
@@ -329,6 +339,7 @@ export const muboxEn = {
         step: {
             account: 'Creating your account',
             library: 'Starting the library engine',
+            move: 'Moving your songs',
             scan: 'Scanning your music',
             signIn: 'Signing in',
             tools: 'Connecting the tools',

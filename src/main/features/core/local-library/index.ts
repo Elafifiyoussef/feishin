@@ -2,13 +2,24 @@ import { randomBytes } from 'crypto';
 import { app, BrowserWindow, dialog, ipcMain, safeStorage, shell } from 'electron';
 import { mkdirSync } from 'fs';
 import { userInfo } from 'os';
-import { join } from 'path';
+import { join, resolve } from 'path';
 
 import {
     gatewayOrigin,
     startGateway,
     stopGateway,
 } from '/@/main/features/core/local-library/gateway';
+import {
+    checkTarget,
+    Moved,
+    MovePlan,
+    MoveProgress,
+    moveSongs,
+    removeOld,
+    restoreDb,
+    rewritePaths,
+    undoMove,
+} from '/@/main/features/core/local-library/music-folder';
 import {
     dataPaths,
     devBackendDir,
@@ -22,6 +33,7 @@ import log from '/@/main/logger';
 import {
     LocalAppCredentials,
     LocalAppDefaults,
+    LocalAppMoveResult,
     LocalAppSetup,
     LocalAppState,
     LocalAppStatus,
@@ -88,6 +100,9 @@ let state: LocalAppState = 'unsupported';
 let step: LocalAppStep | undefined;
 let error: string | undefined;
 let recovery = false;
+let downloading = false;
+let moving = false;
+let progress: MoveProgress | undefined;
 // start, setup and reset run one after another, never at the same time
 let queue: Promise<unknown> = Promise.resolve();
 const inOrder = <T>(job: () => Promise<T>): Promise<T> => {
@@ -97,22 +112,31 @@ const inOrder = <T>(job: () => Promise<T>): Promise<T> => {
 };
 
 const status = (): LocalAppStatus => ({
+    downloading,
     error,
+    moving,
     musicFolder: getMusicFolder(),
     origin: gatewayOrigin(),
+    progress,
     state,
     step,
     username: getStoredAccount()?.username ?? null,
 });
 
-const setState = (next: LocalAppState, message?: string, nextStep?: LocalAppStep) => {
-    state = next;
-    error = message;
-    step = nextStep;
+const broadcast = () => {
     for (const window of BrowserWindow.getAllWindows()) {
         if (!window.isDestroyed()) window.webContents.send('local-app-changed', status());
     }
 };
+
+const setState = (next: LocalAppState, message?: string, nextStep?: LocalAppStep) => {
+    state = next;
+    error = message;
+    step = nextStep;
+    broadcast();
+};
+
+const messageOf = (err: unknown) => String((err as Error)?.message ?? err);
 
 // --- the three programs ---
 
@@ -248,11 +272,12 @@ const bearer = (token: string) => ({ 'x-nd-authorization': `Bearer ${token}` });
 const login = (username: string, password: string): Promise<Session> =>
     nd('/auth/login', post({ password, username }));
 
-const startScan = (username: string, session: Session) =>
+const startScan = (username: string, session: Session, full = false) =>
     nd(
         `/rest/startScan?${new URLSearchParams({
             c: 'mubox',
             f: 'json',
+            ...(full ? { fullScan: 'true' } : {}),
             s: session.subsonicSalt,
             t: session.subsonicToken,
             u: username,
@@ -298,7 +323,7 @@ const startTools = async (username: string, password: string, session: Session) 
 const fail = (err: unknown) => {
     log.error('Local app: start failed', err);
     stopAll();
-    setState('error', String((err as Error)?.message ?? err));
+    setState('error', messageOf(err));
 };
 
 const startNow = async () => {
@@ -463,11 +488,12 @@ const hasActiveDownloads = async () => {
     }
 };
 
-let downloading = false;
 let quitTimer: NodeJS.Timeout | null = null;
 setInterval(() => {
     hasActiveDownloads().then((active) => {
+        if (active === downloading) return;
         downloading = active;
+        broadcast(); // Settings greys out "Change..." for the music folder while this is true
     });
 }, 5000).unref();
 
@@ -488,6 +514,101 @@ export const quitAfterDownloads = (quit: () => void) => {
 export const cancelQuitAfterDownloads = () => {
     if (quitTimer) clearInterval(quitTimer);
     quitTimer = null;
+};
+
+// --- moving the music folder (music-folder.ts) ---
+
+/**
+ * Moves the songs to a new folder and keeps the library: Navidrome and the backend stop (they read
+ * the folder only when they start; the token helper never touches music and keeps running), the songs
+ * move, the backend's saved paths change, everything starts again on the new folder and rescans. Any
+ * failure puts the songs, the database and the setting back and starts on the old folder. The old
+ * folder goes only once everything works, and only when nothing else is left in it.
+ */
+const moveNow = async (wanted: string): Promise<LocalAppMoveResult> => {
+    const from = getMusicFolder();
+    const account = getStoredAccount();
+    const password = account && readPassword(account);
+    if (!from || !account || !password || state !== 'running') {
+        return { error: 'mubox is not running' };
+    }
+    if (await hasActiveDownloads()) {
+        return { error: 'Wait for the downloads to finish, then try again' };
+    }
+    const to = resolve(wanted);
+    let plan: MovePlan;
+    try {
+        plan = await checkTarget(from, to);
+    } catch (err) {
+        return { error: messageOf(err) };
+    }
+
+    log.info('Local app: moving the music folder', {
+        files: plan.files.length,
+        from,
+        sameDrive: plan.sameDrive,
+        to,
+    });
+    const db = dataPaths.db();
+    const backup = `${db}.before-move`;
+    let moved: Moved | null = null;
+    let dbTouched = false;
+    let switched = false;
+    moving = true;
+    try {
+        setState('starting', undefined, 'move');
+        backend.stop();
+        navidrome.stop();
+        moved = await moveSongs(from, to, plan, (next) => {
+            progress = next;
+            broadcast();
+        });
+        progress = undefined;
+
+        dbTouched = true;
+        const changed = await rewritePaths(runtime('python', 'python.exe'), db, from, to, backup);
+        log.info('Local app: the saved song paths now point to the new folder', changed);
+
+        store.set('local_music_folder', to);
+        switched = true;
+        setState('starting', undefined, 'library');
+        await startLibrary();
+        setState('starting', undefined, 'account');
+        const session = await login(account.username, password);
+        await startTools(account.username, password, session);
+        setState('starting', undefined, 'scan');
+        await startScan(account.username, session, true).catch((err) =>
+            log.warn('Local app: rescan after the move', err),
+        );
+    } catch (err) {
+        log.error('Local app: the music folder did not move, putting everything back', err);
+        backend.stop();
+        navidrome.stop();
+        const problems: string[] = [];
+        if (switched) store.set('local_music_folder', from);
+        if (dbTouched) {
+            await restoreDb(db, backup).catch((e) => problems.push(`Database: ${messageOf(e)}`));
+        }
+        if (moved) await undoMove(from, to, moved, plan).catch((e) => problems.push(messageOf(e)));
+        for (const problem of problems) log.error(`Local app: undoing the move: ${problem}`);
+        moving = false;
+        progress = undefined;
+        await startNow();
+        return { error: [messageOf(err), ...problems].join('. ') };
+    }
+
+    moving = false;
+    setState('running');
+    let oldFolderRemoved = false;
+    try {
+        oldFolderRemoved = moved ? await removeOld(from, moved) : false;
+        if (!oldFolderRemoved) {
+            log.info('Local app: the old music folder has other files and stays', { from });
+        }
+    } catch (err) {
+        log.warn('Local app: the old music folder could not be cleaned up', err);
+    }
+    return { oldFolderRemoved };
 };
 
 // --- the app's side ---
@@ -582,6 +703,9 @@ ipcMain.handle('local-app-choose-files', async (event) => {
 });
 
 ipcMain.handle('local-app-rescan', () => rescan());
+ipcMain.handle('local-app-move-music-folder', (_event, folder: string) =>
+    inOrder(() => moveNow(folder)),
+);
 ipcMain.handle('local-app-open-logs', () => shell.openPath(dataPaths.logs()));
 ipcMain.handle('local-app-open-music-folder', () => {
     const folder = getMusicFolder();

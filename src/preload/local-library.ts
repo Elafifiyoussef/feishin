@@ -3,6 +3,7 @@ import { ipcRenderer, webUtils } from 'electron';
 import {
     LocalAppCredentials,
     LocalAppDefaults,
+    LocalAppMoveResult,
     LocalAppSetup,
     LocalAppStatus,
 } from '/@/shared/types/local-library-types';
@@ -46,6 +47,10 @@ const pathForFile = (file: File): string => webUtils.getPathForFile(file);
 
 const rescan = (): Promise<boolean> => ipcRenderer.invoke('local-app-rescan');
 
+/** Moves the songs to another (empty) folder and keeps the library. Resolves once it is done or undone. */
+const moveMusicFolder = (folder: string): Promise<LocalAppMoveResult> =>
+    ipcRenderer.invoke('local-app-move-music-folder', folder);
+
 const openLogs = (): Promise<string> => ipcRenderer.invoke('local-app-open-logs');
 
 const openMusicFolder = (): Promise<string> => ipcRenderer.invoke('local-app-open-music-folder');
@@ -64,6 +69,7 @@ export const localLibrary = {
     chooseFolder,
     credentials,
     defaults,
+    moveMusicFolder,
     onChange,
     openLogs,
     openMusicFolder,

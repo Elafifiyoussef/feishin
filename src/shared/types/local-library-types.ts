@@ -18,6 +18,13 @@ export interface LocalAppDefaults {
     username: string;
 }
 
+/** The answer to a music folder move: no error = the songs are in the new folder. */
+export interface LocalAppMoveResult {
+    error?: string;
+    /** false when the old folder still had other files in it and was kept */
+    oldFolderRemoved?: boolean;
+}
+
 export interface LocalAppSetup {
     musicFolder: string;
     username: string;
@@ -36,16 +43,22 @@ export type LocalAppState =
     | 'unsupported';
 
 export interface LocalAppStatus {
+    /** a download is waiting or running: the music folder cannot move now */
+    downloading?: boolean;
     error?: string;
+    /** the songs are moving to another music folder (Settings > Change...) */
+    moving?: boolean;
     musicFolder: null | string;
     /** `http://127.0.0.1:<port>`: the one address of the app's pages, `/mubox` and `/navidrome` */
     origin: null | string;
+    /** while the songs move: files (other drive) or entries (same drive) done so far */
+    progress?: { done: number; total: number };
     state: LocalAppState;
     /** what the setup or start is doing right now, for the progress list */
     step?: LocalAppStep;
     username: null | string;
 }
 
-export type LocalAppStep = 'account' | 'library' | 'scan' | 'tools';
+export type LocalAppStep = 'account' | 'library' | 'move' | 'scan' | 'tools';
 
 export const LOCAL_LIBRARY_NAME = 'mubox';

@@ -15,6 +15,7 @@ import { Text } from '/@/shared/components/text/text';
 import { LocalAppStatus, LocalAppStep } from '/@/shared/types/local-library-types';
 
 const STEPS: LocalAppStep[] = ['library', 'account', 'tools', 'scan'];
+const MOVE_STEPS: LocalAppStep[] = ['move', ...STEPS];
 
 /** The progress list: what is done, what runs now, what is still to come. */
 const Progress = ({
@@ -206,7 +207,21 @@ export const LocalAppGate = ({ children }: { children: ReactNode }) => {
         else if (signInError) {
             body = <Problem status={{ ...status, error: signInError, state: 'error' }} />;
         } else if (inSetup || state === 'setup') body = <Setup status={status} />;
-        else {
+        else if (status.moving) {
+            body = (
+                <>
+                    <Text size="xl" weight={600}>
+                        {t('mubox.localApp.moving')}
+                    </Text>
+                    <Progress current={status.step} steps={MOVE_STEPS} />
+                    {status.step === 'move' && status.progress && (
+                        <Text isMuted size="sm">
+                            {t('mubox.localApp.moveProgress', status.progress)}
+                        </Text>
+                    )}
+                </>
+            );
+        } else {
             body = (
                 <>
                     <Text size="xl" weight={600}>
