@@ -7,6 +7,14 @@
 !include nsDialogs.nsh
 !include LogicLib.nsh
 
+; Per user only (ADR-0011): with `perMachine: false` and the assisted installer, electron-builder still
+; asks "Only for me" or "Anyone who uses this computer". "Anyone" installs to Program Files (admin) and
+; makes the uninstaller look for the data in the all-users AppData. This skips the question, in the
+; installer and the uninstaller.
+!macro customInstallMode
+  StrCpy $isForceCurrentInstall "1"
+!macroend
+
 !ifdef BUILD_UNINSTALLER
   Var DeleteDataCheckbox
   Var DeleteDataChecked
