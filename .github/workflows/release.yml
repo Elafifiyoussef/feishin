@@ -1,0 +1,117 @@
+name: Release
+
+# To release version X.Y.Z:
+#   1. mubox-backend: git tag vX.Y.Z && git push origin vX.Y.Z
+#   2. here: set "version" in package.json to X.Y.Z, commit, push, then tag and push vX.Y.Z
+#   3. try the installer from the draft release, then press Publish
+# Patch: only fixes. Minor: anything new or visibly different. Major: users must do something, or
+# cannot go back. No alpha or beta versions: the updater ignores them.
+#
+# Run by hand (Actions > Release > Run workflow) it only builds: no release, the installer is an
+# artifact of the run.
+#
+# Needs the repository secret BACKEND_TOKEN: a fine-grained token with read-only Contents access to
+# mubox-backend.
+
+on:
+    push:
+        tags: ['v*']
+    workflow_dispatch:
+        inputs:
+            backend_ref:
+                description: Backend branch or tag to build
+                default: main
+
+permissions:
+    contents: write
+
+jobs:
+    windows:
+        runs-on: windows-latest
+
+        defaults:
+            run:
+                shell: bash
+                # the app and the backend sit side by side, as on a developer's PC
+                working-directory: desktop
+
+        steps:
+            - name: Check out the app
+              uses: actions/checkout@v6
+              with:
+                  path: desktop
+
+            - name: Check the tag against package.json
+              if: github.ref_type == 'tag'
+              run: |
+                  version="v$(node -p "require('./package.json').version")"
+                  if [ "$version" != "$GITHUB_REF_NAME" ]; then
+                    echo "::error::the tag is $GITHUB_REF_NAME but package.json says $version"
+                    exit 1
+                  fi
+
+            - name: Check out the backend
+              uses: actions/checkout@v6
+              with:
+                  repository: ${{ github.repository_owner }}/mubox-backend
+                  ref: ${{ github.ref_type == 'tag' && github.ref_name || inputs.backend_ref }}
+                  token: ${{ secrets.BACKEND_TOKEN }}
+                  path: mubox
+
+            - uses: actions/setup-python@v6
+              with:
+                  python-version: '3.13'
+
+            - name: Install PNPM
+              uses: pnpm/action-setup@v4
+              with:
+                  package_json_file: desktop/package.json
+
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 22
+
+            - name: Install dependencies
+              run: pnpm install --frozen-lockfile
+
+            # before the runtime and Navidrome are in the folder: lint would read their files too
+            - name: Lint and typecheck
+              run: pnpm run lint
+
+            - name: Build the backend runtime
+              working-directory: mubox
+              run: python packaging/desktop/build_runtime.py
+
+            - name: Test the backend
+              working-directory: mubox
+              run: |
+                  # the tests that need ffmpeg use the one the app ships
+                  export PATH="$PWD/dist/desktop-runtime/bin:$PATH"
+                  python -m pip install --quiet -r packaging/desktop/requirements.txt pytest httpx2
+                  (cd app && python -m pytest -q test)
+                  python -m pytest -q packaging/desktop/test_start.py
+
+            - name: Test the app
+              run: node --test --experimental-strip-types $(git ls-files '*.test.ts' '*.test.mts' '*.test.mjs')
+
+            - name: Fetch Navidrome and the runtime
+              run: |
+                  pnpm run fetch:navidrome
+                  pnpm run fetch:runtime
+
+            - name: Build the app
+              run: pnpm run build
+
+            # a tag makes a draft release (electron-builder.yml); a run by hand publishes nothing
+            - name: Build the installer
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              run: pnpm exec electron-builder --win --publish ${{ github.ref_type == 'tag' && 'always' || 'never' }}
+
+            - name: Keep the installer
+              if: github.ref_type != 'tag'
+              uses: actions/upload-artifact@v4
+              with:
+                  name: mubox-installer
+                  path: desktop/dist/mubox-Setup-*.exe
+                  retention-days: 3
