@@ -1,3 +1,5 @@
+// plain JavaScript: there is nowhere to write a return type
+/* eslint-disable @typescript-eslint/explicit-function-return-type */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
