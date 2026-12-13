@@ -17,7 +17,7 @@ While a download runs, closing the window keeps mubox in the tray until the down
 
 ## Install
 
-Download `mubox-Setup-<version>.exe` from the [Releases](https://github.com/Elafifiyoussef/feishin/releases) page and run it. It installs for your Windows user only. On the first launch, pick your music folder and a password.
+Download `mubox-Setup-<version>.exe` from the [Releases](https://github.com/Elafifiyoussef/mubox/releases) page and run it. It installs for your Windows user only. On the first launch, pick your music folder and a password.
 
 Uninstalling keeps your data (`%APPDATA%\mubox`) unless you tick the box to delete it, and never touches your music folder.
 

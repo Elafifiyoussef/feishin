@@ -309,21 +309,21 @@ export default class MenuBuilder {
             submenu: [
                 {
                     click() {
-                        shell.openExternal('https://github.com/Elafifiyoussef/feishin');
+                        shell.openExternal('https://github.com/Elafifiyoussef/mubox');
                     },
                     label: 'Learn More',
                 },
                 {
                     click() {
                         shell.openExternal(
-                            'https://github.com/Elafifiyoussef/feishin?tab=readme-ov-file#install',
+                            'https://github.com/Elafifiyoussef/mubox?tab=readme-ov-file#install',
                         );
                     },
                     label: 'Documentation',
                 },
                 {
                     click() {
-                        shell.openExternal('https://github.com/Elafifiyoussef/feishin/issues');
+                        shell.openExternal('https://github.com/Elafifiyoussef/mubox/issues');
                     },
                     label: 'Search Issues',
                 },
@@ -420,21 +420,21 @@ export default class MenuBuilder {
                 submenu: [
                     {
                         click() {
-                            shell.openExternal('https://github.com/Elafifiyoussef/feishin');
+                            shell.openExternal('https://github.com/Elafifiyoussef/mubox');
                         },
                         label: 'Learn More',
                     },
                     {
                         click() {
                             shell.openExternal(
-                                'https://github.com/Elafifiyoussef/feishin?tab=readme-ov-file#install',
+                                'https://github.com/Elafifiyoussef/mubox?tab=readme-ov-file#install',
                             );
                         },
                         label: 'Documentation',
                     },
                     {
                         click() {
-                            shell.openExternal('https://github.com/Elafifiyoussef/feishin/issues');
+                            shell.openExternal('https://github.com/Elafifiyoussef/mubox/issues');
                         },
                         label: 'Search Issues',
                     },
