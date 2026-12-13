@@ -1,0 +1,11 @@
+mubox
+https://github.com/Elafifiyoussef/feishin
+
+mubox is free software under the GNU General Public License v3.0 (see LICENSE).
+Its source code is at the address above.
+
+The player is built from Feishin, Copyright (c) jeffvli and the Feishin contributors,
+also under the GNU General Public License v3.0: https://github.com/jeffvli/feishin
+
+Navidrome (resources/navidrome) and the mubox runtime (resources/mubox-runtime) carry their
+own licence files.

@@ -1,7 +1,7 @@
 {
     "name": "mubox",
     "version": "0.1.0",
-    "description": "mubox: the desktop music player for a self-hosted mubox server (a Feishin fork).",
+    "description": "mubox: a music app for Windows that downloads songs from YouTube into your own library and plays them.",
     "keywords": [
         "subsonic",
         "navidrome",
@@ -15,9 +15,8 @@
     },
     "license": "GPL-3.0",
     "author": {
-        "name": "jeffvli",
-        "email": "feishin@users.noreply.github.com",
-        "url": "https://github.com/jeffvli/"
+        "name": "Elafifiyoussef",
+        "url": "https://github.com/Elafifiyoussef"
     },
     "main": "./out/main/index.js",
     "scripts": {

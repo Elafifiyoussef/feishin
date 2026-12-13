@@ -9,6 +9,9 @@ files:
     - 'package.json'
 extraResources:
     - assets/**
+    # the GPL-3.0 licence and the notice for the code this app is built from
+    - LICENSE
+    - NOTICE
     # the local app's library engine; fetch it first: pnpm fetch:navidrome
     - from: resources/navidrome
       to: navidrome
