@@ -81,6 +81,6 @@ afterAllArtifactBuild: scripts/after-all-artifact-build.mjs
 publish:
     provider: github
     owner: Elafifiyoussef
-    repo: feishin
+    repo: mubox
     channel: latest
     releaseType: draft

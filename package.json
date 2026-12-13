@@ -9,9 +9,9 @@
         "react",
         "electron"
     ],
-    "homepage": "https://github.com/Elafifiyoussef/feishin",
+    "homepage": "https://github.com/Elafifiyoussef/mubox",
     "bugs": {
-        "url": "https://github.com/Elafifiyoussef/feishin/issues"
+        "url": "https://github.com/Elafifiyoussef/mubox/issues"
     },
     "license": "GPL-3.0",
     "author": {
