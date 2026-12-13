@@ -30,7 +30,8 @@ import {
 //   node --test scripts/tests/music-folder.test.mts      (Node 22.18 or newer, and Python 3)
 // The "other drive" tests need a second file system: /dev/shm on Linux, or set MUBOX_TEST_OTHER_DRIVE
 // (for example D:\\Temp on Windows). Set MUBOX_TEST_PYTHON when Python is not `python3`.
-const PYTHON = process.env.MUBOX_TEST_PYTHON ?? 'python3';
+const PYTHON =
+    process.env.MUBOX_TEST_PYTHON ?? (process.platform === 'win32' ? 'python' : 'python3');
 const OTHER_DRIVE =
     process.env.MUBOX_TEST_OTHER_DRIVE ?? (existsSync('/dev/shm') ? '/dev/shm' : undefined);
 const otherDrive = { skip: OTHER_DRIVE ? false : 'no second drive (MUBOX_TEST_OTHER_DRIVE)' };
@@ -178,6 +179,8 @@ test(
 
 const makeDb = (db: string, rows: [string, string, string][]): void => {
     execFileSync(PYTHON, [
+        '-X',
+        'utf8',
         '-c',
         `
 import sqlite3, sys, json
@@ -195,6 +198,8 @@ con.commit()
 };
 const dump = (db: string): string[] =>
     execFileSync(PYTHON, [
+        '-X',
+        'utf8',
         '-c',
         `
 import sqlite3, sys
@@ -206,7 +211,7 @@ for t in ('videos', 'copies', 'trash'):
     ])
         .toString()
         .trim()
-        .split('\n');
+        .split(/\r?\n/);
 
 test(
     'rewritePaths (POSIX): changes the folder and paths inside it only, with a backup',
@@ -287,6 +292,8 @@ test('rewrite script with Windows paths (ntpath)', () => {
     const wrapper =
         'import os, ntpath, sys; os.path = ntpath; sys.argv = sys.argv[1:]; exec(sys.argv[0])';
     const out = execFileSync(PYTHON, [
+        '-X',
+        'utf8',
         '-c',
         wrapper,
         REWRITE_PATHS_PY,
