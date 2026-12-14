@@ -2,21 +2,32 @@ import { useTranslation } from 'react-i18next';
 
 import styles from './update-indicator.module.css';
 
-import { installUpdate, useUpdateState } from '/@/renderer/features/updater/use-update-state';
+import {
+    downloadUpdate,
+    installUpdate,
+    useUpdateState,
+} from '/@/renderer/features/updater/use-update-state';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
+import { Button, ButtonGroup } from '/@/shared/components/button/button';
+import { Icon } from '/@/shared/components/icon/icon';
 import { RingProgress } from '/@/shared/components/ring-progress/ring-progress';
 import { Text } from '/@/shared/components/text/text';
 import { Tooltip } from '/@/shared/components/tooltip/tooltip';
+import { useLocalStorage } from '/@/shared/hooks/use-local-storage';
 import { useSmoothValue } from '/@/shared/hooks/use-smooth-value';
 
 /**
- * Next to the app menu's button while an update is on its way: a ring that fills as it downloads
- * (not a button: there is nothing to press yet), then a restart button once it is ready. Nothing
- * shows the rest of the time.
+ * Next to the app menu's button while there is an update: "Update to vX" (its X hides it for that
+ * version; the app menu still has it), a ring that fills as it downloads (not a button: there is
+ * nothing to press yet), then a restart button once it is ready. Nothing shows the rest of the time.
  */
 export const UpdateIndicator = () => {
     const { t } = useTranslation();
-    const { percent = 0, status } = useUpdateState();
+    const { percent = 0, status, version } = useUpdateState();
+    const [dismissed, setDismissed] = useLocalStorage({
+        defaultValue: '',
+        key: 'update_button_dismissed_version',
+    });
 
     // the ring glides to where the download is, and to the end when it is done
     const shown = useSmoothValue(status === 'downloading' ? percent : status === 'ready' ? 100 : 0);
@@ -54,6 +65,27 @@ export const UpdateIndicator = () => {
                 tooltip={{ label: t('mubox.update.install') }}
                 variant="default"
             />
+        );
+    }
+
+    if (status === 'available' && version && dismissed !== version) {
+        return (
+            <ButtonGroup>
+                <Button
+                    leftSection={<Icon icon="download" />}
+                    onClick={() => void downloadUpdate()}
+                >
+                    {t('mubox.update.update', { version })}
+                </Button>
+                <Button
+                    aria-label={t('common.dismiss')}
+                    onClick={() => setDismissed(version)}
+                    px="xs"
+                    tooltip={{ label: t('common.dismiss') }}
+                >
+                    <Icon icon="x" />
+                </Button>
+            </ButtonGroup>
         );
     }
 
