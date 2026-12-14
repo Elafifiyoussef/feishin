@@ -102,7 +102,17 @@ jobs:
             - name: Build the app
               run: pnpm run build
 
-            # a tag makes a draft release (electron-builder.yml); a run by hand publishes nothing
+            # made here first: electron-builder uploads its files side by side, and each upload that
+            # finds no release makes its own draft
+            - name: Create the draft release
+              if: github.ref_type == 'tag'
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              run: |
+                  gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 ||
+                    gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "${GITHUB_REF_NAME#v}" --notes ""
+
+            # a tag fills that draft (electron-builder.yml); a run by hand publishes nothing
             - name: Build the installer
               env:
                   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
