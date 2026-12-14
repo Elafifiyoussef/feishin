@@ -1,0 +1,99 @@
+// Run: node --test --experimental-strip-types src/renderer/features/mubox/lib/playlist-options.test.ts
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+// @ts-expect-error Node's test runner needs the explicit .ts extension; the app tsconfig does not allow it
+import * as options from './playlist-options.ts';
+
+const {
+    appendEntries,
+    leaveOutOwnedByDefault,
+    reverseEntries,
+    setLeaveOutOwned,
+    shownRange,
+    startsSelected,
+} = options;
+
+const entry = (position: number, extra: Record<string, unknown> = {}) => ({
+    id: `id${position}`,
+    position,
+    selected: true,
+    ...extra,
+});
+
+test('albums keep owned songs, other lists leave them out', () => {
+    assert.equal(leaveOutOwnedByDefault({ album: true, kind: 'playlist' }), false);
+    assert.equal(leaveOutOwnedByDefault({ album: false, kind: 'playlist' }), true);
+    assert.equal(leaveOutOwnedByDefault({ kind: 'video' }), false);
+});
+
+test('a fresh entry is ticked unless it can not be downloaded or is owned and left out', () => {
+    assert.equal(startsSelected({ id: 'a', position: 1 }, true), true);
+    assert.equal(startsSelected({ id: 'a', in_library: true, position: 1 }, true), false);
+    assert.equal(startsSelected({ id: 'a', in_library: true, position: 1 }, false), true);
+    assert.equal(startsSelected({ id: 'a', position: 1, skip: 'Private video' }, false), false);
+});
+
+test('leaving out owned songs touches only those', () => {
+    const entries = [
+        entry(1, { in_library: true }),
+        entry(2, { selected: false }), // the person unticked it
+        entry(3, { in_library: true, selected: false, skip: 'Deleted video' }),
+    ];
+    const out = setLeaveOutOwned(entries, true);
+    assert.deepEqual(
+        out.map((e) => e.selected),
+        [false, false, false],
+    );
+    assert.deepEqual(
+        setLeaveOutOwned(out, false).map((e) => e.selected),
+        [true, false, false],
+    );
+});
+
+test('reverse keeps the positions', () => {
+    assert.deepEqual(
+        reverseEntries([entry(1), entry(2), entry(3)]).map((e) => e.position),
+        [3, 2, 1],
+    );
+});
+
+test('the next part is added once, after or (reversed) before', () => {
+    const current = [entry(1), entry(2)];
+    const next = [
+        { id: 'id2', position: 3 }, // a mix repeating a song
+        { id: 'id4', position: 4 },
+        { id: 'id5', in_library: true, position: 5 },
+    ];
+    const after = appendEntries(current, next, { leaveOutOwned: true, reversed: false });
+    assert.deepEqual(
+        after.map((e) => [e.position, e.selected]),
+        [
+            [1, true],
+            [2, true],
+            [4, true],
+            [5, false],
+        ],
+    );
+    const before = appendEntries(reverseEntries(current), next, {
+        leaveOutOwned: false,
+        reversed: true,
+    });
+    assert.deepEqual(
+        before.map((e) => [e.position, e.selected]),
+        [
+            [5, true],
+            [4, true],
+            [2, true],
+            [1, true],
+        ],
+    );
+});
+
+test('shown range', () => {
+    assert.equal(shownRange([]), null);
+    assert.deepEqual(shownRange(reverseEntries([entry(11), entry(12), entry(30)])), {
+        from: 11,
+        to: 30,
+    });
+});

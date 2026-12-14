@@ -190,7 +190,8 @@ export const muboxEn = {
             okAll_one: '{{count}} link ok',
             okAll_other: '{{count}} links ok',
             okSome: '{{ok}} of {{total}} ok',
-            placeholder: 'Paste YouTube or YouTube Music links: videos or playlists, one per line',
+            placeholder:
+                'Paste YouTube or YouTube Music links: videos, playlists, albums or mixes, one per line',
             removeLink: 'Remove this link',
         },
         eta: {
@@ -205,13 +206,23 @@ export const muboxEn = {
         },
         results: {
             chooseVideos: 'Choose videos',
+            from: 'From video',
+            getMix: 'Get its mix instead',
             download: 'Download',
             downloadHint:
                 '{{eta}} for these. {{waiting}} already in the queue: {{allEta}} until all are done.',
             hideVideos: 'Hide videos',
             inLibrary: 'In library',
+            leaveOutOwned: 'Leave out videos already in library',
+            loadMore: 'Load {{count}} more',
+            max: 'Max videos',
+            mix: 'Mix',
             nothingSelected: 'Nothing selected',
             playlist: 'Playlist',
+            range: 'videos {{from}}-{{to}}',
+            rangeOf: 'videos {{from}}-{{to}} of {{total}}',
+            reload: 'Reload',
+            reverse: 'Last video first',
             selected_one: '{{count}} video selected',
             selected_other: '{{count}} videos selected',
             videos_one: '{{count}} video',

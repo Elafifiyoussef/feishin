@@ -12,18 +12,51 @@ import {
     useCheckLinks,
     useDownload,
 } from '/@/renderer/features/mubox/api/mubox-api';
+import { CheckPlaylistOptions } from '/@/renderer/features/mubox/api/types';
 import {
     ActivityPanel,
     RecentDownloads,
 } from '/@/renderer/features/mubox/downloader/activity-panel';
-import { CheckResults } from '/@/renderer/features/mubox/downloader/check-results';
+import { CheckResults, PlaylistActions } from '/@/renderer/features/mubox/downloader/check-results';
 import { LinkComposer } from '/@/renderer/features/mubox/downloader/link-composer';
 import { PauseBanner } from '/@/renderer/features/mubox/downloader/pause-banner';
 import { CheckedItem, toCheckedItem } from '/@/renderer/features/mubox/downloader/types';
 import { useAddFiles } from '/@/renderer/features/mubox/downloader/use-add-files';
 import { useEta } from '/@/renderer/features/mubox/downloader/use-eta';
+import {
+    appendEntries,
+    reverseEntries,
+    setLeaveOutOwned,
+} from '/@/renderer/features/mubox/lib/playlist-options';
 import { buildSelection, countOf } from '/@/renderer/features/mubox/lib/queue';
 import { toast } from '/@/shared/components/toast/toast';
+
+/**
+ * How a check's results land: `new` replaces all results; `replace` puts them in one row's place (a video's
+ * whole playlist, or a playlist read again with other options, which keeps that row's order and choices);
+ * `append` adds the next part of a playlist to its row.
+ */
+type CheckMode =
+    | { item: CheckedItem; kind: 'append' }
+    | { item: CheckedItem; kind: 'replace' }
+    | { kind: 'new' };
+
+/** The same row: the very item, or the same playlist (the row may have changed while it was read). */
+const sameRow = (a: CheckedItem, b: CheckedItem) =>
+    a === b || (a.kind === 'playlist' && b.kind === 'playlist' && a.playlist_id === b.playlist_id);
+
+/** A playlist read again keeps the row open, in the person's order, with their choice about owned videos. */
+const keepRowOptions = (old: CheckedItem, next: CheckedItem): CheckedItem => {
+    if (old.kind !== 'playlist' || next.kind !== 'playlist') return next;
+    const entries = setLeaveOutOwned(next.entries ?? [], old.leaveOutOwned);
+    return {
+        ...next,
+        entries: old.reversed ? reverseEntries(entries) : entries,
+        leaveOutOwned: old.leaveOutOwned,
+        open: true,
+        reversed: old.reversed,
+    };
+};
 
 /** The Downloader: paste links, Check, choose, Download, and watch the queue. */
 export const DownloaderPage = () => {
@@ -36,6 +69,8 @@ export const DownloaderPage = () => {
     const [text, setText] = useState('');
     const [checked, setChecked] = useState<CheckedItem[]>([]);
     const [status, setStatus] = useState('');
+    // the playlist being read again (Reload or Load more), for that button's spinner
+    const [busy, setBusy] = useState<PlaylistActions['busy']>(null);
 
     const checkMutation = useCheckLinks();
     const downloadMutation = useDownload();
@@ -59,53 +94,86 @@ export const DownloaderPage = () => {
     );
 
     const runCheck = useCallback(
-        (input: string, replace?: CheckedItem) => {
+        (input: string, mode: CheckMode = { kind: 'new' }, playlist?: CheckPlaylistOptions) => {
             setStatus(t('mubox.downloader.check.checking'));
-            checkMutation.mutate(input, {
-                onError: (error) => setStatus(getMuboxErrorMessage(error)),
-                onSuccess: (data) => {
-                    const all = data.items.map(toCheckedItem);
-                    const items = all.filter((item) => item.status === 'ok');
-                    const failed = all.filter((item) => item.status !== 'ok');
+            setBusy(
+                mode.kind === 'new'
+                    ? null
+                    : {
+                          id: mode.item.playlist_id,
+                          kind: mode.kind === 'append' ? 'more' : 'reload',
+                      },
+            );
+            checkMutation.mutate(
+                { playlist, text: input },
+                {
+                    onError: (error) => setStatus(getMuboxErrorMessage(error)),
+                    onSettled: () => setBusy(null),
+                    onSuccess: (data) => {
+                        const all = data.items.map(toCheckedItem);
+                        const items = all.filter((item) => item.status === 'ok');
+                        const failed = all.filter((item) => item.status !== 'ok');
 
-                    // a link that could not be checked is a toast, not a row in the results
-                    if (failed.length === 1) {
-                        toast.error({
-                            message: failed[0].error ?? failed[0].status,
-                            title: failed[0].raw,
-                        });
-                    } else if (failed.length > 1) {
-                        toast.error({
-                            message: [
-                                ...new Set(failed.map((item) => item.error ?? item.status)),
-                            ].join(' · '),
-                            title: t('mubox.downloader.check.failedMany', {
-                                count: failed.length,
-                            }),
-                        });
-                    }
-
-                    setChecked((current) => {
-                        if (!replace) return items;
-                        // a whole playlist that failed leaves the video it came from in place
-                        return items.length === 0
-                            ? current
-                            : current.flatMap((i) => (i === replace ? items : [i]));
-                    });
-
-                    setStatus(
-                        items.length === 0
-                            ? ''
-                            : items.length === all.length
-                              ? t('mubox.downloader.check.okAll', { count: items.length })
-                              : t('mubox.downloader.check.okSome', {
-                                    ok: items.length,
-                                    total: all.length,
+                        // a link that could not be checked is a toast, not a row in the results
+                        if (failed.length === 1) {
+                            toast.error({
+                                message: failed[0].error ?? failed[0].status,
+                                title: failed[0].raw,
+                            });
+                        } else if (failed.length > 1) {
+                            toast.error({
+                                message: [
+                                    ...new Set(failed.map((item) => item.error ?? item.status)),
+                                ].join(' · '),
+                                title: t('mubox.downloader.check.failedMany', {
+                                    count: failed.length,
                                 }),
-                    );
-                    refreshJobs();
+                            });
+                        }
+
+                        setChecked((current) => {
+                            if (mode.kind === 'new') return items;
+                            // a read that failed leaves the row it came from in place
+                            if (items.length === 0) return current;
+                            if (mode.kind === 'append') {
+                                const [next] = items;
+                                return current.map((i) => {
+                                    if (!sameRow(i, mode.item)) return i;
+                                    const entries = appendEntries(
+                                        i.entries ?? [],
+                                        next.entries ?? [],
+                                        i,
+                                    );
+                                    return {
+                                        ...i,
+                                        count: entries.filter((e) => !e.skip).length,
+                                        entries,
+                                        more: next.more,
+                                        total: next.total ?? i.total,
+                                    };
+                                });
+                            }
+                            return current.flatMap((i) =>
+                                sameRow(i, mode.item)
+                                    ? items.map((next) => keepRowOptions(i, next))
+                                    : [i],
+                            );
+                        });
+
+                        setStatus(
+                            items.length === 0
+                                ? ''
+                                : items.length === all.length
+                                  ? t('mubox.downloader.check.okAll', { count: items.length })
+                                  : t('mubox.downloader.check.okSome', {
+                                        ok: items.length,
+                                        total: all.length,
+                                    }),
+                        );
+                        refreshJobs();
+                    },
                 },
-            });
+            );
         },
         [checkMutation, refreshJobs, t],
     );
@@ -115,7 +183,24 @@ export const DownloaderPage = () => {
     };
 
     const handleWholePlaylist = (item: CheckedItem) => {
-        if (item.playlist_url) runCheck(item.playlist_url, item);
+        if (item.playlist_url) runCheck(item.playlist_url, { item, kind: 'replace' });
+    };
+
+    const playlistActions: PlaylistActions = {
+        busy,
+        isChecking: checkMutation.isPending,
+        onLoadMore: (item) => {
+            const last = Math.max(0, ...(item.entries ?? []).map((e) => e.position));
+            if (item.canonical)
+                runCheck(
+                    item.canonical,
+                    { item, kind: 'append' },
+                    { limit: item.limit, start: last + 1 },
+                );
+        },
+        onReload: (item, options) => {
+            if (item.canonical) runCheck(item.canonical, { item, kind: 'replace' }, options);
+        },
     };
 
     const handleDownload = () => {
@@ -177,6 +262,7 @@ export const DownloaderPage = () => {
                         value={text}
                     />
                     <CheckResults
+                        actions={playlistActions}
                         downloadEta={downloadEta}
                         downloadHint={downloadHint}
                         isDownloading={downloadMutation.isPending}

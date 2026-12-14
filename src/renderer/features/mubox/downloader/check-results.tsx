@@ -1,12 +1,24 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import styles from './downloader.module.css';
 
+import { CheckPlaylistOptions } from '/@/renderer/features/mubox/api/types';
 import { CheckedItem, SelectableCheckEntry } from '/@/renderer/features/mubox/downloader/types';
+import {
+    reverseEntries,
+    setLeaveOutOwned,
+    shownRange,
+} from '/@/renderer/features/mubox/lib/playlist-options';
 import { Badge } from '/@/shared/components/badge/badge';
 import { Button } from '/@/shared/components/button/button';
 import { Checkbox } from '/@/shared/components/checkbox/checkbox';
+import { Group } from '/@/shared/components/group/group';
 import { Icon } from '/@/shared/components/icon/icon';
+import { NumberInput } from '/@/shared/components/number-input/number-input';
+
+/** The most a playlist read can ask for (mubox's own cap). */
+const MAX_LIMIT = 5000;
 
 const formatDuration = (seconds?: null | number) =>
     seconds
@@ -23,13 +35,107 @@ const Meta = ({ parts }: { parts: (false | null | string | undefined)[] }) => (
     </div>
 );
 
+/** What a playlist row can ask the page for: read another part of the list, or the part after the shown one. */
+export interface PlaylistActions {
+    /** the playlist being read again right now, and why */
+    busy: null | { id: null | string; kind: 'more' | 'reload' };
+    isChecking: boolean;
+    onLoadMore: (item: CheckedItem) => void;
+    onReload: (item: CheckedItem, options: CheckPlaylistOptions) => void;
+}
+
+/**
+ * A playlist's options, above its videos: which part of the list to read (From, Max, Reload), whether videos
+ * already in the library are left out, and the order. `data-tour` marks it for a future guided tour.
+ */
+const PlaylistOptions = ({
+    actions,
+    item,
+    onChange,
+}: {
+    actions: PlaylistActions;
+    item: CheckedItem;
+    onChange: (next: CheckedItem) => void;
+}) => {
+    const { t } = useTranslation();
+    const [from, setFrom] = useState<number>(item.start ?? 1);
+    const [max, setMax] = useState<number>(item.limit ?? 50);
+    const busy = actions.busy?.kind === 'reload' && actions.busy.id === item.playlist_id;
+    const entries = item.entries ?? [];
+
+    return (
+        <div className={styles.playlistOptions} data-tour="downloader-playlist-options">
+            <Group align="flex-end" gap="sm">
+                <NumberInput
+                    allowDecimal={false}
+                    label={t('mubox.downloader.results.from')}
+                    min={1}
+                    onChange={(value) => setFrom(Math.max(1, Number(value) || 1))}
+                    size="xs"
+                    value={from}
+                    width={110}
+                />
+                <NumberInput
+                    allowDecimal={false}
+                    label={t('mubox.downloader.results.max')}
+                    max={MAX_LIMIT}
+                    min={1}
+                    onChange={(value) =>
+                        setMax(Math.min(MAX_LIMIT, Math.max(1, Number(value) || 1)))
+                    }
+                    size="xs"
+                    value={max}
+                    width={110}
+                />
+                <Button
+                    disabled={actions.isChecking && !busy}
+                    loading={busy}
+                    onClick={() => actions.onReload(item, { limit: max, start: from })}
+                    size="compact-sm"
+                    variant="default"
+                >
+                    {t('mubox.downloader.results.reload')}
+                </Button>
+            </Group>
+            <Group gap="lg">
+                <Checkbox
+                    checked={item.leaveOutOwned}
+                    label={t('mubox.downloader.results.leaveOutOwned')}
+                    onChange={(event) => {
+                        const leaveOutOwned = event.currentTarget.checked;
+                        onChange({
+                            ...item,
+                            entries: setLeaveOutOwned(entries, leaveOutOwned),
+                            leaveOutOwned,
+                        });
+                    }}
+                    size="xs"
+                />
+                <Checkbox
+                    checked={item.reversed}
+                    label={t('mubox.downloader.results.reverse')}
+                    onChange={(event) =>
+                        onChange({
+                            ...item,
+                            entries: reverseEntries(entries),
+                            reversed: event.currentTarget.checked,
+                        })
+                    }
+                    size="xs"
+                />
+            </Group>
+        </div>
+    );
+};
+
 interface CheckResultRowProps {
+    actions: PlaylistActions;
     item: CheckedItem;
     onChange: (next: CheckedItem) => void;
     onWholePlaylist: (item: CheckedItem) => void;
 }
 
-const CheckResultRow = ({ item, onChange, onWholePlaylist }: CheckResultRowProps) => {
+const CheckResultRow = ({ actions, item, onChange, onWholePlaylist }: CheckResultRowProps) => {
     const { t } = useTranslation();
 
     const entries = item.entries ?? [];
@@ -71,7 +177,9 @@ const CheckResultRow = ({ item, onChange, onWholePlaylist }: CheckResultRowProps
                             size="compact-sm"
                             variant="default"
                         >
-                            {t('mubox.downloader.results.wholePlaylist')}
+                            {item.playlist_mix
+                                ? t('mubox.downloader.results.getMix')
+                                : t('mubox.downloader.results.wholePlaylist')}
                         </Button>
                     </div>
                 )}
@@ -81,6 +189,16 @@ const CheckResultRow = ({ item, onChange, onWholePlaylist }: CheckResultRowProps
 
     const count = item.count ?? 0;
     const chosen = entries.filter((e) => e.selected && !e.skip).length;
+    // which part of the list is shown, when it is not simply all of it
+    const range = shownRange(entries);
+    const partial = Boolean(item.more || (range && range.from > 1));
+    const loadingMore = actions.busy?.kind === 'more' && actions.busy.id === item.playlist_id;
+    const rangeText =
+        range && partial
+            ? item.total
+                ? t('mubox.downloader.results.rangeOf', { ...range, total: item.total })
+                : t('mubox.downloader.results.range', range)
+            : null;
 
     return (
         <li className={`${styles.row} ${styles.playlistRow}`}>
@@ -104,11 +222,14 @@ const CheckResultRow = ({ item, onChange, onWholePlaylist }: CheckResultRowProps
                     </div>
                     <Meta
                         parts={[
-                            t('mubox.downloader.results.playlist'),
+                            item.mix
+                                ? t('mubox.downloader.results.mix')
+                                : t('mubox.downloader.results.playlist'),
                             item.uploader,
                             chosen === count
                                 ? t('mubox.downloader.results.videos', { count })
                                 : t('mubox.downloader.results.videosOf', { chosen, count }),
+                            rangeText,
                         ]}
                     />
                 </div>
@@ -125,6 +246,7 @@ const CheckResultRow = ({ item, onChange, onWholePlaylist }: CheckResultRowProps
                     </Button>
                 </div>
             </div>
+            {item.open && <PlaylistOptions actions={actions} item={item} onChange={onChange} />}
             {item.open && (
                 <ol className={styles.entries}>
                     {entries.map((entry) => (
@@ -159,11 +281,25 @@ const CheckResultRow = ({ item, onChange, onWholePlaylist }: CheckResultRowProps
                     ))}
                 </ol>
             )}
+            {item.open && item.more && (
+                <div className={styles.loadMore}>
+                    <Button
+                        disabled={actions.isChecking && !loadingMore}
+                        loading={loadingMore}
+                        onClick={() => actions.onLoadMore(item)}
+                        size="compact-sm"
+                        variant="default"
+                    >
+                        {t('mubox.downloader.results.loadMore', { count: item.limit ?? 50 })}
+                    </Button>
+                </div>
+            )}
         </li>
     );
 };
 
 interface CheckResultsProps {
+    actions: PlaylistActions;
     downloadEta: string;
     downloadHint: string;
     isDownloading: boolean;
@@ -176,6 +312,7 @@ interface CheckResultsProps {
 
 /** Per-URL check results and the Download bar (with the estimated time on the button). */
 export const CheckResults = ({
+    actions,
     downloadEta,
     downloadHint,
     isDownloading,
@@ -195,6 +332,7 @@ export const CheckResults = ({
             <ul className={`${styles.list} ${styles.scrollY}`}>
                 {items.map((item, index) => (
                     <CheckResultRow
+                        actions={actions}
                         item={item}
                         key={`${item.raw}-${index}`}
                         onChange={(next) =>

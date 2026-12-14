@@ -43,7 +43,7 @@ const split = (text: string, finished: boolean, known: ParsedLink[]) => {
 
 /**
  * The link box and the Check button (Ctrl/Cmd + Enter also checks). Valid links show as chips
- * ("video: <id>", "playlist: <id>") with an x to remove them; `value` is still the plain text mubox
+ * ("video: <id>", "playlist: <id>", "mix: <id>") with an x to remove them; `value` is still the plain text mubox
  * checks: one link per line, then whatever text is left.
  */
 export const LinkComposer = ({
@@ -100,7 +100,7 @@ export const LinkComposer = ({
     };
 
     return (
-        <section>
+        <section data-tour="downloader-links">
             {chips.length > 0 && (
                 <Pill.Group className={styles.linkChips}>
                     {chips.map((chip) => (

@@ -380,6 +380,20 @@
     width: 4.5rem;
 }
 
+/* a playlist's options and its "Load more", lined up with its videos below the title */
+.playlist-options {
+    display: flex;
+    flex-direction: column;
+    gap: var(--theme-spacing-sm);
+    padding: var(--theme-spacing-sm) 0 0;
+    margin: var(--theme-spacing-sm) 0 0 calc(1.25rem + var(--theme-spacing-md));
+    border-top: 1px solid var(--theme-colors-border);
+}
+
+.load-more {
+    margin: var(--theme-spacing-sm) 0 0 calc(1.25rem + var(--theme-spacing-md));
+}
+
 .entries {
     padding: var(--theme-spacing-sm) 0 0;
 

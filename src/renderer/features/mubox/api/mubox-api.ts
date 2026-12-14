@@ -12,6 +12,7 @@ import {
     BatchApplyResult,
     BatchPlan,
     BatchUndoResult,
+    CheckPlaylistOptions,
     CheckResponse,
     DownloadItem,
     DownloadResponse,
@@ -176,8 +177,8 @@ export const muboxQueries = {
 
 export const useCheckLinks = () =>
     useMutation({
-        mutationFn: (text: string) =>
-            muboxFetch<CheckResponse>('/check', { body: { text }, method: 'POST' }),
+        mutationFn: ({ playlist, text }: { playlist?: CheckPlaylistOptions; text: string }) =>
+            muboxFetch<CheckResponse>('/check', { body: { playlist, text }, method: 'POST' }),
     });
 
 export const useDownload = () => {

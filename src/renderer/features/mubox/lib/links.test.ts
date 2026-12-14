@@ -35,7 +35,7 @@ test('a video inside a playlist or album is the playlist', () => {
         },
     );
     assert.equal(parseLink('https://youtu.be/dQw4w9WgXcQ?list=PLabcdefghij')?.kind, 'playlist');
-    // a mix cannot be downloaded: then it is the video
+    // inside a mix it is the video (the Check result offers the mix)
     assert.equal(
         parseLink('https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=RDdQw4w9WgXcQ')?.kind,
         'video',
@@ -63,12 +63,46 @@ test('what mubox refuses is not a link here either', () => {
         'hello',
         'https://vimeo.com/123',
         'https://www.youtube.com/watch?v=short',
-        'https://www.youtube.com/playlist?list=RDdQw4w9WgXcQ', // a mix
         'https://www.youtube.com/playlist?list=LL', // liked, private
+        'https://www.youtube.com/playlist?list=RDMM', // your own mix, needs sign-in
+        'https://music.youtube.com/playlist?list=RDTMAK5uy_mbMKa8dmOr8Fz8ZbsCt6pWRCFl0cIDu5c',
         'https://www.youtube.com/@channel',
         'https://www.youtube.com/',
         'ftp://youtube.com/watch?v=dQw4w9WgXcQ',
     ]) {
         assert.equal(parseLink(raw), null, raw);
     }
+});
+
+test('a mix on its own is a mix, with the song it grew from', () => {
+    const mix = 'RDdQw4w9WgXcQ';
+    for (const raw of [
+        `https://www.youtube.com/playlist?list=${mix}`,
+        `https://www.youtube.com/watch?list=${mix}`,
+    ]) {
+        assert.deepEqual(parseLink(raw), {
+            id: mix,
+            kind: 'mix',
+            url: `https://www.youtube.com/playlist?list=${mix}&v=dQw4w9WgXcQ`,
+        });
+    }
+    // mubox's own form, for a mix whose id does not name its song
+    const other = 'RDEMhe7oGRhn6a8dW5Bvd6ndEQ';
+    assert.equal(
+        parseLink(`https://www.youtube.com/playlist?list=${other}&v=dQw4w9WgXcQ`)?.url,
+        `https://www.youtube.com/playlist?list=${other}&v=dQw4w9WgXcQ`,
+    );
+    assert.equal(
+        parseLink(`https://www.youtube.com/playlist?list=${other}`)?.url,
+        `https://www.youtube.com/playlist?list=${other}`,
+    );
+});
+
+test('a playlist YouTube Music made is a playlist, not a mix', () => {
+    const id = 'RDCLAK5uy_kmPRjHDECIcuVwnKsx2Ng7fyNgFKWNJFs';
+    assert.deepEqual(parseLink(`https://music.youtube.com/playlist?list=${id}`), {
+        id,
+        kind: 'playlist',
+        url: `https://www.youtube.com/playlist?list=${id}`,
+    });
 });
