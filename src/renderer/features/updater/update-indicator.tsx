@@ -74,14 +74,17 @@ export const UpdateIndicator = () => {
                 <Button
                     leftSection={<Icon icon="download" />}
                     onClick={() => void downloadUpdate()}
+                    variant="filled"
                 >
                     {t('mubox.update.update', { version })}
                 </Button>
                 <Button
                     aria-label={t('common.dismiss')}
                     onClick={() => setDismissed(version)}
-                    px="xs"
+                    px={0}
                     tooltip={{ label: t('common.dismiss') }}
+                    variant="filled"
+                    w="calc(2.25rem * var(--mantine-scale))"
                 >
                     <Icon icon="x" />
                 </Button>
