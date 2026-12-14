@@ -1,6 +1,6 @@
 {
     "name": "mubox",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "description": "mubox: a music app for Windows that downloads songs from YouTube into your own library and plays them.",
     "keywords": [
         "subsonic",
