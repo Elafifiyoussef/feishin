@@ -206,11 +206,11 @@ export const muboxEn = {
         },
         results: {
             chooseVideos: 'Choose videos',
-            from: 'From video',
-            getMix: 'Get its mix instead',
             download: 'Download',
             downloadHint:
                 '{{eta}} for these. {{waiting}} already in the queue: {{allEta}} until all are done.',
+            from: 'From video',
+            getMix: 'Get its mix instead',
             hideVideos: 'Hide videos',
             inLibrary: 'In library',
             leaveOutOwned: 'Leave out videos already in library',
