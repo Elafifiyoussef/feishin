@@ -105,9 +105,8 @@ const startCustomCssWatcher = async () => {
 };
 
 export const store = new Store<any>({
-    beforeEachMigration: (_store, context) => {
-        log.info(`settings migrate from ${context.fromVersion} → ${context.toVersion}`);
-    },
+    // No version migrations: Feishin's ran at its own version numbers, and its 1.0.0 one erased
+    // every setting (the music folder and local account among them).
     cwd: storePath,
     defaults: {
         disable_auto_updates: false,
@@ -124,14 +123,6 @@ export const store = new Store<any>({
         window_minimize_to_tray: false,
         window_start_minimized: false,
         window_window_bar_style: getFrame(),
-    },
-    migrations: {
-        '>=0.21.2': (store) => {
-            store.set('window_bar_style', 'linux');
-        },
-        '>=1.0.0': (store) => {
-            store.clear();
-        },
     },
 });
 
