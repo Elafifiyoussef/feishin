@@ -384,10 +384,25 @@
 .playlist-options {
     display: flex;
     flex-direction: column;
-    gap: var(--theme-spacing-sm);
+    gap: var(--theme-spacing-md);
     padding: var(--theme-spacing-sm) 0 0;
     margin: var(--theme-spacing-sm) 0 0 calc(1.25rem + var(--theme-spacing-md));
     border-top: 1px solid var(--theme-colors-border);
+
+    /* the number boxes stand out from the row they sit on */
+    input {
+        border-color: var(--theme-colors-border);
+    }
+}
+
+/* "Click songs to pick..." or how many are picked, with Pick all and Pick none */
+.pick-bar {
+    display: flex;
+    gap: var(--theme-spacing-sm);
+    align-items: center;
+    justify-content: space-between;
+    min-height: 1.75rem;
+    margin: var(--theme-spacing-sm) 0 0 calc(1.25rem + var(--theme-spacing-md));
 }
 
 .load-more {
@@ -395,7 +410,8 @@
 }
 
 .entries {
-    padding: var(--theme-spacing-sm) 0 0;
+    padding: var(--theme-spacing-xs) 0 0;
+    user-select: none;
 
     /* line the tracks up under the playlist title: lead column plus the gap */
     margin: var(--theme-spacing-sm) 0 0 calc(1.25rem + var(--theme-spacing-md));
@@ -407,10 +423,44 @@
     display: flex;
     gap: var(--theme-spacing-md);
     align-items: center;
-    padding: var(--theme-spacing-xs) 0;
+    padding: var(--theme-spacing-xs) var(--theme-spacing-sm);
+    cursor: pointer;
+    border-radius: var(--theme-radius-md);
 
-    &[data-skipped='true'] {
+    /* the playlist row under it is already the surface color while hovered */
+    &:hover {
+        background: lighten(var(--theme-colors-surface), 4%);
+    }
+
+    &:focus-visible {
+        outline: 1px solid var(--theme-colors-primary-filled);
+        outline-offset: -1px;
+    }
+
+    &[data-selected='true'] {
+        background: var(--theme-colors-primary-transparent);
+    }
+
+    &[data-left-out='true'] {
         opacity: 0.6;
+    }
+
+    &[aria-disabled='true'] {
+        cursor: default;
+    }
+}
+
+/* the tick shows on the hovered song, and on every song once one is picked */
+.entry-check {
+    display: flex;
+    align-items: center;
+    pointer-events: none;
+    visibility: hidden;
+
+    .entry:hover &,
+    .entry:focus-visible &,
+    .entries[data-picking='true'] & {
+        visibility: visible;
     }
 }
 

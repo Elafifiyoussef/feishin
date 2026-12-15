@@ -5,14 +5,8 @@ import { test } from 'node:test';
 // @ts-expect-error Node's test runner needs the explicit .ts extension; the app tsconfig does not allow it
 import * as options from './playlist-options.ts';
 
-const {
-    appendEntries,
-    leaveOutOwnedByDefault,
-    reverseEntries,
-    setLeaveOutOwned,
-    shownRange,
-    startsSelected,
-} = options;
+const { appendEntries, leaveOutOwnedByDefault, pickAll, pickEntries, reverseEntries, shownRange } =
+    options;
 
 const entry = (position: number, extra: Record<string, unknown> = {}) => ({
     id: `id${position}`,
@@ -27,27 +21,45 @@ test('albums keep owned songs, other lists leave them out', () => {
     assert.equal(leaveOutOwnedByDefault({ kind: 'video' }), false);
 });
 
-test('a fresh entry is ticked unless it can not be downloaded or is owned and left out', () => {
-    assert.equal(startsSelected({ id: 'a', position: 1 }, true), true);
-    assert.equal(startsSelected({ id: 'a', in_library: true, position: 1 }, true), false);
-    assert.equal(startsSelected({ id: 'a', in_library: true, position: 1 }, false), true);
-    assert.equal(startsSelected({ id: 'a', position: 1, skip: 'Private video' }, false), false);
+test('click picks one song, shift-click a range in the state the clicked song moves to', () => {
+    const entries = [
+        entry(1, { selected: false }),
+        entry(2, { selected: false }),
+        entry(3, { selected: false, skip: 'Private video' }),
+        entry(4, { selected: false }),
+    ];
+    const one = pickEntries(entries, 0, null, false);
+    assert.deepEqual(
+        one.map((e) => e.selected),
+        [true, false, false, false],
+    );
+    // shift-click from the first song: 1 to 4, the private one stays out
+    const range = pickEntries(one, 3, 0, true);
+    assert.deepEqual(
+        range.map((e) => e.selected),
+        [true, true, false, true],
+    );
+    // shift-click a picked song unpicks the range back to the anchor
+    assert.deepEqual(
+        pickEntries(range, 1, 3, true).map((e) => e.selected),
+        [true, false, false, false],
+    );
+    // shift with no anchor is a plain click
+    assert.deepEqual(
+        pickEntries(entries, 1, null, true).map((e) => e.selected),
+        [false, true, false, false],
+    );
 });
 
-test('leaving out owned songs touches only those', () => {
-    const entries = [
-        entry(1, { in_library: true }),
-        entry(2, { selected: false }), // the person unticked it
-        entry(3, { in_library: true, selected: false, skip: 'Deleted video' }),
-    ];
-    const out = setLeaveOutOwned(entries, true);
+test('pick all leaves out what can not be downloaded; pick none clears', () => {
+    const entries = [entry(1, { selected: false }), entry(2, { skip: 'Deleted video' })];
     assert.deepEqual(
-        out.map((e) => e.selected),
-        [false, false, false],
+        pickAll(entries, true).map((e) => e.selected),
+        [true, false],
     );
     assert.deepEqual(
-        setLeaveOutOwned(out, false).map((e) => e.selected),
-        [true, false, false],
+        pickAll(entries, false).map((e) => e.selected),
+        [false, false],
     );
 });
 
@@ -58,35 +70,27 @@ test('reverse keeps the positions', () => {
     );
 });
 
-test('the next part is added once, after or (reversed) before', () => {
+test('the next part is added once, unpicked, after or (reversed) before', () => {
     const current = [entry(1), entry(2)];
     const next = [
         { id: 'id2', position: 3 }, // a mix repeating a song
         { id: 'id4', position: 4 },
         { id: 'id5', in_library: true, position: 5 },
     ];
-    const after = appendEntries(current, next, { leaveOutOwned: true, reversed: false });
+    const after = appendEntries(current, next, { reversed: false });
     assert.deepEqual(
         after.map((e) => [e.position, e.selected]),
         [
             [1, true],
             [2, true],
-            [4, true],
+            [4, false],
             [5, false],
         ],
     );
-    const before = appendEntries(reverseEntries(current), next, {
-        leaveOutOwned: false,
-        reversed: true,
-    });
+    const before = appendEntries(reverseEntries(current), next, { reversed: true });
     assert.deepEqual(
-        before.map((e) => [e.position, e.selected]),
-        [
-            [5, true],
-            [4, true],
-            [2, true],
-            [1, true],
-        ],
+        before.map((e) => e.position),
+        [5, 4, 2, 1],
     );
 });
 

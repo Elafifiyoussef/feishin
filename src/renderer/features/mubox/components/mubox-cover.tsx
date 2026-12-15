@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 import styles from './mubox-cover.module.css';
 
 import { useMuboxCoverSrc } from '/@/renderer/features/mubox/hooks/use-mubox-cover';
@@ -20,6 +22,30 @@ export const MuboxCover = ({ videoId, wide }: MuboxCoverProps) => {
                 <Icon color="muted" icon="emptySongImage" />
             ) : (
                 src && <img alt="" decoding="async" src={src} />
+            )}
+        </span>
+    );
+};
+
+/**
+ * The same square tile for a video that is not in the library yet: YouTube's own thumbnail (the medium one,
+ * cropped to fill), the muted note when there is none.
+ */
+export const YoutubeCover = ({ videoId }: { videoId: null | string }) => {
+    const [failed, setFailed] = useState(false);
+
+    return (
+        <span aria-hidden="true" className={styles.cover}>
+            {failed || !videoId ? (
+                <Icon color="muted" icon="emptySongImage" />
+            ) : (
+                <img
+                    alt=""
+                    decoding="async"
+                    loading="lazy"
+                    onError={() => setFailed(true)}
+                    src={`https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`}
+                />
             )}
         </span>
     );

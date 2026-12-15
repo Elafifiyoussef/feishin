@@ -23,11 +23,7 @@ import { PauseBanner } from '/@/renderer/features/mubox/downloader/pause-banner'
 import { CheckedItem, toCheckedItem } from '/@/renderer/features/mubox/downloader/types';
 import { useAddFiles } from '/@/renderer/features/mubox/downloader/use-add-files';
 import { useEta } from '/@/renderer/features/mubox/downloader/use-eta';
-import {
-    appendEntries,
-    reverseEntries,
-    setLeaveOutOwned,
-} from '/@/renderer/features/mubox/lib/playlist-options';
+import { appendEntries, reverseEntries } from '/@/renderer/features/mubox/lib/playlist-options';
 import { buildSelection, countOf } from '/@/renderer/features/mubox/lib/queue';
 import { toast } from '/@/shared/components/toast/toast';
 
@@ -45,10 +41,10 @@ type CheckMode =
 const sameRow = (a: CheckedItem, b: CheckedItem) =>
     a === b || (a.kind === 'playlist' && b.kind === 'playlist' && a.playlist_id === b.playlist_id);
 
-/** A playlist read again keeps the row open, in the person's order, with their choice about owned videos. */
+/** A playlist read again keeps the row open, in the person's order, with their choice about owned videos (picks start over). */
 const keepRowOptions = (old: CheckedItem, next: CheckedItem): CheckedItem => {
     if (old.kind !== 'playlist' || next.kind !== 'playlist') return next;
-    const entries = setLeaveOutOwned(next.entries ?? [], old.leaveOutOwned);
+    const entries = next.entries ?? [];
     return {
         ...next,
         entries: old.reversed ? reverseEntries(entries) : entries,

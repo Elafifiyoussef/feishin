@@ -46,6 +46,8 @@ export type Eta =
     | { unit: 'under-a-minute' };
 
 export interface SelectableItem<E extends EntryLike> extends CheckedLike<E> {
+    /** playlist: when nothing is picked, songs already in the library are not downloaded */
+    leaveOutOwned?: boolean;
     selected: boolean;
 }
 
@@ -70,12 +72,26 @@ interface CheckedLike<E extends EntryLike> {
 
 interface EntryLike {
     id: null | string;
+    in_library?: boolean;
     position: number;
     skip?: null | string;
     title: string;
 }
 
 // --- check results and the selection that becomes a download request ----------------------------------------
+
+/**
+ * The songs of a playlist that a download takes: the picked ones, or when none is picked the whole list
+ * (less the songs already in the library when those are left out). A song that can not be downloaded never is.
+ */
+export function entriesToDownload<E extends EntryLike & { selected: boolean }>(
+    entries: E[],
+    leaveOutOwned = false,
+): E[] {
+    const usable = entries.filter((entry) => entry.id && !entry.skip);
+    const picked = usable.filter((entry) => entry.selected);
+    return picked.length ? picked : usable.filter((entry) => !(leaveOutOwned && entry.in_library));
+}
 
 /** What POST /download takes: one item per selected video, playlist context on playlist entries. */
 export function buildSelection<E extends EntryLike & { selected: boolean }>(
@@ -91,8 +107,8 @@ export function buildSelection<E extends EntryLike & { selected: boolean }>(
             continue;
         }
 
-        for (const entry of item.entries ?? []) {
-            if (!entry.selected || entry.skip || !entry.id) continue;
+        for (const entry of entriesToDownload(item.entries ?? [], item.leaveOutOwned)) {
+            if (!entry.id) continue;
             out.push({
                 playlist_id: item.playlist_id ?? undefined,
                 playlist_title: item.title,

@@ -4,6 +4,7 @@ import { test } from 'node:test';
 
 import {
     buildSelection,
+    entriesToDownload,
     estimateEta,
     estimateSecondsPerTrack,
     isCopyJob,
@@ -146,4 +147,41 @@ test('buildSelection: videos, playlist entries with context, skips and unchecked
             video_id: 'ccccccccccc',
         },
     ]);
+});
+
+test('entriesToDownload: the picked songs, or the whole list less owned ones when left out', () => {
+    const entries = [
+        { id: 'a', in_library: true, position: 1, selected: false, title: 'Owned' },
+        { id: 'b', position: 2, selected: false, title: 'New' },
+        { id: 'c', position: 3, selected: false, skip: 'Deleted video', title: 'Gone' },
+        { id: null, position: 4, selected: false, title: 'No id' },
+    ];
+    const ids = (list: { id: null | string }[]) => list.map((e) => e.id);
+    assert.deepEqual(ids(entriesToDownload(entries, true)), ['b']);
+    assert.deepEqual(ids(entriesToDownload(entries, false)), ['a', 'b']);
+    // a pick wins, also over leaving owned songs out; a song that can not be downloaded never goes
+    const picked = entries.map((e) => ({ ...e, selected: e.id !== 'b' }));
+    assert.deepEqual(ids(entriesToDownload(picked, true)), ['a']);
+});
+
+test('buildSelection: a playlist with nothing picked downloads the whole list', () => {
+    const items = [
+        {
+            entries: [
+                { id: 'aaaaaaaaaaa', in_library: true, position: 1, selected: false, title: 'A' },
+                { id: 'bbbbbbbbbbb', position: 2, selected: false, title: 'B' },
+            ],
+            kind: 'playlist' as const,
+            leaveOutOwned: true,
+            playlist_id: 'RDxyz',
+            selected: true,
+            status: 'ok',
+            title: 'Mix',
+            video_id: null,
+        },
+    ];
+    assert.deepEqual(
+        buildSelection(items).map((s) => s.video_id),
+        ['bbbbbbbbbbb'],
+    );
 });
