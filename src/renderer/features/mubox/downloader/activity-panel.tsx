@@ -469,14 +469,18 @@ export const RecentDownloads = () => {
             autoClose: 8000,
             id: CLEARED_TOAST,
             message: (
+                // the text wraps; the Undo button never shrinks (Mantine buttons hide overflow, so flex cuts them)
                 <Group gap="md" justify="space-between" wrap="nowrap">
-                    <span>{t('mubox.downloader.activity.cleared')}</span>
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                        {t('mubox.downloader.activity.cleared')}
+                    </span>
                     <Button
                         onClick={() => {
                             setMark(previous);
                             toast.hide(CLEARED_TOAST);
                         }}
                         size="compact-sm"
+                        style={{ flexShrink: 0 }}
                         variant="default"
                     >
                         {t('mubox.downloader.activity.actions.undo')}
