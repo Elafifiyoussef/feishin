@@ -280,8 +280,8 @@
     font: inherit;
     font-size: var(--theme-font-size-md);
     color: var(--theme-colors-surface-foreground);
-    background: transparent;
     outline: none;
+    background: transparent;
     border: none;
 
     &::placeholder {
