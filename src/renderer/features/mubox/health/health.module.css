@@ -1,0 +1,131 @@
+.page {
+    display: flex;
+    flex-direction: column;
+    gap: var(--theme-spacing-md);
+    width: 100%;
+    padding: var(--theme-spacing-md);
+    container-type: inline-size;
+}
+
+.bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--theme-spacing-sm) var(--theme-spacing-md);
+    align-items: center;
+    padding: var(--theme-spacing-sm) var(--theme-spacing-md);
+    border-bottom: 1px solid var(--theme-colors-border);
+}
+
+.bar-summary {
+    font-size: var(--theme-font-size-sm);
+    color: var(--theme-colors-foreground-muted);
+}
+
+.progress {
+    display: flex;
+    flex-direction: column;
+    gap: var(--theme-spacing-xs);
+    padding: var(--theme-spacing-sm) var(--theme-spacing-md);
+}
+
+.card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--theme-spacing-sm);
+    padding: var(--theme-spacing-md);
+    background: var(--theme-colors-surface);
+    border-radius: var(--theme-radius-md);
+}
+
+.card-head {
+    display: grid;
+    grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+    gap: var(--theme-spacing-md);
+    align-items: center;
+}
+
+.fields {
+    display: grid;
+    grid-template-columns: minmax(6rem, 10rem) minmax(0, 1fr) minmax(0, 1.4fr);
+    gap: var(--theme-spacing-xs) var(--theme-spacing-md);
+    align-items: center;
+    font-size: var(--theme-font-size-sm);
+}
+
+.field-label {
+    color: var(--theme-colors-foreground-muted);
+}
+
+.current {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* the value the suggestion would change */
+.changed {
+    color: var(--theme-colors-primary);
+}
+
+.covers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--theme-spacing-lg);
+}
+
+.cover-box {
+    display: flex;
+    flex-direction: column;
+    gap: var(--theme-spacing-xs);
+    align-items: center;
+    font-size: var(--theme-font-size-sm);
+    color: var(--theme-colors-foreground-muted);
+
+    & img {
+        width: 8rem;
+        height: 8rem;
+        object-fit: cover;
+        border-radius: var(--theme-radius-sm);
+    }
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--theme-spacing-sm);
+    justify-content: flex-end;
+}
+
+.change-row {
+    display: grid;
+    grid-template-columns: minmax(6rem, 10rem) minmax(0, 1fr) auto;
+    gap: var(--theme-spacing-md);
+    align-items: center;
+    padding: var(--theme-spacing-xs) 0;
+    font-size: var(--theme-font-size-sm);
+}
+
+.undone {
+    color: var(--theme-colors-foreground-muted);
+    text-decoration: line-through;
+}
+
+.row {
+    display: grid;
+    grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+    gap: var(--theme-spacing-md);
+    align-items: center;
+    padding: var(--theme-spacing-sm) var(--theme-spacing-md);
+    border-bottom: 1px solid var(--theme-colors-border);
+
+    &:last-child {
+        border-bottom: none;
+    }
+}
+
+@container (width < 36rem) {
+    .fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

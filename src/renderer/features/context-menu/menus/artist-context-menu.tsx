@@ -9,6 +9,7 @@ import { SetFavoriteAction } from '/@/renderer/features/context-menu/actions/set
 import { SetRatingAction } from '/@/renderer/features/context-menu/actions/set-rating-action';
 import { ShareAction } from '/@/renderer/features/context-menu/actions/share-action';
 import { ContextMenuPreview } from '/@/renderer/features/context-menu/components/context-menu-preview';
+import { DontChangeMenu } from '/@/renderer/features/mubox/menu/dont-change-menu';
 import { ContextMenu } from '/@/shared/components/context-menu/context-menu';
 import { Artist, LibraryItem } from '/@/shared/types/domain-types';
 
@@ -38,6 +39,7 @@ export const ArtistContextMenu = ({ items, type }: ArtistContextMenuProps) => {
             <DownloadAction ids={ids} />
             <ShareAction ids={ids} itemType={LibraryItem.ARTIST} />
             <ContextMenu.Divider />
+            <DontChangeMenu artistNames={items.map((item) => item.name)} />
             <GetInfoAction disabled={items.length === 0} items={items} />
         </ContextMenu.Content>
     );

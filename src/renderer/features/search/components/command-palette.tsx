@@ -1,5 +1,6 @@
 import { useCallback, useDeferredValue, useRef, useState } from 'react';
 
+import { MuboxNameCommands } from '/@/renderer/features/mubox/components/mubox-name-commands';
 import { Command, CommandPalettePages } from '/@/renderer/features/search/components/command';
 import { GoToCommands } from '/@/renderer/features/search/components/go-to-commands';
 import { HomeCommands } from '/@/renderer/features/search/components/home-commands';
@@ -82,6 +83,7 @@ function CommandPaletteSearch({
             />
             <Divider my="sm" />
             <Command.List>
+                <MuboxNameCommands query={deferredSearchQuery} setQuery={setQuery} />
                 <Stack gap="xs">
                     <SearchAlbumsSection
                         debouncedQuery={deferredSearchQuery}

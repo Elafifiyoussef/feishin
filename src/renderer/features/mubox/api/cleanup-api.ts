@@ -1,0 +1,393 @@
+import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
+
+import { muboxFetch, muboxFetchBlob } from '/@/renderer/features/mubox/api/client';
+import { muboxKeys } from '/@/renderer/features/mubox/api/mubox-api';
+
+/**
+ * The library cleanup (mubox 2.0, backend ADR-0012): the backend asks several sources about every song,
+ * writes what it is sure about and keeps the rest for review on the Library Health page.
+ */
+
+export interface AlbumReviewItem {
+    created: number;
+    data: {
+        blocked: string[];
+        current: null | string;
+        folder: string;
+        proposed: string;
+        score: number;
+        songs: string[];
+        split: string[];
+        values: Record<string, Record<string, CleanupValue>>;
+    };
+    id: number;
+    kind: 'album';
+    run_id: null | string;
+    song: CleanupSong;
+    video_id: string;
+}
+
+export interface CleanupCover {
+    bytes?: number;
+    height?: null | number;
+    sha1?: string;
+    width?: null | number;
+}
+
+export interface CleanupLock {
+    created: number;
+    display: null | string;
+    field: null | string;
+    id: number;
+    name: null | string;
+    reason: 'edit' | 'manual' | 'outside' | 'rejected' | 'undo';
+    scope: 'album' | 'artist' | 'field' | 'song';
+    song?: { artist: null | string; title: null | string };
+    video_id: null | string;
+}
+
+export interface CleanupNames {
+    album: Record<string, string>;
+    artist: Record<string, string>;
+    display: CleanupSettings['display'];
+    title: Record<string, string>;
+}
+
+export interface CleanupOption {
+    guess: boolean;
+    score: number;
+    source: string;
+    /** A cover suggestion is `{url, size}`. */
+    value: CleanupValue | { size?: null | number; url: string };
+}
+
+export interface CleanupRun {
+    applied: number;
+    current: null | string;
+    done: number;
+    errors: number;
+    finished: null | number;
+    id: string;
+    note: null | Record<string, unknown> | string;
+    reviewed: number;
+    started: number;
+    state: 'done' | 'failed' | 'running' | 'stopped';
+    total: number;
+    trigger: string;
+}
+
+export interface CleanupSettings {
+    apply_at: number;
+    auto_apply: boolean;
+    cover_log_mb: number;
+    daily: boolean;
+    display: 'both' | 'original' | 'romanized';
+    keep_feat: boolean;
+    /** Which keys are set; the keys themselves never come back from the backend. */
+    keys: { acoustid_key: boolean; discogs_token: boolean; lastfm_key: boolean };
+    listening: boolean;
+    review_at: number;
+    sources: Record<string, boolean>;
+}
+
+export type CleanupSettingsChange = Partial<
+    Omit<CleanupSettings, 'keys'> & {
+        acoustid_key: string;
+        discogs_token: string;
+        lastfm_key: string;
+    }
+>;
+
+export interface CleanupSong {
+    album?: null | string;
+    artist: null | string;
+    title: null | string;
+}
+
+export interface CleanupStatus {
+    fpcalc: boolean;
+    guard: boolean;
+    last_finished: null | number;
+    run: CleanupRun | null;
+    running: boolean;
+}
+
+export interface CleanupSummary {
+    albums: number;
+    attention: number;
+    checked: number;
+    duplicates: number;
+    keys: Record<string, boolean>;
+    locked: number;
+    missing: number;
+    review: number;
+    sources: Record<string, { failures: number; paused: boolean }>;
+    status: CleanupStatus;
+}
+
+export type CleanupValue = boolean | CleanupCover | null | number | string | string[];
+
+export interface DuplicateGroup {
+    keep: null | string;
+    /** copies: the same recording; possible: same title and artist, one says remaster. */
+    kind: 'copies' | 'possible';
+    songs: DuplicateSong[];
+}
+
+export interface DuplicateSong {
+    album: null | string;
+    artist: null | string;
+    bitrate: null | number;
+    codec: null | string;
+    duration: null | number;
+    locked: boolean;
+    path: string;
+    title: null | string;
+    video_id: string;
+}
+
+export interface HistoryChange {
+    field: string;
+    id: number;
+    new: CleanupValue;
+    old: CleanupValue;
+    score: null | number;
+    source: null | string;
+    undone: null | number;
+}
+
+export interface HistoryRun extends CleanupRun {
+    songs: {
+        artist: null | string;
+        changes: HistoryChange[];
+        title: null | string;
+        video_id: string;
+    }[];
+}
+
+export interface ListeningSummary {
+    completes: number;
+    events: number;
+    first: null | number;
+    last: null | number;
+    on: boolean;
+    plays: number;
+    skips: number;
+}
+
+export interface MissingItem {
+    album: null | string;
+    artist: null | string;
+    missing: string[];
+    title: null | string;
+    video_id: string;
+}
+
+export type ReviewItem = AlbumReviewItem | SongReviewItem;
+
+export interface SelfTestCheck {
+    detail: string;
+    seconds?: number;
+    source: string;
+    state: 'failed' | 'ok' | 'skipped';
+}
+
+export interface SongReviewItem {
+    created: number;
+    data: {
+        fields: Record<string, { current: CleanupValue; options: CleanupOption[]; why: string }>;
+        match?: { album?: string; score: number; title?: string; via: string };
+        notes?: string[];
+    };
+    id: number;
+    kind: 'song';
+    run_id: null | string;
+    song: CleanupSong;
+    video_id: string;
+}
+
+export interface UndoResult {
+    blocked: { field: string; reason: string; video_id: string }[];
+    conflicts: {
+        before: CleanupValue;
+        field: string;
+        now: CleanupValue;
+        video_id: string;
+        written: CleanupValue;
+    }[];
+    done: { field: string; video_id: string }[];
+    failed: { error: string; video_id: string }[];
+}
+
+export const cleanupKeys = {
+    all: () => [...muboxKeys.all, 'cleanup'] as const,
+    duplicates: () => [...cleanupKeys.all(), 'duplicates'] as const,
+    history: () => [...cleanupKeys.all(), 'history'] as const,
+    listening: () => [...muboxKeys.all, 'listening'] as const,
+    locks: () => [...cleanupKeys.all(), 'locks'] as const,
+    missing: () => [...cleanupKeys.all(), 'missing'] as const,
+    names: () => [...cleanupKeys.all(), 'names'] as const,
+    review: () => [...cleanupKeys.all(), 'review'] as const,
+    settings: () => [...cleanupKeys.all(), 'settings'] as const,
+    summary: () => [...cleanupKeys.all(), 'summary'] as const,
+};
+
+const RUN_POLL_MS = 2000;
+
+export const cleanupQueries = {
+    duplicates: () =>
+        queryOptions({
+            queryFn: ({ signal }) =>
+                muboxFetch<{ groups: DuplicateGroup[] }>('/cleanup/duplicates', { signal }),
+            queryKey: cleanupKeys.duplicates(),
+            retry: false,
+        }),
+    history: () =>
+        queryOptions({
+            queryFn: ({ signal }) =>
+                muboxFetch<{ runs: HistoryRun[] }>('/cleanup/history', { signal }),
+            queryKey: cleanupKeys.history(),
+            retry: false,
+        }),
+    listening: () =>
+        queryOptions({
+            queryFn: ({ signal }) => muboxFetch<ListeningSummary>('/listening/summary', { signal }),
+            queryKey: cleanupKeys.listening(),
+            retry: false,
+        }),
+    locks: () =>
+        queryOptions({
+            queryFn: ({ signal }) =>
+                muboxFetch<{ locks: CleanupLock[] }>('/cleanup/locks', { signal }),
+            queryKey: cleanupKeys.locks(),
+            retry: false,
+        }),
+    missing: () =>
+        queryOptions({
+            queryFn: ({ signal }) =>
+                muboxFetch<{ items: MissingItem[] }>('/cleanup/missing', { signal }),
+            queryKey: cleanupKeys.missing(),
+            retry: false,
+        }),
+    /** Romanized names to show with the original ones, and how (Settings > Library cleanup). */
+    names: () =>
+        queryOptions({
+            queryFn: ({ signal }) => muboxFetch<CleanupNames>('/cleanup/names', { signal }),
+            queryKey: cleanupKeys.names(),
+            retry: false,
+            staleTime: 5 * 60_000,
+        }),
+    review: () =>
+        queryOptions({
+            queryFn: ({ signal }) =>
+                muboxFetch<{ items: ReviewItem[] }>('/cleanup/review', { signal }),
+            queryKey: cleanupKeys.review(),
+            retry: false,
+        }),
+    settings: () =>
+        queryOptions({
+            queryFn: ({ signal }) => muboxFetch<CleanupSettings>('/cleanup/settings', { signal }),
+            queryKey: cleanupKeys.settings(),
+            retry: false,
+        }),
+    /** Polls every 2 s while a run is going, so the page shows its progress. */
+    summary: () =>
+        queryOptions({
+            queryFn: ({ signal }) => muboxFetch<CleanupSummary>('/cleanup/summary', { signal }),
+            queryKey: cleanupKeys.summary(),
+            refetchInterval: (query) => (query.state.data?.status.running ? RUN_POLL_MS : false),
+            retry: false,
+        }),
+};
+
+/** Everything on the page may change after a run, a review or an undo. */
+export const useInvalidateCleanup = () => {
+    const queryClient = useQueryClient();
+    return () => {
+        queryClient.invalidateQueries({ queryKey: cleanupKeys.all() });
+        queryClient.invalidateQueries({ queryKey: muboxKeys.tracksAll() });
+    };
+};
+
+export const startCleanupRun = () => muboxFetch<unknown>('/cleanup/run', { method: 'POST' });
+
+export const stopCleanupRun = () =>
+    muboxFetch<{ stopping: boolean }>('/cleanup/stop', { method: 'POST' });
+
+/** At app start: the backend runs only if the daily run is on and none ran today. */
+export const startDailyCleanup = () =>
+    muboxFetch<{ started: boolean }>('/cleanup/auto', { method: 'POST' });
+
+export type ReviewChoice = Record<string, { option: number } | { skip: true } | { value: string }>;
+
+export const acceptReview = (id: number, choice?: ReviewChoice) =>
+    muboxFetch<unknown>(`/cleanup/review/${id}/accept`, { body: { choice }, method: 'POST' });
+
+export const rejectReview = (id: number, lockSong = false) =>
+    muboxFetch<unknown>(`/cleanup/review/${id}/reject`, {
+        body: { lock_song: lockSong },
+        method: 'POST',
+    });
+
+export const acceptAlbumReview = (id: number, action: 'apply' | 'keep' | 'unlock') =>
+    muboxFetch<unknown>(`/cleanup/review/${id}/accept`, {
+        body: { choice: { action } },
+        method: 'POST',
+    });
+
+export const acceptAllReview = () =>
+    muboxFetch<{ failed: unknown[]; songs: number }>('/cleanup/review/accept-all', {
+        method: 'POST',
+    });
+
+export const undoCleanup = (target: { field?: string; run_id?: string; video_id?: string }) =>
+    muboxFetch<UndoResult>('/cleanup/undo', { body: target, method: 'POST' });
+
+export const addCleanupLock = (lock: {
+    field?: string;
+    name?: string;
+    scope: CleanupLock['scope'];
+    video_ids?: string[];
+}) => muboxFetch<{ added: number }>('/cleanup/locks', { body: lock, method: 'POST' });
+
+export const removeCleanupLock = (id: number) =>
+    muboxFetch<unknown>(`/cleanup/locks/${id}`, { method: 'DELETE' });
+
+export const runSelfTest = () =>
+    muboxFetch<{ checks: SelfTestCheck[] }>('/cleanup/selftest', { method: 'POST' });
+
+export const useUpdateCleanupSettings = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (changes: CleanupSettingsChange) =>
+            muboxFetch<CleanupSettings>('/cleanup/settings', { body: changes, method: 'PUT' }),
+        onSuccess: (data) => {
+            queryClient.setQueryData(cleanupKeys.settings(), data);
+            queryClient.invalidateQueries({ queryKey: cleanupKeys.names() });
+        },
+    });
+};
+
+export type ListeningEvent = 'complete' | 'play' | 'skip';
+
+/** Local listening data: saved on this PC by the backend, never sent anywhere. */
+export const logListening = (event: {
+    duration?: null | number;
+    event: ListeningEvent;
+    position?: number;
+    song_id: string;
+}) => muboxFetch<{ saved: boolean }>('/listening/events', { body: event, method: 'POST' });
+
+export const clearListening = () =>
+    muboxFetch<{ deleted: number }>('/listening', { method: 'DELETE' });
+
+/** Saves the listening data as a file through the browser's download. */
+export const exportListening = async (format: 'csv' | 'json') => {
+    const blob = await muboxFetchBlob('/listening/export', { format });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `mubox-listening.${format}`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+};

@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
-import { MouseEvent } from 'react';
+import { MouseEvent, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { generatePath, Link } from 'react-router';
 import { shallow } from 'zustand/shallow';
@@ -13,6 +13,7 @@ import {
     JoinedArtists,
 } from '/@/renderer/features/albums/components/joined-artists';
 import { ContextMenuController } from '/@/renderer/features/context-menu/context-menu-controller';
+import { useNameDisplay } from '/@/renderer/features/mubox/hooks/use-name-display';
 import { toggleNowPlayingView } from '/@/renderer/features/now-playing/toggle-now-playing';
 import { FavoriteButton } from '/@/renderer/features/player/components/favorite-button';
 import { RadioMetadataDisplay } from '/@/renderer/features/player/components/radio-metadata-display';
@@ -67,8 +68,21 @@ export const LeftControls = () => {
     const hasRadioStationImage = Boolean(currentStationArt?.imageId || currentStationArt?.imageUrl);
     const hideImage = !sidebarCollapsed && sidebarImageEnabled && sidebarImageShown;
     const isSongDefined = Boolean(currentSong?.id) && !isRadioMode;
-    const title = currentSong?.name;
-    const artists = currentSong?.artists;
+    // names in other scripts: original, romanized, or the romanized one beside it (mubox cleanup)
+    const nameDisplay = useNameDisplay();
+    const shownTitle = nameDisplay('title', currentSong?.name);
+    const title = shownTitle.main;
+    const { artists, artistSub } = useMemo(() => {
+        const list = currentSong?.artists ?? [];
+        const shown = list.map((artist) => ({ artist, name: nameDisplay('artist', artist.name) }));
+        return {
+            artists: shown.map(({ artist, name }) => ({ ...artist, name: name.main })),
+            artistSub: shown
+                .map(({ name }) => name.sub)
+                .filter(Boolean)
+                .join(' · '),
+        };
+    }, [currentSong?.artists, nameDisplay]);
 
     // a click on the cover opens or closes the Now playing view in the right panel
     const handleToggleNowPlaying = (e?: MouseEvent<HTMLDivElement>) => {
@@ -217,6 +231,12 @@ export const LeftControls = () => {
                                                 {')'}
                                             </Text>
                                         )}
+                                        {shownTitle.sub && (
+                                            <Text component="span" isMuted size="sm">
+                                                {' '}
+                                                {shownTitle.sub}
+                                            </Text>
+                                        )}
                                     </Text>
                                     {isSongDefined && (
                                         <ActionIcon
@@ -254,7 +274,7 @@ export const LeftControls = () => {
                                 onClick={stopPropagation}
                             >
                                 <JoinedArtists
-                                    artistName={currentSong?.artistName || ''}
+                                    artistName={nameDisplay('artist', currentSong?.artistName).main}
                                     artists={artists || []}
                                     linkProps={{
                                         ...JOINED_ARTISTS_MUTED_PROPS.linkProps,
@@ -266,6 +286,11 @@ export const LeftControls = () => {
                                         size: 'md',
                                     }}
                                 />
+                                {artistSub && (
+                                    <Text component="span" isMuted size="sm">
+                                        {artistSub}
+                                    </Text>
+                                )}
                             </div>
                             <div
                                 className={clsx(

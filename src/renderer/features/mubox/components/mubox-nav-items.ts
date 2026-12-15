@@ -20,6 +20,13 @@ export const muboxNavItems: MuboxNavItem[] = [
     },
     {
         adminOnly: true,
+        icon: 'metadata',
+        id: 'health',
+        labelKey: 'mubox.nav.health',
+        to: MuboxPath.HEALTH,
+    },
+    {
+        adminOnly: true,
         icon: 'delete',
         id: 'trash',
         labelKey: 'mubox.nav.trash',

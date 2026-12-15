@@ -2,7 +2,9 @@ import { memo, useMemo } from 'react';
 import { Fragment } from 'react/jsx-runtime';
 
 import { isLocalApp } from '/@/renderer/features/local-library/is-local-app';
+import { useMuboxAccess } from '/@/renderer/features/mubox/hooks/use-mubox-access';
 import { ApplicationSettings } from '/@/renderer/features/settings/components/general/application-settings';
+import { CleanupSettings } from '/@/renderer/features/settings/components/general/cleanup-settings';
 import { ControlSettings } from '/@/renderer/features/settings/components/general/control-settings';
 import { ExternalLinksSettings } from '/@/renderer/features/settings/components/general/external-links-settings';
 import { LocalAppSettings } from '/@/renderer/features/settings/components/general/local-app-settings';
@@ -20,6 +22,7 @@ import { ServerFeature } from '/@/shared/types/features-types';
 export const GeneralTab = memo(() => {
     const server = useCurrentServer();
     const supportsSmartPlaylists = hasFeature(server, ServerFeature.PLAYLISTS_SMART);
+    const { isAdmin: isMuboxAdmin } = useMuboxAccess();
 
     const sections = useMemo(() => {
         const baseSections = [
@@ -36,12 +39,16 @@ export const GeneralTab = memo(() => {
             baseSections.splice(2, 0, { component: LocalAppSettings, key: 'localApp' });
         }
 
+        if (isMuboxAdmin) {
+            baseSections.push({ component: CleanupSettings, key: 'libraryCleanup' });
+        }
+
         if (supportsSmartPlaylists) {
             baseSections.push({ component: QueryBuilderSettings, key: 'queryBuilder' });
         }
 
         return baseSections;
-    }, [supportsSmartPlaylists]);
+    }, [isMuboxAdmin, supportsSmartPlaylists]);
 
     return (
         <Stack gap="md">
