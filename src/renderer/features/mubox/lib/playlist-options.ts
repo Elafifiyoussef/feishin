@@ -12,16 +12,12 @@ export interface OptionEntry {
     skip?: null | string;
 }
 
-/**
- * Album links keep songs already in the library: mubox gives them the album's track number or a copy
- * once the album is done. Any other list (a person's own, a mix) leaves them out by default.
- */
-export const leaveOutOwnedByDefault = (item: { album?: boolean; kind: string }) =>
-    item.kind === 'playlist' && !item.album;
+/** A song that can be picked: not one already in the library, not one YouTube will not give. */
+export const canPick = (entry: Omit<OptionEntry, 'selected'>) => !entry.skip && !entry.in_library;
 
 /**
  * Pick a song, or with shift every song from the last one clicked (`anchor`) to this one. A range takes the
- * state the clicked song moves to, like the library list. Songs that can not be downloaded are never picked.
+ * state the clicked song moves to, like the library list. Songs that can not be picked never are.
  */
 export function pickEntries<E extends OptionEntry>(
     entries: E[],
@@ -35,13 +31,13 @@ export function pickEntries<E extends OptionEntry>(
     const from = useRange ? Math.min(anchor, index) : index;
     const to = useRange ? Math.max(anchor, index) : index;
     return entries.map((entry, i) =>
-        i >= from && i <= to && !entry.skip ? { ...entry, selected: turnOn } : entry,
+        i >= from && i <= to && canPick(entry) ? { ...entry, selected: turnOn } : entry,
     );
 }
 
 /** Pick every song that can be downloaded, or none (none picked downloads the whole list). */
 export const pickAll = <E extends OptionEntry>(entries: E[], on: boolean): E[] =>
-    entries.map((entry) => ({ ...entry, selected: on && !entry.skip }));
+    entries.map((entry) => ({ ...entry, selected: on && canPick(entry) }));
 
 /** The entries in the other order. The download follows the list order; positions stay the list's own. */
 export const reverseEntries = <E>(entries: E[]): E[] => [...entries].reverse();

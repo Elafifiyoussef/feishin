@@ -5,8 +5,7 @@ import { test } from 'node:test';
 // @ts-expect-error Node's test runner needs the explicit .ts extension; the app tsconfig does not allow it
 import * as options from './playlist-options.ts';
 
-const { appendEntries, leaveOutOwnedByDefault, pickAll, pickEntries, reverseEntries, shownRange } =
-    options;
+const { appendEntries, canPick, pickAll, pickEntries, reverseEntries, shownRange } = options;
 
 const entry = (position: number, extra: Record<string, unknown> = {}) => ({
     id: `id${position}`,
@@ -15,10 +14,24 @@ const entry = (position: number, extra: Record<string, unknown> = {}) => ({
     ...extra,
 });
 
-test('albums keep owned songs, other lists leave them out', () => {
-    assert.equal(leaveOutOwnedByDefault({ album: true, kind: 'playlist' }), false);
-    assert.equal(leaveOutOwnedByDefault({ album: false, kind: 'playlist' }), true);
-    assert.equal(leaveOutOwnedByDefault({ kind: 'video' }), false);
+test('songs already in the library and songs YouTube will not give can not be picked', () => {
+    assert.equal(canPick({ id: 'a', position: 1 }), true);
+    assert.equal(canPick({ id: 'a', in_library: true, position: 1 }), false);
+    assert.equal(canPick({ id: 'a', position: 1, skip: 'Private video' }), false);
+    // Pick all and a shift-click range go round them
+    const entries = [
+        entry(1, { selected: false }),
+        entry(2, { in_library: true, selected: false }),
+        entry(3, { selected: false }),
+    ];
+    assert.deepEqual(
+        pickAll(entries, true).map((e) => e.selected),
+        [true, false, true],
+    );
+    assert.deepEqual(
+        pickEntries(pickEntries(entries, 0, null, false), 2, 0, true).map((e) => e.selected),
+        [true, false, true],
+    );
 });
 
 test('click picks one song, shift-click a range in the state the clicked song moves to', () => {

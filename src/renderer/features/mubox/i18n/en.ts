@@ -213,9 +213,6 @@ export const muboxEn = {
             getMix: 'Get its mix instead',
             hideVideos: 'Hide videos',
             inLibrary: 'In library',
-            leaveOutOwned: 'Skip songs I have',
-            leaveOutOwnedHelp:
-                "On: songs already in your library are left out of the download. Off: they are sent too, but mubox doesn't download them twice; for an album link that lets it add them to the album. Picked songs always go.",
             loadMore: 'Load {{count}} more',
             max: 'Max videos',
             mix: 'Mix',

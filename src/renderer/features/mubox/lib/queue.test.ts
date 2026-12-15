@@ -149,39 +149,41 @@ test('buildSelection: videos, playlist entries with context, skips and unchecked
     ]);
 });
 
-test('entriesToDownload: the picked songs, or the whole list less owned ones when left out', () => {
+test('entriesToDownload: the picked songs, or the whole list; never the owned ones', () => {
     const entries = [
         { id: 'a', in_library: true, position: 1, selected: false, title: 'Owned' },
         { id: 'b', position: 2, selected: false, title: 'New' },
         { id: 'c', position: 3, selected: false, skip: 'Deleted video', title: 'Gone' },
         { id: null, position: 4, selected: false, title: 'No id' },
+        { id: 'e', position: 5, selected: false, title: 'Other' },
     ];
     const ids = (list: { id: null | string }[]) => list.map((e) => e.id);
-    assert.deepEqual(ids(entriesToDownload(entries, true)), ['b']);
-    assert.deepEqual(ids(entriesToDownload(entries, false)), ['a', 'b']);
-    // a pick wins, also over leaving owned songs out; a song that can not be downloaded never goes
-    const picked = entries.map((e) => ({ ...e, selected: e.id !== 'b' }));
-    assert.deepEqual(ids(entriesToDownload(picked, true)), ['a']);
+    assert.deepEqual(ids(entriesToDownload(entries)), ['b', 'e']);
+    const picked = entries.map((e) => ({ ...e, selected: e.id === 'e' || e.id === 'a' }));
+    assert.deepEqual(ids(entriesToDownload(picked)), ['e']);
 });
 
-test('buildSelection: a playlist with nothing picked downloads the whole list', () => {
-    const items = [
-        {
-            entries: [
-                { id: 'aaaaaaaaaaa', in_library: true, position: 1, selected: false, title: 'A' },
-                { id: 'bbbbbbbbbbb', position: 2, selected: false, title: 'B' },
-            ],
-            kind: 'playlist' as const,
-            leaveOutOwned: true,
-            playlist_id: 'RDxyz',
-            selected: true,
-            status: 'ok',
-            title: 'Mix',
-            video_id: null,
-        },
-    ];
+test('buildSelection: an album link also sends its owned songs, any other list does not', () => {
+    const list = (album: boolean) => ({
+        album,
+        entries: [
+            { id: 'aaaaaaaaaaa', in_library: true, position: 1, selected: false, title: 'A' },
+            { id: 'bbbbbbbbbbb', position: 2, selected: false, title: 'B' },
+        ],
+        kind: 'playlist' as const,
+        playlist_id: 'x',
+        selected: true,
+        status: 'ok',
+        title: 'List',
+        video_id: null,
+    });
     assert.deepEqual(
-        buildSelection(items).map((s) => s.video_id),
+        buildSelection([list(false)]).map((s) => s.video_id),
         ['bbbbbbbbbbb'],
+    );
+    // mubox skips the owned song and gives it the album's track number
+    assert.deepEqual(
+        buildSelection([list(true)]).map((s) => s.video_id),
+        ['aaaaaaaaaaa', 'bbbbbbbbbbb'],
     );
 });

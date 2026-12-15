@@ -7,6 +7,7 @@ import { CheckPlaylistOptions } from '/@/renderer/features/mubox/api/types';
 import { YoutubeCover } from '/@/renderer/features/mubox/components/mubox-cover';
 import { CheckedItem } from '/@/renderer/features/mubox/downloader/types';
 import {
+    canPick,
     pickAll,
     pickEntries,
     reverseEntries,
@@ -20,7 +21,6 @@ import { Checkbox } from '/@/shared/components/checkbox/checkbox';
 import { Group } from '/@/shared/components/group/group';
 import { Icon } from '/@/shared/components/icon/icon';
 import { NumberInput } from '/@/shared/components/number-input/number-input';
-import { Tooltip } from '/@/shared/components/tooltip/tooltip';
 
 /** The most a playlist read can ask for (mubox's own cap). */
 const MAX_LIMIT = 5000;
@@ -59,8 +59,8 @@ interface ReadPart {
 
 /**
  * A playlist's options on one line above its videos: which part of the list to read (From, Max; Reload is in
- * the header), whether songs already in the library are skipped, and the order. `data-tour` marks it for a
- * future guided tour.
+ * the header) and the order. Songs already in the library are never downloaded, so they need no option.
+ * `data-tour` marks it for a future guided tour.
  */
 const PlaylistOptions = ({
     item,
@@ -103,18 +103,6 @@ const PlaylistOptions = ({
                     width={80}
                 />
             </label>
-            <Tooltip label={t('mubox.downloader.results.leaveOutOwnedHelp')} multiline w={280}>
-                <span>
-                    <Checkbox
-                        checked={item.leaveOutOwned}
-                        label={t('mubox.downloader.results.leaveOutOwned')}
-                        onChange={(event) =>
-                            onChange({ ...item, leaveOutOwned: event.currentTarget.checked })
-                        }
-                        size="sm"
-                    />
-                </span>
-            </Tooltip>
             <ActionIcon
                 aria-label={t('mubox.downloader.results.reverse')}
                 aria-pressed={item.reversed}
@@ -153,9 +141,7 @@ const EntryList = ({
     const { t } = useTranslation();
     const anchor = useRef<null | number>(null);
     const entries = item.entries ?? [];
-    const picked = entries.filter((entry) => entry.selected && !entry.skip).length;
-    const leftOut = (entry: (typeof entries)[number]) =>
-        Boolean(entry.skip) || (!picked && item.leaveOutOwned && Boolean(entry.in_library));
+    const picked = entries.filter((entry) => entry.selected && canPick(entry)).length;
 
     const pick = (index: number, shift: boolean) => {
         onChange({ ...item, entries: pickEntries(entries, index, anchor.current, shift) });
@@ -197,53 +183,60 @@ const EntryList = ({
                     }
                 }}
             >
-                {entries.map((entry, index) => (
-                    <li key={`${entry.position}-${entry.id}`}>
-                        <div
-                            aria-checked={entry.selected && !entry.skip}
-                            aria-disabled={Boolean(entry.skip)}
-                            aria-label={entry.title || entry.id || ''}
-                            className={styles.entry}
-                            data-left-out={leftOut(entry)}
-                            data-selected={entry.selected && !entry.skip}
-                            onClick={(event) => !entry.skip && pick(index, event.shiftKey)}
-                            onKeyDown={(event) => {
-                                if (!entry.skip && (event.key === ' ' || event.key === 'Enter')) {
-                                    event.preventDefault();
-                                    pick(index, event.shiftKey);
-                                }
-                            }}
-                            role="checkbox"
-                            tabIndex={0}
-                        >
-                            <span className={styles.entryCheck}>
-                                <Checkbox
-                                    checked={entry.selected && !entry.skip}
-                                    disabled={Boolean(entry.skip)}
-                                    onChange={() => {}}
-                                    size="xs"
-                                    tabIndex={-1}
-                                />
-                            </span>
-                            <span className={styles.entryPosition}>{entry.position}</span>
-                            <YoutubeCover videoId={entry.id} />
-                            <div className={styles.body}>
-                                <div className={styles.title}>
-                                    <span className={styles.titleText} title={entry.title}>
-                                        {entry.title}
-                                    </span>
-                                    {entry.skip && <Badge size="xs">{entry.skip}</Badge>}
-                                    {entry.in_library && (
-                                        <Badge size="xs">
-                                            {t('mubox.downloader.results.inLibrary')}
-                                        </Badge>
-                                    )}
+                {entries.map((entry, index) => {
+                    // greyed out and never picked: already in the library, or YouTube will not give it
+                    const pickable = canPick(entry);
+                    const on = entry.selected && pickable;
+                    return (
+                        <li key={`${entry.position}-${entry.id}`}>
+                            <div
+                                aria-checked={on}
+                                aria-disabled={!pickable}
+                                aria-label={entry.title || entry.id || ''}
+                                className={styles.entry}
+                                data-left-out={!pickable}
+                                data-selected={on}
+                                onClick={(event) => pickable && pick(index, event.shiftKey)}
+                                onKeyDown={(event) => {
+                                    if (pickable && (event.key === ' ' || event.key === 'Enter')) {
+                                        event.preventDefault();
+                                        pick(index, event.shiftKey);
+                                    }
+                                }}
+                                role="checkbox"
+                                tabIndex={0}
+                            >
+                                <span className={styles.entryCheck}>
+                                    <Checkbox
+                                        checked={on}
+                                        disabled={!pickable}
+                                        onChange={() => {}}
+                                        size="xs"
+                                        tabIndex={-1}
+                                    />
+                                </span>
+                                <span className={styles.entryPosition}>{entry.position}</span>
+                                <YoutubeCover videoId={entry.id} />
+                                <div className={styles.body}>
+                                    <div className={styles.title}>
+                                        <span className={styles.titleText} title={entry.title}>
+                                            {entry.title}
+                                        </span>
+                                        {entry.skip && <Badge size="xs">{entry.skip}</Badge>}
+                                        {entry.in_library && (
+                                            <Badge size="xs">
+                                                {t('mubox.downloader.results.inLibrary')}
+                                            </Badge>
+                                        )}
+                                    </div>
+                                    <Meta
+                                        parts={[entry.uploader, formatDuration(entry.duration)]}
+                                    />
                                 </div>
-                                <Meta parts={[entry.uploader, formatDuration(entry.duration)]} />
                             </div>
-                        </div>
-                    </li>
-                ))}
+                        </li>
+                    );
+                })}
             </ol>
         </>
     );
@@ -313,7 +306,7 @@ const CheckResultRow = ({
     }
 
     const count = item.count ?? 0;
-    const chosen = entriesToDownload(entries, item.leaveOutOwned).length;
+    const chosen = entriesToDownload(entries).length;
     // which part of the list is shown, when it is not simply all of it
     const range = shownRange(entries);
     const partial = Boolean(item.more || (range && range.from > 1));

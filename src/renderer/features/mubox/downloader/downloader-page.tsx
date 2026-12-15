@@ -41,14 +41,13 @@ type CheckMode =
 const sameRow = (a: CheckedItem, b: CheckedItem) =>
     a === b || (a.kind === 'playlist' && b.kind === 'playlist' && a.playlist_id === b.playlist_id);
 
-/** A playlist read again keeps the row open, in the person's order, with their choice about owned videos (picks start over). */
+/** A playlist read again keeps the row open and in the person's order (picks start over). */
 const keepRowOptions = (old: CheckedItem, next: CheckedItem): CheckedItem => {
     if (old.kind !== 'playlist' || next.kind !== 'playlist') return next;
     const entries = next.entries ?? [];
     return {
         ...next,
         entries: old.reversed ? reverseEntries(entries) : entries,
-        leaveOutOwned: old.leaveOutOwned,
         open: true,
         reversed: old.reversed,
     };
