@@ -269,6 +269,7 @@ export const LeftControls = () => {
                                 className={clsx(
                                     styles.lineItem,
                                     styles.secondary,
+                                    artistSub && styles.withSub,
                                     PlaybackSelectors.songArtist,
                                 )}
                                 onClick={stopPropagation}
@@ -287,7 +288,12 @@ export const LeftControls = () => {
                                     }}
                                 />
                                 {artistSub && (
-                                    <Text component="span" isMuted size="sm">
+                                    <Text
+                                        className={styles.nameSub}
+                                        component="span"
+                                        isMuted
+                                        size="sm"
+                                    >
                                         {artistSub}
                                     </Text>
                                 )}

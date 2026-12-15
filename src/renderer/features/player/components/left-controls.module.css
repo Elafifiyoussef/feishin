@@ -94,6 +94,27 @@
     text-overflow: ellipsis;
 }
 
+/* the romanized name beside the original one (mubox cleanup): the original keeps its room, the romanized one
+   is cut first */
+.line-item.with-sub {
+    display: flex;
+    gap: var(--theme-spacing-xs);
+    align-items: baseline;
+}
+
+.with-sub .joined-artists {
+    flex: 0 1 auto;
+    min-width: 0;
+}
+
+.name-sub {
+    flex: 0 1000 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .joined-artists,
 .joined-artists > * {
     white-space: nowrap;

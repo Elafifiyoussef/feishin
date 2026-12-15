@@ -7,13 +7,13 @@ import { useMuboxAccess } from '/@/renderer/features/mubox/hooks/use-mubox-acces
 export interface ShownName {
     /** The name to show. */
     main: string;
-    /** The romanized name to show under it in small grey text ("both"), or null. */
+    /** The romanized name to show beside it in small grey text ("both"), or null. */
     sub: null | string;
 }
 
 /**
  * Names in other scripts (Settings > Library cleanup > Names in other scripts): the original, the
- * romanized name found by the cleanup, or the original with the romanized one under it.
+ * romanized name found by the cleanup, or the original with the romanized one beside it.
  */
 export const useNameDisplay = () => {
     const { isSupported } = useMuboxAccess();

@@ -32,14 +32,17 @@ export const SharedFullscreenPlayerMetadata = ({
     imageContainerWidth,
 }: SharedFullscreenPlayerMetadataProps) => {
     const currentSong = usePlayerSong();
-    // names in other scripts: original, romanized, or the romanized one under it (mubox cleanup)
+    // names in other scripts: original, romanized, or the romanized one beside it (mubox cleanup)
     const nameDisplay = useNameDisplay();
     const shownTitle = nameDisplay('title', currentSong?.name);
-    const artistSub = (currentSong?.artists ?? [])
-        .map((artist) => nameDisplay('artist', artist.name).sub)
-        .filter(Boolean)
-        .join(' • ');
     const isRadioActive = useIsRadioActive();
+    const titleSub =
+        !isRadioActive && shownTitle.sub ? (
+            <Text component="span" fw={400} isMuted size="xl">
+                {' '}
+                {shownTitle.sub}
+            </Text>
+        ) : null;
     const { metadata: radioMetadata, stationName } = useRadioPlayer();
 
     const { playerItemAlignment, titleDisplayType, titleLineCount } = useFullScreenPlayerStore();
@@ -142,6 +145,7 @@ export const SharedFullscreenPlayerMetadata = ({
                                 {isRadioActive
                                     ? radioMetadata?.title || stationName || 'Radio'
                                     : shownTitle.main}
+                                {titleSub}
                             </TextScrolling>
                         ) : (
                             <Text
@@ -159,13 +163,9 @@ export const SharedFullscreenPlayerMetadata = ({
                                 {isRadioActive
                                     ? radioMetadata?.title || stationName || 'Radio'
                                     : shownTitle.main}
+                                {titleSub}
                             </Text>
                         ))}
-                    {showTitle && !isRadioActive && shownTitle.sub && (
-                        <Text isMuted mt="-sm" size="lg">
-                            {shownTitle.sub}
-                        </Text>
-                    )}
                     {showArtist && (
                         <Text key="fs-artists" size="xl">
                             {isRadioActive
@@ -194,13 +194,14 @@ export const SharedFullscreenPlayerMetadata = ({
                                           >
                                               {nameDisplay('artist', artist.name).main}
                                           </Text>
+                                          {nameDisplay('artist', artist.name).sub && (
+                                              <Text component="span" isMuted size="md">
+                                                  {' '}
+                                                  {nameDisplay('artist', artist.name).sub}
+                                              </Text>
+                                          )}
                                       </Fragment>
                                   ))}
-                        </Text>
-                    )}
-                    {showArtist && !isRadioActive && artistSub && (
-                        <Text isMuted mt="-sm" size="md">
-                            {artistSub}
                         </Text>
                     )}
                     {showAlbum &&
