@@ -46,6 +46,8 @@ export type Eta =
     | { unit: 'under-a-minute' };
 
 export interface SelectableItem<E extends EntryLike> extends CheckedLike<E> {
+    /** playlist only: a YouTube Music album link */
+    album?: boolean;
     selected: boolean;
 }
 
@@ -70,6 +72,7 @@ interface CheckedLike<E extends EntryLike> {
 
 interface EntryLike {
     id: null | string;
+    in_library?: boolean;
     position: number;
     skip?: null | string;
     title: string;
@@ -91,8 +94,13 @@ export function buildSelection<E extends EntryLike & { selected: boolean }>(
             continue;
         }
 
-        for (const entry of item.entries ?? []) {
-            if (!entry.selected || entry.skip || !entry.id) continue;
+        const entries = item.entries ?? [];
+        const chosen = new Set(entriesToDownload(entries));
+        for (const entry of entries) {
+            // an album link also sends the songs already in the library: mubox does not download them again,
+            // it gives them the album's track number (or a copy) once the album is done
+            const owned = Boolean(item.album && entry.in_library && !entry.skip);
+            if (!entry.id || !(chosen.has(entry) || owned)) continue;
             out.push({
                 playlist_id: item.playlist_id ?? undefined,
                 playlist_title: item.title,
@@ -104,6 +112,16 @@ export function buildSelection<E extends EntryLike & { selected: boolean }>(
     }
 
     return out;
+}
+
+/**
+ * The songs of a playlist that a download takes: the picked ones, or when none is picked the whole list. A song
+ * already in the library, or one that can not be downloaded, never is (delete a song to get it again).
+ */
+export function entriesToDownload<E extends EntryLike & { selected: boolean }>(entries: E[]): E[] {
+    const usable = entries.filter((entry) => entry.id && !entry.skip && !entry.in_library);
+    const picked = usable.filter((entry) => entry.selected);
+    return picked.length ? picked : usable;
 }
 
 /** Time left for `tracks` tracks, or null when it can not be estimated. */

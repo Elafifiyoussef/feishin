@@ -51,6 +51,8 @@ export interface CheckEntry {
 }
 
 export interface CheckItem {
+    /** playlist only: a YouTube Music album link (OLAK5uy_...) */
+    album?: boolean;
     canonical?: null | string;
     /** playlist only: the number of downloadable entries */
     count?: number;
@@ -59,15 +61,33 @@ export interface CheckItem {
     error: null | string;
     in_library?: boolean;
     kind: 'invalid' | 'playlist' | 'video';
+    /** playlist only: how many entries were asked for, from `start` */
+    limit?: number;
+    /** playlist only: a mix, the endless list YouTube makes from a song */
+    mix?: boolean;
+    /** playlist only: the list may go on past the entries read */
+    more?: boolean;
     playlist_id: null | string;
-    /** video links that also carry a playlist: offer the whole playlist instead */
+    /** video links that also carry a playlist: the playlist's link is a mix */
+    playlist_mix?: boolean;
+    /** video links that also carry a playlist: offer the whole playlist (or the song's mix) instead */
     playlist_url?: string;
     raw: string;
+    /** playlist only: the list position of the first entry asked for */
+    start?: number;
     status: CheckStatus;
     thumbnail?: null | string;
     title?: string;
+    /** playlist only: the list's length, when YouTube says it */
+    total?: null | number;
     uploader?: null | string;
     video_id: null | string;
+}
+
+/** Which part of each playlist Check reads: entries start..start+limit-1 (mubox picks the limit when left out). */
+export interface CheckPlaylistOptions {
+    limit?: number;
+    start?: number;
 }
 
 export interface CheckResponse {

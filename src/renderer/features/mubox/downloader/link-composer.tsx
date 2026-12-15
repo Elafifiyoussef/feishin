@@ -8,7 +8,6 @@ import { Button } from '/@/shared/components/button/button';
 import { Group } from '/@/shared/components/group/group';
 import { Icon } from '/@/shared/components/icon/icon';
 import { Pill } from '/@/shared/components/pill/pill';
-import { Textarea } from '/@/shared/components/textarea/textarea';
 
 interface LinkComposerProps {
     /** the local app: "Add files..." copies audio files from this PC into the library */
@@ -24,7 +23,7 @@ const NEW_LINE = '\n';
 
 /**
  * Every finished word: a link mubox accepts becomes a chip, anything else stays text. While typing, the
- * last word is not finished until a space or a new line follows it; a paste counts as finished.
+ * last word is not finished until a space or Enter follows it; a paste counts as finished.
  */
 const split = (text: string, finished: boolean, known: ParsedLink[]) => {
     const words = text.split(/\s+/);
@@ -37,14 +36,21 @@ const split = (text: string, finished: boolean, known: ParsedLink[]) => {
         else if (!chips.some((chip) => chip.kind === link.kind && chip.id === link.id))
             chips.push(link);
     }
-    const rest = [...left, last].filter(Boolean).join(NEW_LINE);
+    // a word that is no link stays in the box, followed by a space when more is being typed after it
+    const rest = [...left, last].filter(Boolean).join(' ') + (left.length && !last ? ' ' : '');
     return { chips, rest };
 };
 
+/** What a chip says it is: an album link (OLAK5uy_) is a playlist to mubox, but the person knows it as an album. */
+const kindOf = (chip: ParsedLink) =>
+    chip.kind === 'playlist' && chip.id.startsWith('OLAK5uy_') ? 'album' : chip.kind;
+
 /**
- * The link box and the Check button (Ctrl/Cmd + Enter also checks). Valid links show as chips
- * ("video: <id>", "playlist: <id>") with an x to remove them; `value` is still the plain text mubox
- * checks: one link per line, then whatever text is left.
+ * The link box and the Check button. Each link mubox accepts becomes a boxy chip inside the box, with its kind
+ * (video, playlist, album or mix) and an x; typing goes on after the last chip, and the chips wrap. Space or
+ * Enter ends a link, a paste of several links gives several chips, Backspace in an empty box takes the last
+ * chip away, Ctrl/Cmd + Enter checks. `value` is still the plain text mubox checks: one link per line, then
+ * whatever text is left.
  */
 export const LinkComposer = ({
     addFiles,
@@ -58,6 +64,7 @@ export const LinkComposer = ({
     const [chips, setChips] = useState<ParsedLink[]>([]);
     const [rest, setRest] = useState('');
     const pasted = useRef(false);
+    const input = useRef<HTMLInputElement>(null);
 
     // the page empties the box after Download
     useEffect(() => {
@@ -75,24 +82,26 @@ export const LinkComposer = ({
         );
     };
 
-    const handleChange = (text: string) => {
-        const next = split(text, pasted.current, chips);
+    const handleChange = (text: string, finished = false) => {
+        const next = split(text, finished || pasted.current, chips);
         pasted.current = false;
         update(next.chips, next.rest);
     };
 
-    const handlePaste = () => {
-        pasted.current = true;
-    };
-
-    const remove = (link: ParsedLink) =>
+    const remove = (link: ParsedLink) => {
         update(
             chips.filter((chip) => chip !== link),
             rest,
         );
+        input.current?.focus();
+    };
 
-    const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-        if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) onCheck();
+    const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            if (event.ctrlKey || event.metaKey) onCheck();
+            else handleChange(event.currentTarget.value, true);
+        }
         // Backspace in an empty box takes the last chip away
         if (event.key === 'Backspace' && !event.currentTarget.value && chips.length) {
             remove(chips[chips.length - 1]);
@@ -100,35 +109,46 @@ export const LinkComposer = ({
     };
 
     return (
-        <section>
-            {chips.length > 0 && (
-                <Pill.Group className={styles.linkChips}>
-                    {chips.map((chip) => (
-                        <Pill
-                            key={`${chip.kind}:${chip.id}`}
-                            onRemove={() => remove(chip)}
-                            removeButtonProps={{
-                                'aria-label': t('mubox.downloader.check.removeLink'),
-                            }}
-                            title={chip.url}
-                            withRemoveButton
-                        >
-                            {chip.kind}: {chip.id}
-                        </Pill>
-                    ))}
-                </Pill.Group>
-            )}
-            <Textarea
-                aria-label={t('mubox.downloader.check.label')}
-                autosize
-                maxRows={12}
-                minRows={4}
-                onChange={(event) => handleChange(event.currentTarget.value)}
-                onKeyDown={handleKeyDown}
-                onPaste={handlePaste}
-                placeholder={chips.length ? '' : t('mubox.downloader.check.placeholder')}
-                value={rest}
-            />
+        <section data-tour="downloader-links">
+            {/* a click anywhere in the box, between chips too, goes on typing */}
+            <div
+                className={styles.linkBox}
+                onClick={(event) => {
+                    if (event.target === event.currentTarget) input.current?.focus();
+                }}
+            >
+                {chips.map((chip) => (
+                    <Pill
+                        className={styles.linkChip}
+                        key={`${chip.kind}:${chip.id}`}
+                        onRemove={() => remove(chip)}
+                        radius="sm"
+                        removeButtonProps={{
+                            'aria-label': t('mubox.downloader.check.removeLink'),
+                        }}
+                        title={chip.url}
+                        withRemoveButton
+                    >
+                        <span className={styles.linkChipKind}>
+                            {t(`mubox.downloader.check.kind.${kindOf(chip)}`)}
+                        </span>
+                        {chip.id}
+                    </Pill>
+                ))}
+                <input
+                    aria-label={t('mubox.downloader.check.label')}
+                    className={styles.linkInput}
+                    onBlur={(event) => handleChange(event.currentTarget.value, true)}
+                    onChange={(event) => handleChange(event.currentTarget.value)}
+                    onKeyDown={handleKeyDown}
+                    onPaste={() => {
+                        pasted.current = true;
+                    }}
+                    placeholder={chips.length ? '' : t('mubox.downloader.check.placeholder')}
+                    ref={input}
+                    value={rest}
+                />
+            </div>
             <div className={styles.composerBar}>
                 <span aria-live="polite" className={styles.hint}>
                     {status || t('mubox.downloader.check.hint')}
