@@ -1,5 +1,13 @@
 import { t } from 'i18next';
-import { useCallback, useEffect, useMemo, useState, WheelEvent } from 'react';
+import {
+    Fragment,
+    ReactNode,
+    useCallback,
+    useEffect,
+    useMemo,
+    useState,
+    WheelEvent,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { isLocalApp } from '/@/renderer/features/local-library/is-local-app';
@@ -22,6 +30,8 @@ import {
     AUTO_DJ_MODE,
     AUTO_DJ_STRATEGY,
     type AutoDJStrategy,
+    PlayerbarButton,
+    SortableItem,
     useAppStore,
     useAppStoreActions,
     useAutoDJSettings,
@@ -30,6 +40,7 @@ import {
     useHotkeySettings,
     usePlaybackSettings,
     usePlaybackType,
+    usePlayerbarButtons,
     usePlayerMuted,
     usePlayerSong,
     usePlayerVolume,
@@ -84,9 +95,47 @@ const calculateVolumeDown = (volume: number, volumeWheelStep: number) => {
     return volumeToSet;
 };
 
+const PlayerbarButtons = () => {
+    const playbackType = usePlaybackType();
+    const playerbarButtons = usePlayerbarButtons() as SortableItem<PlayerbarButton>[];
+
+    const buttons: Record<PlayerbarButton, ReactNode> = {
+        [PlayerbarButton.CAST]: <DlnaCastButton />,
+        [PlayerbarButton.LYRICS]: <LyricsButton />,
+        [PlayerbarButton.NOW_PLAYING]: <NowPlayingButton />,
+        [PlayerbarButton.PLAYER_SETTINGS]: <PlayerConfig />,
+        [PlayerbarButton.QUEUE]: <QueueButton />,
+        [PlayerbarButton.SLEEP_TIMER]: <SleepTimerButton />,
+        [PlayerbarButton.VOLUME]:
+            playbackType === PlayerType.DLNA ? <DlnaVolumeButton /> : <VolumeButton />,
+    };
+
+    // buttons missing from the saved list count as hidden, as the settings list shows them
+    const items = [
+        ...playerbarButtons,
+        ...Object.values(PlayerbarButton)
+            .filter((id) => !playerbarButtons.some((item) => item.id === id))
+            .map((id) => ({ disabled: true, id })),
+    ];
+
+    // a hidden button stays mounted out of view, so its hotkeys, casting and timer keep working
+    return (
+        <>
+            {items.map(({ disabled, id }) =>
+                disabled ? (
+                    <div key={id} style={{ display: 'none' }}>
+                        {buttons[id]}
+                    </div>
+                ) : (
+                    <Fragment key={id}>{buttons[id]}</Fragment>
+                ),
+            )}
+        </>
+    );
+};
+
 export const RightControls = () => {
     const showRatings = useShowRatings();
-    const playbackType = usePlaybackType();
     return (
         <Flex align="flex-end" direction="column" h="100%" px="1rem" py="0.5rem">
             {/* the local app has no stars and no Auto DJ in the player bar */}
@@ -95,13 +144,7 @@ export const RightControls = () => {
                 {!isLocalApp && <AutoDJButton />}
             </Group>
             <Group align="center" gap="xs" wrap="nowrap">
-                <DlnaCastButton />
-                <SleepTimerButton />
-                <PlayerConfig />
-                <LyricsButton />
-                <NowPlayingButton />
-                <QueueButton />
-                {playbackType === PlayerType.DLNA ? <DlnaVolumeButton /> : <VolumeButton />}
+                <PlayerbarButtons />
             </Group>
             <Group h="calc(100% / 3)" />
         </Flex>
