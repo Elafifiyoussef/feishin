@@ -1,4 +1,5 @@
 import type { NotificationData } from '@mantine/notifications';
+import type { ReactNode } from 'react';
 
 import {
     cleanNotifications,
@@ -12,7 +13,8 @@ import clsx from 'clsx';
 import styles from './toast.module.css';
 
 interface NotificationProps extends Omit<NotificationData, 'message'> {
-    message?: string;
+    /** text, or text with a small action such as an Undo button */
+    message?: ReactNode;
     onClose?: () => void;
     type?: 'error' | 'info' | 'success' | 'warning';
 }

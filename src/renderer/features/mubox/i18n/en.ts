@@ -136,11 +136,16 @@ export const muboxEn = {
             actions: {
                 cancel: 'Cancel',
                 cancelAll: 'Cancel all',
+                clearList: 'Clear list',
+                clearListHint:
+                    'Empties this list only. The songs stay in your library and nothing is deleted.',
                 hideDetails: 'Hide details',
                 retry: 'Retry',
                 retryAll: 'Retry all',
                 showDetails: 'Show details',
+                undo: 'Undo',
             },
+            cleared: 'List cleared. Your songs are still in your library.',
             detail: {
                 playlist: 'Playlist',
                 uploader: 'Uploader',
@@ -156,6 +161,7 @@ export const muboxEn = {
                 waiting: 'Waiting',
             },
             recent: 'Recently downloaded',
+            recentCleared: 'List cleared. New downloads show up here.',
             recentEmpty: 'Nothing downloaded yet. Checked links you download show up here.',
             seeAll: 'See all in Tracks',
             states: {
