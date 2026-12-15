@@ -13,12 +13,14 @@ import {
     shownRange,
 } from '/@/renderer/features/mubox/lib/playlist-options';
 import { entriesToDownload } from '/@/renderer/features/mubox/lib/queue';
+import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 import { Badge } from '/@/shared/components/badge/badge';
 import { Button } from '/@/shared/components/button/button';
 import { Checkbox } from '/@/shared/components/checkbox/checkbox';
 import { Group } from '/@/shared/components/group/group';
 import { Icon } from '/@/shared/components/icon/icon';
 import { NumberInput } from '/@/shared/components/number-input/number-input';
+import { Tooltip } from '/@/shared/components/tooltip/tooltip';
 
 /** The most a playlist read can ask for (mubox's own cap). */
 const MAX_LIMIT = 5000;
@@ -47,86 +49,91 @@ export interface PlaylistActions {
     onReload: (item: CheckedItem, options: CheckPlaylistOptions) => void;
 }
 
+/** Which part of a playlist to read: the From and Max boxes fill it, the Reload button in the header uses it. */
+interface ReadPart {
+    from: number;
+    max: number;
+    setFrom: (from: number) => void;
+    setMax: (max: number) => void;
+}
+
 /**
- * A playlist's options, above its videos: which part of the list to read (From, Max, then Reload, on the line
- * below at the right), whether videos already in the library are left out, and the order. `data-tour` marks it
- * for a future guided tour.
+ * A playlist's options on one line above its videos: which part of the list to read (From, Max; Reload is in
+ * the header), whether songs already in the library are skipped, and the order. `data-tour` marks it for a
+ * future guided tour.
  */
 const PlaylistOptions = ({
-    actions,
     item,
     onChange,
+    part,
 }: {
-    actions: PlaylistActions;
     item: CheckedItem;
     onChange: (next: CheckedItem) => void;
+    part: ReadPart;
 }) => {
     const { t } = useTranslation();
-    const [from, setFrom] = useState<number>(item.start ?? 1);
-    const [max, setMax] = useState<number>(item.limit ?? 50);
-    const busy = actions.busy?.kind === 'reload' && actions.busy.id === item.playlist_id;
     const entries = item.entries ?? [];
 
     return (
         <div className={styles.playlistOptions} data-tour="downloader-playlist-options">
-            <Group align="flex-end" gap="sm">
+            <label className={styles.optionField}>
+                <span>{t('mubox.downloader.results.from')}</span>
                 <NumberInput
                     allowDecimal={false}
-                    label={t('mubox.downloader.results.from')}
                     min={1}
-                    onChange={(value) => setFrom(Math.max(1, Number(value) || 1))}
+                    onChange={(value) => part.setFrom(Math.max(1, Number(value) || 1))}
                     size="sm"
-                    value={from}
+                    value={part.from}
                     variant="filled"
-                    width={120}
+                    width={80}
                 />
+            </label>
+            <label className={styles.optionField}>
+                <span>{t('mubox.downloader.results.max')}</span>
                 <NumberInput
                     allowDecimal={false}
-                    label={t('mubox.downloader.results.max')}
                     max={MAX_LIMIT}
                     min={1}
                     onChange={(value) =>
-                        setMax(Math.min(MAX_LIMIT, Math.max(1, Number(value) || 1)))
+                        part.setMax(Math.min(MAX_LIMIT, Math.max(1, Number(value) || 1)))
                     }
                     size="sm"
-                    value={max}
+                    value={part.max}
                     variant="filled"
-                    width={120}
+                    width={80}
                 />
-            </Group>
-            <Group gap="lg" justify="space-between">
-                <Group gap="lg">
+            </label>
+            <Tooltip label={t('mubox.downloader.results.leaveOutOwnedHelp')} multiline w={280}>
+                <span>
                     <Checkbox
                         checked={item.leaveOutOwned}
                         label={t('mubox.downloader.results.leaveOutOwned')}
                         onChange={(event) =>
                             onChange({ ...item, leaveOutOwned: event.currentTarget.checked })
                         }
-                        size="xs"
+                        size="sm"
                     />
-                    <Checkbox
-                        checked={item.reversed}
-                        label={t('mubox.downloader.results.reverse')}
-                        onChange={(event) =>
-                            onChange({
-                                ...item,
-                                entries: reverseEntries(entries),
-                                reversed: event.currentTarget.checked,
-                            })
-                        }
-                        size="xs"
-                    />
-                </Group>
-                <Button
-                    disabled={actions.isChecking && !busy}
-                    loading={busy}
-                    onClick={() => actions.onReload(item, { limit: max, start: from })}
-                    size="compact-sm"
-                    variant="default"
-                >
-                    {t('mubox.downloader.results.reload')}
-                </Button>
-            </Group>
+                </span>
+            </Tooltip>
+            <ActionIcon
+                aria-label={t('mubox.downloader.results.reverse')}
+                aria-pressed={item.reversed}
+                icon={item.reversed ? 'sortDesc' : 'sortAsc'}
+                iconProps={{ size: 'lg' }}
+                onClick={() =>
+                    onChange({
+                        ...item,
+                        entries: reverseEntries(entries),
+                        reversed: !item.reversed,
+                    })
+                }
+                tooltip={{
+                    label: item.reversed
+                        ? t('mubox.downloader.results.reversed')
+                        : t('mubox.downloader.results.reverse'),
+                }}
+                variant={item.reversed ? 'filled' : 'default'}
+            />
         </div>
     );
 };
@@ -246,11 +253,21 @@ interface CheckResultRowProps {
     actions: PlaylistActions;
     item: CheckedItem;
     onChange: (next: CheckedItem) => void;
+    /** takes the row out of the results */
+    onRemove: () => void;
     onWholePlaylist: (item: CheckedItem) => void;
 }
 
-const CheckResultRow = ({ actions, item, onChange, onWholePlaylist }: CheckResultRowProps) => {
+const CheckResultRow = ({
+    actions,
+    item,
+    onChange,
+    onRemove,
+    onWholePlaylist,
+}: CheckResultRowProps) => {
     const { t } = useTranslation();
+    const [from, setFrom] = useState<number>(item.start ?? 1);
+    const [max, setMax] = useState<number>(item.limit ?? 50);
 
     const entries = item.entries ?? [];
 
@@ -301,6 +318,7 @@ const CheckResultRow = ({ actions, item, onChange, onWholePlaylist }: CheckResul
     const range = shownRange(entries);
     const partial = Boolean(item.more || (range && range.from > 1));
     const loadingMore = actions.busy?.kind === 'more' && actions.busy.id === item.playlist_id;
+    const reloading = actions.busy?.kind === 'reload' && actions.busy.id === item.playlist_id;
     const rangeText =
         range && partial
             ? item.total
@@ -352,9 +370,31 @@ const CheckResultRow = ({ actions, item, onChange, onWholePlaylist }: CheckResul
                             ? t('mubox.downloader.results.hideVideos')
                             : t('mubox.downloader.results.chooseVideos')}
                     </Button>
+                    <ActionIcon
+                        aria-label={t('mubox.downloader.results.reload')}
+                        disabled={actions.isChecking && !reloading}
+                        icon="refresh"
+                        loading={reloading}
+                        onClick={() => actions.onReload(item, { limit: max, start: from })}
+                        size="compact-sm"
+                        tooltip={{ label: t('mubox.downloader.results.reloadHelp', { from, max }) }}
+                    />
+                    <ActionIcon
+                        aria-label={t('mubox.downloader.results.remove')}
+                        icon="x"
+                        onClick={onRemove}
+                        size="compact-sm"
+                        tooltip={{ label: t('mubox.downloader.results.remove') }}
+                    />
                 </div>
             </div>
-            {item.open && <PlaylistOptions actions={actions} item={item} onChange={onChange} />}
+            {item.open && (
+                <PlaylistOptions
+                    item={item}
+                    onChange={onChange}
+                    part={{ from, max, setFrom, setMax }}
+                />
+            )}
             {item.open && <EntryList item={item} onChange={onChange} />}
             {item.open && item.more && (
                 <div className={styles.loadMore}>
@@ -413,6 +453,7 @@ export const CheckResults = ({
                         onChange={(next) =>
                             onChange(items.map((existing) => (existing === item ? next : existing)))
                         }
+                        onRemove={() => onChange(items.filter((existing) => existing !== item))}
                         onWholePlaylist={onWholePlaylist}
                     />
                 ))}
