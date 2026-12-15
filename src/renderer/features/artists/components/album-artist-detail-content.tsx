@@ -25,6 +25,8 @@ import { ItemTableListColumn } from '/@/renderer/components/item-list/item-table
 import { ItemControls } from '/@/renderer/components/item-list/types';
 import { artistsQueries } from '/@/renderer/features/artists/api/artists-api';
 import { AlbumArtistGridCarousel } from '/@/renderer/features/artists/components/album-artist-grid-carousel';
+import { cleanupQueries } from '/@/renderer/features/mubox/api/cleanup-api';
+import { useMuboxAccess } from '/@/renderer/features/mubox/hooks/use-mubox-access';
 import { useIsPlayerFetching, usePlayer } from '/@/renderer/features/player/context/player-context';
 import {
     ListConfigMenu,
@@ -230,10 +232,19 @@ const AlbumArtistMetadataBiography = ({
         enabled: Boolean(server?.id && routeId),
     });
 
-    const biography = artistInfoQuery.data?.biography || detailQuery.data?.biography;
+    // mubox: a biography you chose in Library Health (Artists) replaces the one Navidrome found
+    const { isSupported } = useMuboxAccess();
+    const chosenQuery = useQuery({
+        ...cleanupQueries.artistBiography(routeId),
+        enabled: isSupported && Boolean(routeId),
+        retry: false,
+    });
+    const chosen = chosenQuery.data?.biography?.text;
+
+    const biography = chosen || artistInfoQuery.data?.biography || detailQuery.data?.biography;
     const isLoading = !biography && (artistInfoQuery.isLoading || detailQuery.isLoading);
 
-    const sanitizedBiography = biography ? sanitize(biography) : '';
+    const sanitizedBiography = biography && !chosen ? sanitize(biography) : '';
 
     if (isLoading) {
         return (
@@ -267,7 +278,11 @@ const AlbumArtistMetadataBiography = ({
                     })}
                 </TextTitle>
                 <Spoiler>
-                    <Text dangerouslySetInnerHTML={{ __html: sanitizedBiography }} />
+                    {chosen ? (
+                        <Text>{chosen}</Text>
+                    ) : (
+                        <Text dangerouslySetInnerHTML={{ __html: sanitizedBiography }} />
+                    )}
                 </Spoiler>
             </section>
         </Grid.Col>

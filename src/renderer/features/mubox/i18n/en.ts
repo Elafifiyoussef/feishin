@@ -119,6 +119,31 @@ export const muboxEn = {
             unlock: 'Unlock and check again',
         },
         apply: 'Apply',
+        artists: {
+            biography: 'Biography from Wikipedia ({{lang}})',
+            check: 'Check artists',
+            empty: 'No artist picture looks wrong',
+            emptyHelp:
+                'Check artists compares the picture and biography Navidrome shows with MusicBrainz, Wikidata and Deezer.',
+            fixed: 'Picture and biography updated',
+            fixedWhy: 'You chose this picture and biography.',
+            help: "Navidrome finds artist pictures and biographies on Deezer by name, so an artist who shares a name can get someone else's.",
+            keep: "Keep Navidrome's",
+            kept: 'Left as Navidrome shows it',
+            missingWhy: 'Navidrome found no picture for this artist.',
+            navidromeShows: 'Navidrome shows',
+            state: {
+                fixed: 'Fixed',
+                missing: 'Missing',
+                wrong: 'Wrong artist',
+            },
+            undo: 'Undo',
+            undone: "Back to Navidrome's picture",
+            use: 'Use these',
+            used: 'Uploaded to Navidrome',
+            wrongWhy:
+                'Navidrome took the Deezer artist {{name}} ({{fans}} fans), who only shares the name.',
+        },
         cover: {
             current: 'Now',
             none: 'No cover',
@@ -211,11 +236,15 @@ export const muboxEn = {
         progressCurrent: 'Now: {{song}}',
         reject: 'Turn down',
         run: 'Run now',
+        runAll: 'Check every song again',
+        runAllHelp:
+            'Looks at every song again, also the ones already checked, so they get what the cleanup does now.',
         runFailed: 'The last run stopped with an error. The next run carries on.',
         runStarted: 'Cleanup started. You can keep listening.',
         searchFor: 'Search for {{name}}',
         searchOtherNames: 'Also known as',
         sections: {
+            artists: 'Artists',
             duplicates: 'Duplicates',
             history: 'History',
             locked: 'Locked',
@@ -243,7 +272,7 @@ export const muboxEn = {
             discogsToken: 'Discogs token',
             discogsTokenDescription: 'Optional. Needed only if the Discogs source is on.',
             display: 'Names in other scripts',
-            displayBoth: 'Original, romanized under it',
+            displayBoth: 'Original, romanized beside it',
             displayDescription: 'How names like 宇多田ヒカル are shown in the player bar.',
             displayOriginal: 'Original only',
             displayRomanized: 'Romanized only',
@@ -280,6 +309,7 @@ export const muboxEn = {
             netease: 'NetEase',
             qqmusic: 'QQ Music',
             wikidata: 'Wikidata',
+            wikimedia: 'Wikimedia Commons',
         },
         sourcePaused: '{{source}} did not answer and was skipped this run.',
         stop: 'Stop',
@@ -298,9 +328,16 @@ export const muboxEn = {
             table: '{{field}}: before {{before}}, cleanup wrote {{written}}, now {{now}}',
         },
         why: {
+            album: 'found on its album',
             fingerprint: 'matched by sound',
             isrc: 'matched by ISRC',
             search: 'matched by name',
+        },
+        whyNote: {
+            artist_genre:
+                'This song could not be identified, so the genre suggested is the one MusicBrainz gives its artist.',
+            has_genre: 'This song already has a different genre, so the new one waits for you.',
+            single: 'This song is tagged as a single. The album below is on MusicBrainz, but no other song of yours confirms it.',
         },
     },
     connect: {

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -6,6 +6,7 @@ import styles from './health.module.css';
 
 import {
     acceptAllReview,
+    cleanupKeys,
     cleanupQueries,
     startCleanupRun,
     stopCleanupRun,
@@ -13,6 +14,7 @@ import {
 } from '/@/renderer/features/mubox/api/cleanup-api';
 import { getMuboxErrorMessage } from '/@/renderer/features/mubox/api/client';
 import { MuboxPage } from '/@/renderer/features/mubox/components/mubox-page';
+import { ArtistsSection } from '/@/renderer/features/mubox/health/artists-section';
 import { sourceLabel } from '/@/renderer/features/mubox/health/format';
 import {
     DuplicatesSection,
@@ -29,9 +31,9 @@ import { SegmentedControl } from '/@/shared/components/segmented-control/segment
 import { Text } from '/@/shared/components/text/text';
 import { toast } from '/@/shared/components/toast/toast';
 
-type Section = 'duplicates' | 'history' | 'locked' | 'missing' | 'review';
+type Section = 'artists' | 'duplicates' | 'history' | 'locked' | 'missing' | 'review';
 
-const SECTIONS: Section[] = ['review', 'duplicates', 'missing', 'history', 'locked'];
+const SECTIONS: Section[] = ['review', 'duplicates', 'missing', 'artists', 'history', 'locked'];
 
 /**
  * Library Health (mubox 2.0): what the cleanup found and could not decide alone. A summary, the run with
@@ -79,11 +81,36 @@ export const HealthPage = () => {
             });
         });
 
+    // the lists are read once; while a run adds cards (or anything else changes the counts), read them again,
+    // so a tab never says 1 while its list is still the old empty one
+    const queryClient = useQueryClient();
+    const countsKey = [
+        summary.data?.review,
+        summary.data?.albums,
+        summary.data?.duplicates,
+        summary.data?.missing,
+        summary.data?.locked,
+        summary.data?.artists,
+    ].join('/');
+    useEffect(() => {
+        for (const key of [
+            cleanupKeys.review(),
+            cleanupKeys.duplicates(),
+            cleanupKeys.missing(),
+            cleanupKeys.locks(),
+            cleanupKeys.history(),
+            cleanupKeys.artists(),
+        ]) {
+            queryClient.invalidateQueries({ queryKey: key });
+        }
+    }, [countsKey, queryClient]);
+
     const paused = Object.entries(summary.data?.sources ?? {})
         .filter(([, s]) => s.paused)
         .map(([name]) => sourceLabel(name));
 
     const counts: Record<Section, number | undefined> = {
+        artists: summary.data?.artists,
         duplicates: summary.data?.duplicates,
         history: undefined,
         locked: summary.data?.locked,
@@ -168,14 +195,26 @@ export const HealthPage = () => {
                             {t('mubox.cleanup.stop')}
                         </Button>
                     ) : (
-                        <Button
-                            disabled={busy || !summary.data}
-                            leftSection={<Icon icon="refresh" />}
-                            onClick={() => act(startCleanupRun, t('mubox.cleanup.runStarted'))}
-                            variant="filled"
-                        >
-                            {t('mubox.cleanup.run')}
-                        </Button>
+                        <>
+                            <Button
+                                disabled={busy || !summary.data}
+                                onClick={() =>
+                                    act(() => startCleanupRun(true), t('mubox.cleanup.runStarted'))
+                                }
+                                tooltip={{ label: t('mubox.cleanup.runAllHelp') }}
+                                variant="default"
+                            >
+                                {t('mubox.cleanup.runAll')}
+                            </Button>
+                            <Button
+                                disabled={busy || !summary.data}
+                                leftSection={<Icon icon="refresh" />}
+                                onClick={() => act(startCleanupRun, t('mubox.cleanup.runStarted'))}
+                                variant="filled"
+                            >
+                                {t('mubox.cleanup.run')}
+                            </Button>
+                        </>
                     )}
                 </div>
             }
@@ -184,6 +223,7 @@ export const HealthPage = () => {
             {section === 'review' && <ReviewSection />}
             {section === 'duplicates' && <DuplicatesSection />}
             {section === 'missing' && <MissingSection />}
+            {section === 'artists' && <ArtistsSection />}
             {section === 'history' && <HistorySection />}
             {section === 'locked' && <LockedSection />}
         </MuboxPage>

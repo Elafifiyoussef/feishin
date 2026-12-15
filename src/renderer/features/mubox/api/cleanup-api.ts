@@ -27,6 +27,54 @@ export interface AlbumReviewItem {
     video_id: string;
 }
 
+export interface ArtistBiography {
+    lang?: string;
+    text: string;
+    url?: null | string;
+}
+
+/** One Navidrome artist the artist check flagged (or you fixed). */
+export interface ArtistCheckItem {
+    checked: number;
+    data: {
+        current: {
+            biography: null | string;
+            image: null | string;
+            link: null | string;
+            uploaded: boolean;
+        };
+        navidrome?: DeezerArtist | null;
+        right?: {
+            commons: null | string;
+            deezer: DeezerArtist | null;
+            mbid: null | string;
+            name: null | string;
+        };
+        suggested?: {
+            biography: ArtistBiography | null;
+            image: null | string;
+            image_source: 'deezer' | 'wikimedia';
+        };
+    };
+    fixed: null | { biography?: ArtistBiography; image?: string };
+    id: string;
+    mbid: null | string;
+    name: string;
+    state: 'fixed' | 'missing' | 'wrong';
+}
+
+export interface ArtistCheckList {
+    items: ArtistCheckItem[];
+    status: {
+        current?: null | string;
+        done?: number;
+        error?: null | string;
+        finished?: null | number;
+        running: boolean;
+        total?: number;
+    };
+}
+
 export interface CleanupCover {
     bytes?: number;
     height?: null | number;
@@ -114,6 +162,7 @@ export interface CleanupStatus {
 
 export interface CleanupSummary {
     albums: number;
+    artists: number;
     attention: number;
     checked: number;
     duplicates: number;
@@ -126,6 +175,14 @@ export interface CleanupSummary {
 }
 
 export type CleanupValue = boolean | CleanupCover | null | number | string | string[];
+
+export interface DeezerArtist {
+    fans?: number;
+    id: string;
+    link?: null | string;
+    name: null | string;
+    picture?: null | string;
+}
 
 export interface DuplicateGroup {
     keep: null | string;
@@ -196,7 +253,7 @@ export interface SongReviewItem {
     created: number;
     data: {
         fields: Record<string, { current: CleanupValue; options: CleanupOption[]; why: string }>;
-        match?: { album?: string; score: number; title?: string; via: string };
+        match?: null | { album?: string; score: number; title?: string; via: string };
         notes?: string[];
     };
     id: number;
@@ -221,6 +278,8 @@ export interface UndoResult {
 
 export const cleanupKeys = {
     all: () => [...muboxKeys.all, 'cleanup'] as const,
+    artistBiography: (id: string) => [...cleanupKeys.all(), 'artist-biography', id] as const,
+    artists: () => [...cleanupKeys.all(), 'artists'] as const,
     duplicates: () => [...cleanupKeys.all(), 'duplicates'] as const,
     history: () => [...cleanupKeys.all(), 'history'] as const,
     listening: () => [...muboxKeys.all, 'listening'] as const,
@@ -235,6 +294,22 @@ export const cleanupKeys = {
 const RUN_POLL_MS = 2000;
 
 export const cleanupQueries = {
+    artistBiography: (id: string) =>
+        queryOptions({
+            queryFn: ({ signal }) =>
+                muboxFetch<{ biography: ArtistBiography | null }>(
+                    `/cleanup/artists/${encodeURIComponent(id)}/biography`,
+                    { signal },
+                ),
+            queryKey: cleanupKeys.artistBiography(id),
+            staleTime: 5 * 60 * 1000,
+        }),
+    artists: () =>
+        queryOptions({
+            queryFn: ({ signal }) => muboxFetch<ArtistCheckList>('/cleanup/artists', { signal }),
+            queryKey: cleanupKeys.artists(),
+            refetchInterval: (query) => (query.state.data?.status.running ? RUN_POLL_MS : false),
+        }),
     duplicates: () =>
         queryOptions({
             queryFn: ({ signal }) =>
@@ -309,7 +384,22 @@ export const useInvalidateCleanup = () => {
     };
 };
 
-export const startCleanupRun = () => muboxFetch<unknown>('/cleanup/run', { method: 'POST' });
+/** `all`: look at every song again, also the ones already checked. */
+export const startCleanupRun = (all = false) =>
+    muboxFetch<unknown>(all ? '/cleanup/run?all=true' : '/cleanup/run', { method: 'POST' });
+
+export const checkArtists = () => muboxFetch('/cleanup/artists/check', { method: 'POST' });
+
+const artistPath = (id: string, action: string) =>
+    `/cleanup/artists/${encodeURIComponent(id)}/${action}`;
+
+export const fixArtist = (id: string, use: { biography: boolean; image: boolean }) =>
+    muboxFetch<ArtistCheckItem>(artistPath(id, 'fix'), { body: use, method: 'POST' });
+
+export const keepArtist = (id: string) => muboxFetch(artistPath(id, 'keep'), { method: 'POST' });
+
+export const undoArtist = (id: string) =>
+    muboxFetch<ArtistCheckItem>(artistPath(id, 'undo'), { method: 'POST' });
 
 export const stopCleanupRun = () =>
     muboxFetch<{ stopping: boolean }>('/cleanup/stop', { method: 'POST' });

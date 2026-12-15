@@ -141,6 +141,15 @@ const SongCard = ({ item }: { item: SongReviewItem }) => {
                 )}
             </div>
 
+            {(['single', 'has genre', 'artist genre'] as const).map(
+                (why) =>
+                    Object.values(item.data.fields).some((f) => f.why === why) && (
+                        <Text isMuted key={why} size="sm">
+                            {t(`mubox.cleanup.whyNote.${why.replace(' ', '_')}`)}
+                        </Text>
+                    ),
+            )}
+
             {coverField && coverOption && (
                 <div className={styles.covers}>
                     <CurrentCover
