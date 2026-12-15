@@ -35,11 +35,12 @@ test('a video inside a playlist or album is the playlist', () => {
         },
     );
     assert.equal(parseLink('https://youtu.be/dQw4w9WgXcQ?list=PLabcdefghij')?.kind, 'playlist');
-    // inside a mix it is the video (the Check result offers the mix)
+    // a list YouTube does not let anyone download leaves the video
     assert.equal(
-        parseLink('https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=RDdQw4w9WgXcQ')?.kind,
+        parseLink('https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=RDMMdQw4w9WgXcQ')?.kind,
         'video',
     );
+    assert.equal(parseLink('https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=LL')?.kind, 'video');
     // a bad video id is no link at all, whatever the list
     assert.equal(parseLink('https://www.youtube.com/watch?v=bad&list=PLabcdefghij'), null);
 });
@@ -105,4 +106,29 @@ test('a playlist YouTube Music made is a playlist, not a mix', () => {
         kind: 'playlist',
         url: `https://www.youtube.com/playlist?list=${id}`,
     });
+});
+
+test('a video inside a mix is the mix, read from that video', () => {
+    // a song YouTube played next inside a mix that grew from another song
+    assert.deepEqual(
+        parseLink(
+            'https://www.youtube.com/watch?v=jC5zXvDmN-s&list=RDdQw4w9WgXcQ&index=3&start_radio=1',
+        ),
+        {
+            id: 'RDdQw4w9WgXcQ',
+            kind: 'mix',
+            url: 'https://www.youtube.com/playlist?list=RDdQw4w9WgXcQ&v=jC5zXvDmN-s',
+        },
+    );
+    const other = 'RDEMhe7oGRhn6a8dW5Bvd6ndEQ';
+    for (const raw of [
+        `https://youtu.be/dQw4w9WgXcQ?list=${other}`,
+        `https://music.youtube.com/watch?v=dQw4w9WgXcQ&list=${other}`,
+    ]) {
+        assert.deepEqual(parseLink(raw), {
+            id: other,
+            kind: 'mix',
+            url: `https://www.youtube.com/playlist?list=${other}&v=dQw4w9WgXcQ`,
+        });
+    }
 });

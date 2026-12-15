@@ -2,10 +2,9 @@
  * Which pasted text is a YouTube video or playlist link, the same rules as mubox's urls.py (so a chip
  * means mubox will accept it). No imports on purpose: unit tested with Node's runner (links.test.ts).
  * A link to a video inside a playlist (`watch?v=X&list=Y`) is the playlist: whoever copied it from a playlist
- * or album page most likely wants that, and the Check results still let them pick single songs. Inside a mix
- * (`RD...`, the endless list YouTube makes from a song) it stays the video: that is what you get from any song
- * YouTube plays next, and the Check result offers the mix. A mix link on its own is a mix. A private list or a
- * personal mix cannot be downloaded.
+ * or album page most likely wants that, and the Check results still let them pick single songs. The same goes
+ * for a mix (`RD...`, the endless list YouTube makes from a song): the video is the song the mix is read from,
+ * so it comes first. Only a private list or a personal mix, which cannot be downloaded, leaves the video alone.
  */
 
 export interface ParsedLink {
@@ -59,12 +58,6 @@ const playlist = (raw: null | string | undefined, seed?: string): null | ParsedL
     return { id, kind: 'playlist', url };
 };
 
-/** A list inside a video link: the playlist, but never a mix (see the top of this file). */
-const listOfVideo = (raw: null | string | undefined) => {
-    const link = playlist(raw);
-    return link?.kind === 'playlist' ? link : null;
-};
-
 /** The video or playlist in one pasted word, or null when mubox would not accept it. */
 export function parseLink(raw: string): null | ParsedLink {
     const text = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(raw.trim())
@@ -84,12 +77,11 @@ export function parseLink(raw: string): null | ParsedLink {
     const v = url.searchParams.get('v')?.replace(/\/+$/, '');
     const list = url.searchParams.get('list')?.replace(/\/+$/, '');
 
-    const inList = listOfVideo(list);
-    if (url.hostname.toLowerCase() === 'youtu.be')
-        return video(segments[0]) && (inList ?? video(segments[0]));
+    // a video inside a list is the list; inside a mix, the mix is read from that video
+    const inList = (id: string | undefined) => video(id) && (playlist(list, id) ?? video(id));
+    if (url.hostname.toLowerCase() === 'youtu.be') return inList(segments[0]);
     const head = segments[0] ?? '';
-    if (head === 'watch')
-        return v !== undefined ? video(v) && (inList ?? video(v)) : playlist(list);
+    if (head === 'watch') return v !== undefined ? inList(v) : playlist(list);
     if (VIDEO_PATHS.has(head)) return video(segments[1]);
     // `&v=` on a playlist link is mubox's own way to name a mix's song
     if (head === 'playlist') return playlist(list, v);
