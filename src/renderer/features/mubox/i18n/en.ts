@@ -410,6 +410,18 @@ export const muboxEn = {
         download: { title: 'Downloader' },
         trash: { title: 'Trash' },
     },
+    playerBar: {
+        buttons: 'Player bar buttons',
+        buttons_description:
+            'Select the buttons and order in which they appear on the right of the player bar',
+        cast: 'Cast to device',
+        lyrics: 'Lyrics',
+        nowPlaying: 'Now playing view',
+        playerSettings: 'Player settings',
+        queue: 'Queue',
+        sleepTimer: 'Sleep timer',
+        volume: 'Volume',
+    },
     playlistAlbum: {
         apply: 'Apply',
         body: 'Paste a YouTube playlist or album link: the songs here get its title as album and their position in it as track number. This is saved right away.',
