@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import isElectron from 'is-electron';
 import { useTranslation } from 'react-i18next';
 
+import packageJson from '../../../../../package.json';
 import styles from './app-context-menu.module.css';
 
 import { controller } from '/@/renderer/api/controller';
@@ -17,6 +18,7 @@ import {
     installUpdate,
     useUpdateState,
 } from '/@/renderer/features/updater/use-update-state';
+import { openReleaseNotesModal } from '/@/renderer/release-notes-modal';
 import {
     useAppStore,
     useAppStoreActions,
@@ -33,7 +35,8 @@ const browser = isElectron() ? window.api.browser : null;
 
 /**
  * The app menu (the button at the right of the top bar): the title card, rescan, the music folder
- * list, settings, private mode and quit. Built like every other menu of the app (ContextMenu).
+ * list, settings, private mode, updates, release notes and quit. Built like every other menu of the
+ * app (ContextMenu).
  */
 export const AppContextMenu = () => {
     const { t } = useTranslation();
@@ -224,6 +227,16 @@ export const AppContextMenu = () => {
                     {updateItem.label}
                 </ContextMenu.Item>
             )}
+            <ContextMenu.Item
+                leftIcon="info"
+                onSelect={() =>
+                    openReleaseNotesModal(
+                        t('page.appMenu.version', { version: packageJson.version }) as string,
+                    )
+                }
+            >
+                {t('common.viewReleaseNotes')}
+            </ContextMenu.Item>
             {isElectron() && (
                 <ContextMenu.Item leftIcon="x" onSelect={() => browser?.quit()}>
                     {t('page.appMenu.quit')}
