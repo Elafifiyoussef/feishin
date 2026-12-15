@@ -242,8 +242,51 @@
     font-size: var(--theme-font-size-md);
 }
 
-.link-chips {
-    margin-bottom: var(--theme-spacing-sm);
+/* the link box: chips inside it one after another, wrapping, with the typing after the last one */
+.link-box {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--theme-spacing-xs);
+    align-content: flex-start;
+    align-items: center;
+    min-height: 7rem;
+    max-height: 18rem;
+    padding: var(--theme-spacing-sm);
+    overflow-y: auto;
+    cursor: text;
+    background: var(--theme-colors-surface);
+    border: 1px solid transparent;
+    border-radius: var(--theme-radius-md);
+
+    &:focus-within {
+        border-color: lighten(var(--theme-colors-border), 10%);
+    }
+}
+
+.link-chip {
+    max-width: 100%;
+    cursor: default;
+}
+
+.link-chip-kind {
+    margin-right: var(--theme-spacing-xs);
+    font-weight: 600;
+}
+
+.link-input {
+    flex: 1 1 14rem;
+    min-width: 8rem;
+    padding: var(--theme-spacing-xs);
+    font: inherit;
+    font-size: var(--theme-font-size-md);
+    color: var(--theme-colors-surface-foreground);
+    background: transparent;
+    border: none;
+    outline: none;
+
+    &::placeholder {
+        color: var(--theme-colors-foreground-muted);
+    }
 }
 
 .composer-bar,

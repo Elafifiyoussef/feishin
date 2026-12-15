@@ -185,13 +185,19 @@ export const muboxEn = {
             button: 'Check',
             checking: 'Checking, a few seconds per link',
             failedMany: '{{count}} links could not be checked',
-            hint: 'Ctrl + Enter to check',
+            hint: 'Enter adds a link, Ctrl + Enter checks',
+            kind: {
+                album: 'Album',
+                mix: 'Mix',
+                playlist: 'Playlist',
+                video: 'Video',
+            },
             label: 'YouTube links',
             okAll_one: '{{count}} link ok',
             okAll_other: '{{count}} links ok',
             okSome: '{{ok}} of {{total}} ok',
             placeholder:
-                'Paste YouTube or YouTube Music links: videos, playlists, albums or mixes, one per line',
+                'Paste or type YouTube or YouTube Music links: videos, playlists, albums or mixes',
             removeLink: 'Remove this link',
         },
         eta: {
