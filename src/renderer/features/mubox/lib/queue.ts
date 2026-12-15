@@ -162,6 +162,18 @@ export function estimateSecondsPerTrack(jobs: JobLike[]): null | number {
 }
 
 /**
+ * The "Clear list" mark for the recent strip: the newest finish time among the jobs that strip can show.
+ * Jobs that finished at or before the mark stay hidden; anything that finishes later shows again. It is
+ * taken from the jobs themselves (not the clock) so it is in the same units as `updated`. Returns 0 when
+ * there is nothing to clear.
+ */
+export function recentClearMark(jobs: JobLike[]): number {
+    return jobs
+        .filter((job) => job.state === 'done' || isCopyJob(job))
+        .reduce((mark, job) => Math.max(mark, job.updated), 0);
+}
+
+/**
  * What the Downloader shows: what is happening now, what failed, and a short recent strip. Finished
  * history is not listed (it lives in the library tools) and plain "already in library" skips are
  * dropped: the Check step already showed that.
@@ -180,6 +192,10 @@ export function splitActivity<T extends JobLike>(jobs: T[], limit = RECENT_LIMIT
             .slice(0, limit),
     };
 }
+
+/** The jobs the recent strip may show after a "Clear list": only those that finished after the mark. */
+export const afterClearMark = <T extends JobLike>(jobs: T[], mark: number) =>
+    mark > 0 ? jobs.filter((job) => job.updated > mark) : jobs;
 
 /** Counts for the one-line summary, from mubox's totals (not only the loaded jobs). */
 export function summarize(counts: Counts): ActivitySummary {

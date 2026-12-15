@@ -13,8 +13,14 @@ import {
 } from '/@/renderer/features/mubox/api/mubox-api';
 import { Job, JobsResponse, JobState } from '/@/renderer/features/mubox/api/types';
 import { MuboxCover } from '/@/renderer/features/mubox/components/mubox-cover';
+import { useRecentClearStore } from '/@/renderer/features/mubox/downloader/recent-clear.store';
 import { useEta } from '/@/renderer/features/mubox/downloader/use-eta';
-import { splitActivity, summarize } from '/@/renderer/features/mubox/lib/queue';
+import {
+    afterClearMark,
+    recentClearMark,
+    splitActivity,
+    summarize,
+} from '/@/renderer/features/mubox/lib/queue';
 import { AppRoute } from '/@/renderer/router/routes';
 import { Button } from '/@/shared/components/button/button';
 import { AppIconSelection, Icon, IconColor } from '/@/shared/components/icon/icon';
@@ -430,22 +436,67 @@ export const ActivityPanel = () => {
     );
 };
 
+const CLEARED_TOAST = 'mubox-recent-cleared';
+
 /**
  * The newest few finished downloads. Shown in the left column under the link box whenever there are no
- * check results (after Download the results clear, so this takes their place).
+ * check results (after Download the results clear, so this takes their place). "Clear list" only hides
+ * what is listed now (see recent-clear.store): the jobs, the files and the library are left alone, and
+ * the toast offers Undo.
  */
 export const RecentDownloads = () => {
     const { i18n, t } = useTranslation();
     // the same polled /jobs query as the activity panel
     const { data } = useQuery(muboxQueries.jobs());
-    const recent = useMemo(() => (data ? splitActivity(data.jobs).recent : null), [data]);
+    const mark = useRecentClearStore((state) => state.mark);
+    const setMark = useRecentClearStore((state) => state.setMark);
+    const recent = useMemo(
+        () => (data ? splitActivity(afterClearMark(data.jobs, mark)).recent : null),
+        [data, mark],
+    );
 
     if (!recent) return null;
 
+    const clearList = () => {
+        if (!data) return;
+        const previous = mark;
+        setMark(Math.max(previous, recentClearMark(data.jobs)));
+
+        // one toast at a time: a second clear replaces the first one's Undo
+        toast.hide(CLEARED_TOAST);
+        toast.success({
+            action: {
+                label: t('mubox.downloader.activity.actions.undo'),
+                onClick: () => setMark(previous),
+            },
+            autoClose: 8000,
+            id: CLEARED_TOAST,
+            message: t('mubox.downloader.activity.cleared'),
+        });
+    };
+
     return (
-        <ListSection title={t('mubox.downloader.activity.recent')}>
+        <ListSection
+            action={
+                recent.length > 0 ? (
+                    <Button
+                        onClick={clearList}
+                        size="compact-sm"
+                        tooltip={{ label: t('mubox.downloader.activity.actions.clearListHint') }}
+                        variant="default"
+                    >
+                        {t('mubox.downloader.activity.actions.clearList')}
+                    </Button>
+                ) : undefined
+            }
+            title={t('mubox.downloader.activity.recent')}
+        >
             {recent.length === 0 ? (
-                <p className={styles.empty}>{t('mubox.downloader.activity.recentEmpty')}</p>
+                <p className={styles.empty}>
+                    {mark > 0
+                        ? t('mubox.downloader.activity.recentCleared')
+                        : t('mubox.downloader.activity.recentEmpty')}
+                </p>
             ) : (
                 <ul className={`${styles.list} ${styles.scrollY}`}>
                     {recent.map((job) => (
