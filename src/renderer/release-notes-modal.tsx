@@ -419,28 +419,42 @@ export const ReleaseNotesModal = () => {
     const dismissRef = useRef<(() => void) | null>(null);
 
     useEffect(() => {
-        const timeoutId = setTimeout(() => {
+        let cancelled = false;
+
+        const timeoutId = setTimeout(async () => {
             const valueFromLocalStorage = localStorage.getItem('version');
             const versionString = `"${version}"`;
 
             // Only show modal if the stored version is different from current version
-            if (valueFromLocalStorage !== versionString) {
-                openModal({
-                    children: (
-                        <ReleaseNotesModalContentWrapper
-                            setDismissRef={(fn) => {
-                                dismissRef.current = fn ?? null;
-                            }}
-                        />
-                    ),
-                    onClose: () => dismissRef.current?.(),
-                    size: 'xl',
-                    title: t('common.newVersion', { version }) as string,
-                });
+            if (valueFromLocalStorage === versionString) return;
+
+            // Only open it when the GitHub release has notes; an empty or missing release is
+            // left unmarked, so notes added later still show on a later launch
+            try {
+                const { data } = await axios.get<GitHubRelease>(
+                    `${GITHUB_RELEASES_URL}/tags/${toTag(version)}`,
+                );
+                if (cancelled || !data.body?.trim()) return;
+            } catch {
+                return;
             }
+
+            openModal({
+                children: (
+                    <ReleaseNotesModalContentWrapper
+                        setDismissRef={(fn) => {
+                            dismissRef.current = fn ?? null;
+                        }}
+                    />
+                ),
+                onClose: () => dismissRef.current?.(),
+                size: 'xl',
+                title: t('common.newVersion', { version }) as string,
+            });
         }, WAIT_FOR_LOCAL_STORAGE);
 
         return () => {
+            cancelled = true;
             clearTimeout(timeoutId);
         };
     }, [t, version]);
