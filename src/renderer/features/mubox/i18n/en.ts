@@ -145,7 +145,7 @@ export const muboxEn = {
                 showDetails: 'Show details',
                 undo: 'Undo',
             },
-            cleared: 'List cleared. Your songs are still in your library.',
+            cleared: 'List cleared.',
             detail: {
                 playlist: 'Playlist',
                 uploader: 'Uploader',
@@ -161,7 +161,7 @@ export const muboxEn = {
                 waiting: 'Waiting',
             },
             recent: 'Recently downloaded',
-            recentCleared: 'List cleared. New downloads show up here.',
+            recentCleared: 'Your songs are still in your library. New downloads show up here.',
             recentEmpty: 'Nothing downloaded yet. Checked links you download show up here.',
             seeAll: 'See all in Tracks',
             states: {

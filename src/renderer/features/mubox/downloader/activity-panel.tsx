@@ -23,7 +23,6 @@ import {
 } from '/@/renderer/features/mubox/lib/queue';
 import { AppRoute } from '/@/renderer/router/routes';
 import { Button } from '/@/shared/components/button/button';
-import { Group } from '/@/shared/components/group/group';
 import { AppIconSelection, Icon, IconColor } from '/@/shared/components/icon/icon';
 import { Spinner } from '/@/shared/components/spinner/spinner';
 import { TextScrolling } from '/@/shared/components/text-scrolling/text-scrolling';
@@ -466,27 +465,13 @@ export const RecentDownloads = () => {
         // one toast at a time: a second clear replaces the first one's Undo
         toast.hide(CLEARED_TOAST);
         toast.success({
+            action: {
+                label: t('mubox.downloader.activity.actions.undo'),
+                onClick: () => setMark(previous),
+            },
             autoClose: 8000,
             id: CLEARED_TOAST,
-            message: (
-                // the text wraps; the Undo button never shrinks (Mantine buttons hide overflow, so flex cuts them)
-                <Group gap="md" justify="space-between" wrap="nowrap">
-                    <span style={{ flex: 1, minWidth: 0 }}>
-                        {t('mubox.downloader.activity.cleared')}
-                    </span>
-                    <Button
-                        onClick={() => {
-                            setMark(previous);
-                            toast.hide(CLEARED_TOAST);
-                        }}
-                        size="compact-sm"
-                        style={{ flexShrink: 0 }}
-                        variant="default"
-                    >
-                        {t('mubox.downloader.activity.actions.undo')}
-                    </Button>
-                </Group>
-            ),
+            message: t('mubox.downloader.activity.cleared'),
         });
     };
 
