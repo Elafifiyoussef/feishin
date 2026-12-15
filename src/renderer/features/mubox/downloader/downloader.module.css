@@ -411,11 +411,11 @@
 
 .entries {
     padding: var(--theme-spacing-xs) 0 0;
-    user-select: none;
 
     /* line the tracks up under the playlist title: lead column plus the gap */
     margin: var(--theme-spacing-sm) 0 0 calc(1.25rem + var(--theme-spacing-md));
     list-style: none;
+    user-select: none;
     border-top: 1px solid var(--theme-colors-border);
 }
 
@@ -454,8 +454,8 @@
 .entry-check {
     display: flex;
     align-items: center;
-    pointer-events: none;
     visibility: hidden;
+    pointer-events: none;
 
     .entry:hover &,
     .entry:focus-visible &,
