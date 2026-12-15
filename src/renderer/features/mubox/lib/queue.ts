@@ -80,19 +80,6 @@ interface EntryLike {
 
 // --- check results and the selection that becomes a download request ----------------------------------------
 
-/**
- * The songs of a playlist that a download takes: the picked ones, or when none is picked the whole list
- * (less the songs already in the library when those are left out). A song that can not be downloaded never is.
- */
-export function entriesToDownload<E extends EntryLike & { selected: boolean }>(
-    entries: E[],
-    leaveOutOwned = false,
-): E[] {
-    const usable = entries.filter((entry) => entry.id && !entry.skip);
-    const picked = usable.filter((entry) => entry.selected);
-    return picked.length ? picked : usable.filter((entry) => !(leaveOutOwned && entry.in_library));
-}
-
 /** What POST /download takes: one item per selected video, playlist context on playlist entries. */
 export function buildSelection<E extends EntryLike & { selected: boolean }>(
     items: (SelectableItem<E> & { entries?: E[] })[],
@@ -120,6 +107,19 @@ export function buildSelection<E extends EntryLike & { selected: boolean }>(
     }
 
     return out;
+}
+
+/**
+ * The songs of a playlist that a download takes: the picked ones, or when none is picked the whole list
+ * (less the songs already in the library when those are left out). A song that can not be downloaded never is.
+ */
+export function entriesToDownload<E extends EntryLike & { selected: boolean }>(
+    entries: E[],
+    leaveOutOwned = false,
+): E[] {
+    const usable = entries.filter((entry) => entry.id && !entry.skip);
+    const picked = usable.filter((entry) => entry.selected);
+    return picked.length ? picked : usable.filter((entry) => !(leaveOutOwned && entry.in_library));
 }
 
 /** Time left for `tracks` tracks, or null when it can not be estimated. */
