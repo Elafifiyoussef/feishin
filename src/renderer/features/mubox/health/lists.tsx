@@ -401,6 +401,8 @@ const RunItem = ({ run }: { run: HistoryRun }) => {
                                                     videoId={song.video_id}
                                                 />
                                             }
+                                            field={change.field}
+                                            key={change.id}
                                             suggestion={
                                                 <HistoryResult
                                                     busy={busy}
