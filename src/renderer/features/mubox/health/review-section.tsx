@@ -75,16 +75,15 @@ const pickOf = (value: string, entry: SongField): Pick => {
     return { index: Number(value.split(':')[1]), kind: 'option' };
 };
 
-/** "MusicBrainz, 60 out of 100, a guess": where a suggestion comes from and how sure it is. */
-const useOptionMeta = () => {
+/** How sure a suggestion is, as "88%" ("60%, a guess"). Where it comes from shows on hover. */
+const OptionMeta = ({ option }: { option: CleanupOption }) => {
     const { t } = useTranslation();
-    return (option: CleanupOption) => {
-        const from = t('mubox.cleanup.card.from', {
-            score: option.score,
-            source: sourceLabel(option.source),
-        });
-        return option.guess ? `${from}, ${t('mubox.cleanup.card.guess')}` : from;
-    };
+    const score = t('mubox.cleanup.card.score', { score: option.score });
+    return (
+        <span className={styles.optionMeta} title={sourceLabel(option.source)}>
+            {option.guess ? `${score}, ${t('mubox.cleanup.card.guess')}` : score}
+        </span>
+    );
 };
 
 /** What the card's buttons do. A sample card's buttons change nothing. */
@@ -175,7 +174,6 @@ interface FieldRowProps {
  */
 const FieldRow = ({ entry, field, onPick, pick }: FieldRowProps) => {
     const { t } = useTranslation();
-    const optionMeta = useOptionMeta();
     const byKey = new Map<string, CleanupOption>(
         entry.options.map((option, index) => [`option:${index}`, option]),
     );
@@ -204,11 +202,7 @@ const FieldRow = ({ entry, field, onPick, pick }: FieldRowProps) => {
                                 return (
                                     <div className={styles.optionLine}>
                                         <span>{option.label}</span>
-                                        {source && (
-                                            <span className={styles.optionMeta}>
-                                                {optionMeta(source)}
-                                            </span>
-                                        )}
+                                        {source && <OptionMeta option={source} />}
                                     </div>
                                 );
                             }}
@@ -263,7 +257,6 @@ const CurrentThumb = ({ cover, videoId }: { cover: CleanupCover | null; videoId:
 /** The cover, as a row like the others: the cover now, an arrow, the suggested one. */
 const CoverRow = ({ entry, videoId }: { entry: SongField; videoId: string }) => {
     const { t } = useTranslation();
-    const optionMeta = useOptionMeta();
     const option = entry.options[0];
     const value = option?.value as null | { size?: number; url: string };
     if (!option || !value?.url) return null;
@@ -280,7 +273,7 @@ const CoverRow = ({ entry, videoId }: { entry: SongField; videoId: string }) => 
                 <span className={styles.thumb}>
                     <img alt="" src={value.url} />
                     <span className={styles.thumbText}>{size}</span>
-                    <span className={styles.optionMeta}>{optionMeta(option)}</span>
+                    <OptionMeta option={option} />
                 </span>
             }
         />

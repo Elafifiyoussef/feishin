@@ -157,7 +157,6 @@ export const muboxEn = {
                 'Navidrome took the Deezer artist {{name}} ({{fans}} fans), who only shares the name.',
         },
         card: {
-            from: '{{source}}, {{score}} out of 100',
             guess: 'a guess',
             mixed: 'differs per song',
             sampleAction: 'This is a sample card, so nothing changed.',
@@ -165,6 +164,7 @@ export const muboxEn = {
             samplesHide: 'Hide sample cards',
             samplesNote:
                 'Made-up songs showing every kind of card and every field a card can suggest. Their buttons change nothing.',
+            score: '{{score}}%',
             songs_one: '{{count}} song',
             songs_other: '{{count}} songs',
             songsLabel: 'Songs',
