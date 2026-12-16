@@ -41,6 +41,7 @@ const everyField = song(
     -1,
     { album: 'Lemon', artist: 'Kenshi Yonezu', title: 'Lemon' },
     {
+        acoustid: { score: 92, state: 'matched' },
         fields: {
             acoustid_id: {
                 current: null,
@@ -144,6 +145,7 @@ const single = song(
     -2,
     { album: 'Kaikai Kitan', artist: 'Eve', title: 'Kaikai Kitan' },
     {
+        acoustid: { state: 'unknown' },
         fields: {
             album: {
                 current: 'Kaikai Kitan',
@@ -162,6 +164,7 @@ const genreOnly = song(
     -3,
     { album: null, artist: 'Unknown Artist', title: 'Untitled Mix' },
     {
+        acoustid: { state: 'no_fpcalc' },
         fields: {
             genre: {
                 current: null,

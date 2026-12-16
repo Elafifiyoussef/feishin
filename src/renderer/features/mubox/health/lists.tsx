@@ -24,6 +24,7 @@ import { MuboxStateMessage } from '/@/renderer/features/mubox/components/mubox-s
 import {
     ChangeRow,
     ChangeTable,
+    CollapseButton,
     CoverThumb,
     ValueBox,
 } from '/@/renderer/features/mubox/health/change-table';
@@ -326,6 +327,76 @@ const HistoryResult = ({
     );
 };
 
+interface HistorySongCardProps {
+    busy: boolean;
+    onUndo: (target: Parameters<typeof undoCleanup>[0]) => void;
+    runId: string;
+    song: HistoryRun['songs'][number];
+}
+
+/** A song of a run: what changed on it, each with Undo, and Undo this song in its head. */
+const HistorySongCard = ({ busy, onUndo, runId, song }: HistorySongCardProps) => {
+    const { t } = useTranslation();
+    const [open, setOpen] = useState(true);
+    return (
+        <div className={styles.card}>
+            <div className={styles.cardHead}>
+                <MuboxCover videoId={song.video_id} />
+                <div style={{ minWidth: 0 }}>
+                    <Text fw={500} truncate>
+                        {song.title || song.video_id}
+                    </Text>
+                    <Text isMuted size="sm" truncate>
+                        {song.artist}
+                    </Text>
+                </div>
+                <div className={styles.headEnd}>
+                    {song.changes.some((c) => !c.undone) && (
+                        <Button
+                            disabled={busy}
+                            onClick={() => onUndo({ run_id: runId, video_id: song.video_id })}
+                            size="compact-sm"
+                            variant="default"
+                        >
+                            {t('mubox.cleanup.history.undoSong')}
+                        </Button>
+                    )}
+                    <CollapseButton onToggle={() => setOpen((o) => !o)} open={open} />
+                </div>
+            </div>
+            {open && (
+                <section className={styles.group}>
+                    <ChangeTable>
+                        {song.changes.map((change) => (
+                            <ChangeRow
+                                current={
+                                    <HistoryValue
+                                        change={change}
+                                        side="old"
+                                        videoId={song.video_id}
+                                    />
+                                }
+                                field={change.field}
+                                key={change.id}
+                                suggestion={
+                                    <HistoryResult
+                                        busy={busy}
+                                        change={change}
+                                        onUndo={() =>
+                                            onUndo({ field: change.field, video_id: song.video_id })
+                                        }
+                                        videoId={song.video_id}
+                                    />
+                                }
+                            />
+                        ))}
+                    </ChangeTable>
+                </section>
+            )}
+        </div>
+    );
+};
+
 const RunItem = ({ run }: { run: HistoryRun }) => {
     const { t } = useTranslation();
     const invalidate = useInvalidateCleanup();
@@ -370,61 +441,13 @@ const RunItem = ({ run }: { run: HistoryRun }) => {
                         </div>
                     )}
                     {run.songs.map((song) => (
-                        <div className={styles.card} key={song.video_id}>
-                            <div className={styles.cardHead}>
-                                <MuboxCover videoId={song.video_id} />
-                                <div style={{ minWidth: 0 }}>
-                                    <Text fw={500} truncate>
-                                        {song.title || song.video_id}
-                                    </Text>
-                                    <Text isMuted size="sm" truncate>
-                                        {song.artist}
-                                    </Text>
-                                </div>
-                                {song.changes.some((c) => !c.undone) && (
-                                    <Button
-                                        disabled={busy}
-                                        onClick={() =>
-                                            undo({ run_id: run.id, video_id: song.video_id })
-                                        }
-                                        size="compact-sm"
-                                        variant="default"
-                                    >
-                                        {t('mubox.cleanup.history.undoSong')}
-                                    </Button>
-                                )}
-                            </div>
-                            <section className={styles.group}>
-                                <ChangeTable>
-                                    {song.changes.map((change) => (
-                                        <ChangeRow
-                                            current={
-                                                <HistoryValue
-                                                    change={change}
-                                                    side="old"
-                                                    videoId={song.video_id}
-                                                />
-                                            }
-                                            field={change.field}
-                                            key={change.id}
-                                            suggestion={
-                                                <HistoryResult
-                                                    busy={busy}
-                                                    change={change}
-                                                    onUndo={() =>
-                                                        undo({
-                                                            field: change.field,
-                                                            video_id: song.video_id,
-                                                        })
-                                                    }
-                                                    videoId={song.video_id}
-                                                />
-                                            }
-                                        />
-                                    ))}
-                                </ChangeTable>
-                            </section>
-                        </div>
+                        <HistorySongCard
+                            busy={busy}
+                            key={song.video_id}
+                            onUndo={undo}
+                            runId={run.id}
+                            song={song}
+                        />
                     ))}
                 </Stack>
             </Accordion.Panel>

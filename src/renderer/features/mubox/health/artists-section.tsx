@@ -15,6 +15,7 @@ import {
 } from '/@/renderer/features/mubox/api/cleanup-api';
 import { getMuboxErrorMessage } from '/@/renderer/features/mubox/api/client';
 import { MuboxStateMessage } from '/@/renderer/features/mubox/components/mubox-state-message';
+import { CollapseButton } from '/@/renderer/features/mubox/health/change-table';
 import { sourceLabel } from '/@/renderer/features/mubox/health/format';
 import { LongArrow } from '/@/renderer/features/mubox/health/long-arrow';
 import { RunProgress } from '/@/renderer/features/mubox/health/run-progress';
@@ -43,6 +44,7 @@ const ArtistCard = ({ item }: { item: ArtistCheckItem }) => {
     const { t } = useTranslation();
     const invalidate = useInvalidateCleanup();
     const [busy, setBusy] = useState(false);
+    const [open, setOpen] = useState(true);
     const { current, navidrome, right, suggested } = item.data;
     const fixed = item.state === 'fixed';
     const picture = fixed ? item.fixed?.image : suggested?.image;
@@ -85,64 +87,73 @@ const ArtistCard = ({ item }: { item: ArtistCheckItem }) => {
                         {reason}
                     </Text>
                 </div>
-                <Badge variant="outline">{t(`mubox.cleanup.artists.state.${item.state}`)}</Badge>
+                <div className={styles.headEnd}>
+                    <Badge variant="outline">
+                        {t(`mubox.cleanup.artists.state.${item.state}`)}
+                    </Badge>
+                    <CollapseButton onToggle={() => setOpen((o) => !o)} open={open} />
+                </div>
             </div>
 
-            <div className={styles.pictures}>
-                <Picture
-                    label={t('mubox.cleanup.artists.navidromeShows')}
-                    url={fixed ? null : current.image}
-                />
-                {picture && <LongArrow />}
-                {picture && (
+            {open && (
+                <div className={styles.pictures}>
                     <Picture
-                        label={
-                            fixed
-                                ? t('mubox.cleanup.artists.used')
-                                : `${t('mubox.cleanup.cover.suggested')} (${sourceLabel(suggested?.image_source ?? 'deezer')})`
-                        }
-                        url={picture}
+                        label={t('mubox.cleanup.artists.navidromeShows')}
+                        url={fixed ? null : current.image}
                     />
-                )}
-            </div>
+                    {picture && <LongArrow />}
+                    {picture && (
+                        <Picture
+                            label={
+                                fixed
+                                    ? t('mubox.cleanup.artists.used')
+                                    : `${t('mubox.cleanup.cover.suggested')} (${sourceLabel(suggested?.image_source ?? 'deezer')})`
+                            }
+                            url={picture}
+                        />
+                    )}
+                </div>
+            )}
 
-            <div className={styles.actions}>
-                {fixed ? (
-                    <Button
-                        disabled={busy}
-                        onClick={() =>
-                            act(() => undoArtist(item.id), t('mubox.cleanup.artists.undone'))
-                        }
-                        variant="default"
-                    >
-                        {t('mubox.cleanup.artists.undo')}
-                    </Button>
-                ) : (
-                    <>
+            {open && (
+                <div className={styles.actions}>
+                    {fixed ? (
                         <Button
                             disabled={busy}
                             onClick={() =>
-                                act(() => keepArtist(item.id), t('mubox.cleanup.artists.kept'))
+                                act(() => undoArtist(item.id), t('mubox.cleanup.artists.undone'))
                             }
                             variant="default"
                         >
-                            {t('mubox.cleanup.artists.keep')}
+                            {t('mubox.cleanup.artists.undo')}
                         </Button>
-                        <Button
-                            disabled={busy || (!picture && !suggested?.biography?.text)}
-                            onClick={() =>
-                                act(
-                                    () => fixArtist(item.id, { biography: true, image: true }),
-                                    t('mubox.cleanup.artists.fixed'),
-                                )
-                            }
-                            variant="filled"
-                        >
-                            {t('mubox.cleanup.artists.use')}
-                        </Button>
-                    </>
-                )}
-            </div>
+                    ) : (
+                        <>
+                            <Button
+                                disabled={busy}
+                                onClick={() =>
+                                    act(() => keepArtist(item.id), t('mubox.cleanup.artists.kept'))
+                                }
+                                variant="default"
+                            >
+                                {t('mubox.cleanup.artists.keep')}
+                            </Button>
+                            <Button
+                                disabled={busy || (!picture && !suggested?.biography?.text)}
+                                onClick={() =>
+                                    act(
+                                        () => fixArtist(item.id, { biography: true, image: true }),
+                                        t('mubox.cleanup.artists.fixed'),
+                                    )
+                                }
+                                variant="filled"
+                            >
+                                {t('mubox.cleanup.artists.use')}
+                            </Button>
+                        </>
+                    )}
+                </div>
+            )}
         </li>
     );
 };

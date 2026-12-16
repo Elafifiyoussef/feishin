@@ -8,6 +8,13 @@ import { muboxKeys } from '/@/renderer/features/mubox/api/mubox-api';
  * writes what it is sure about and keeps the rest for review on the Library Health page.
  */
 
+/** What AcoustID answered for a song: matched, weak, unknown, no_recording, bad_key, error, off, no_key, no_fpcalc or unreadable. */
+export interface AcoustidAnswer {
+    detail?: string;
+    score?: number;
+    state: string;
+}
+
 export interface AlbumReviewItem {
     created: number;
     data: {
@@ -255,6 +262,8 @@ export interface SelfTestCheck {
 export interface SongReviewItem {
     created: number;
     data: {
+        /** What fingerprinting answered; older cards don't have it. */
+        acoustid?: AcoustidAnswer | null;
         fields: Record<string, { current: CleanupValue; options: CleanupOption[]; why: string }>;
         match?: null | { album?: string; score: number; title?: string; via: string };
         notes?: string[];
@@ -411,16 +420,32 @@ export const stopCleanupRun = () =>
 export const startDailyCleanup = () =>
     muboxFetch<{ started: boolean }>('/cleanup/auto', { method: 'POST' });
 
+export interface AcceptResult {
+    /** Fields that could not be written (a cover that would not download); they stay on the card. */
+    failed_fields?: string[];
+}
+
 export type ReviewChoice = Record<string, { option: number } | { skip: true } | { value: string }>;
 
-export const acceptReview = (id: number, choice?: ReviewChoice) =>
-    muboxFetch<unknown>(`/cleanup/review/${id}/accept`, { body: { choice }, method: 'POST' });
-
-export const rejectReview = (id: number, lockSong = false) =>
-    muboxFetch<unknown>(`/cleanup/review/${id}/reject`, {
-        body: { lock_song: lockSong },
+/** `only`: settle just these fields; the rest stay on the card. */
+export const acceptReview = (id: number, choice?: ReviewChoice, only?: string[]) =>
+    muboxFetch<AcceptResult>(`/cleanup/review/${id}/accept`, {
+        body: { choice, only },
         method: 'POST',
     });
+
+export const rejectReview = (id: number, lockSong = false, only?: string[]) =>
+    muboxFetch<unknown>(`/cleanup/review/${id}/reject`, {
+        body: { lock_song: lockSong, only },
+        method: 'POST',
+    });
+
+/** Look the card's songs up again, every source asked afresh. New cards replace it; nothing is written. */
+export const recheckReview = (id: number) =>
+    muboxFetch<{ acoustid: (AcoustidAnswer | null)[]; reviewed: number; songs: number }>(
+        `/cleanup/review/${id}/recheck`,
+        { method: 'POST' },
+    );
 
 export const acceptAlbumReview = (id: number, action: 'apply' | 'keep' | 'unlock') =>
     muboxFetch<unknown>(`/cleanup/review/${id}/accept`, {

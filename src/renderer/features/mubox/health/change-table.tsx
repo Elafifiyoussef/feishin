@@ -8,8 +8,25 @@ import { CleanupCover } from '/@/renderer/features/mubox/api/cleanup-api';
 import { fieldLabel } from '/@/renderer/features/mubox/health/format';
 import { LongArrow } from '/@/renderer/features/mubox/health/long-arrow';
 import { useMuboxCoverSrc } from '/@/renderer/features/mubox/hooks/use-mubox-cover';
+import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 import { Icon } from '/@/shared/components/icon/icon';
 import { Table } from '/@/shared/components/table/table';
+
+/** The arrow at the end of a card's head that hides the card's details or shows them again. */
+export const CollapseButton = ({ onToggle, open }: { onToggle: () => void; open: boolean }) => {
+    const { t } = useTranslation();
+    const label = open ? t('mubox.cleanup.card.collapse') : t('mubox.cleanup.card.expand');
+    return (
+        <ActionIcon
+            aria-expanded={open}
+            aria-label={label}
+            icon={open ? 'arrowUpS' : 'arrowDownS'}
+            onClick={onToggle}
+            tooltip={{ label }}
+            variant="subtle"
+        />
+    );
+};
 
 /**
  * A value as text, in a box like a list beside it. Shows in full on hover. A note (such as where it
