@@ -12,7 +12,7 @@ import { TrashPage } from '/@/renderer/features/mubox/trash/trash-page';
 const DownloadPage = () => {
     const { t } = useTranslation();
     return (
-        <MuboxPage title={t('mubox.pages.download.title')}>
+        <MuboxPage fill title={t('mubox.pages.download.title')}>
             <DownloaderPage />
         </MuboxPage>
     );

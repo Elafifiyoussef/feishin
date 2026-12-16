@@ -17,6 +17,8 @@ interface MuboxPageProps {
     children: ReactNode;
     /** Number shown as a badge next to the title (undefined while loading). */
     count?: number;
+    /** The content fits the page and scrolls inside its own boxes, so the page itself never scrolls. */
+    fill?: boolean;
     /** A bar under the header that stays put while the content scrolls (sort, filters). */
     filterBar?: ReactNode;
     /** Pinned below the content, for example the selection bar. */
@@ -34,6 +36,7 @@ export const MuboxPage = ({
     adminOnly = false,
     children,
     count,
+    fill = false,
     filterBar,
     footer,
     headerActions,
@@ -58,7 +61,7 @@ export const MuboxPage = ({
                 {canManage && filterBar}
                 {canManage ? (
                     <>
-                        <ScrollArea>{children}</ScrollArea>
+                        <ScrollArea scrollY={!fill}>{children}</ScrollArea>
                         {footer}
                     </>
                 ) : (
