@@ -39,6 +39,7 @@ import { Accordion } from '/@/shared/components/accordion/accordion';
 import { Badge } from '/@/shared/components/badge/badge';
 import { Button } from '/@/shared/components/button/button';
 import { Icon } from '/@/shared/components/icon/icon';
+import { ConfirmModal } from '/@/shared/components/modal/modal';
 import { SegmentedControl } from '/@/shared/components/segmented-control/segmented-control';
 import { Spinner } from '/@/shared/components/spinner/spinner';
 import { Stack } from '/@/shared/components/stack/stack';
@@ -327,9 +328,70 @@ const HistoryResult = ({
     );
 };
 
+type UndoTarget = Parameters<typeof undoCleanup>[0];
+
+const songMessage = (song: HistoryRun['songs'][number]) =>
+    i18n.t('mubox.cleanup.history.confirm.song', {
+        count: song.changes.filter((c) => !c.undone).length,
+        title: song.title || song.video_id,
+    });
+
+const UndoConfirmBody = ({
+    message,
+    modalId,
+    onConfirm,
+}: {
+    message: string;
+    modalId: string;
+    onConfirm: () => Promise<void>;
+}) => {
+    const { t } = useTranslation();
+    const [loading, setLoading] = useState(false);
+
+    const run = async () => {
+        setLoading(true);
+        await onConfirm();
+        closeModal(modalId);
+    };
+
+    return (
+        <ConfirmModal
+            labels={{
+                cancel: t('mubox.cleanup.history.confirm.cancel'),
+                confirm: t('mubox.cleanup.history.undo'),
+            }}
+            loading={loading}
+            onCancel={() => closeModal(modalId)}
+            onConfirm={run}
+        >
+            <div
+                style={{ display: 'flex', flexDirection: 'column', gap: 'var(--theme-spacing-sm)' }}
+            >
+                <Text>{message}</Text>
+                <Text isMuted size="sm">
+                    {t('mubox.cleanup.history.confirm.note')}
+                </Text>
+            </div>
+        </ConfirmModal>
+    );
+};
+
+let undoCounter = 0;
+
+/** Asks before an undo writes anything; nothing changes until the user confirms. */
+const confirmUndo = (message: string, onConfirm: () => Promise<void>) => {
+    const modalId = `mubox-cleanup-undo-${(undoCounter += 1)}`;
+    openModal({
+        children: <UndoConfirmBody message={message} modalId={modalId} onConfirm={onConfirm} />,
+        closeOnClickOutside: false,
+        modalId,
+        title: i18n.t('mubox.cleanup.history.confirm.title'),
+    });
+};
+
 interface HistorySongCardProps {
     busy: boolean;
-    onUndo: (target: Parameters<typeof undoCleanup>[0]) => void;
+    onUndo: (target: UndoTarget, message: string) => void;
     runId: string;
     song: HistoryRun['songs'][number];
 }
@@ -337,7 +399,7 @@ interface HistorySongCardProps {
 /** A song of a run: what changed on it, each with Undo, and Undo this song in its head. */
 const HistorySongCard = ({ busy, onUndo, runId, song }: HistorySongCardProps) => {
     const { t } = useTranslation();
-    const [open, setOpen] = useState(true);
+    const [open, setOpen] = useState(false);
     return (
         <div className={styles.card}>
             <div className={styles.cardHead}>
@@ -354,7 +416,12 @@ const HistorySongCard = ({ busy, onUndo, runId, song }: HistorySongCardProps) =>
                     {song.changes.some((c) => !c.undone) && (
                         <Button
                             disabled={busy}
-                            onClick={() => onUndo({ run_id: runId, video_id: song.video_id })}
+                            onClick={() =>
+                                onUndo(
+                                    { run_id: runId, video_id: song.video_id },
+                                    songMessage(song),
+                                )
+                            }
                             size="compact-sm"
                             variant="default"
                         >
@@ -383,7 +450,13 @@ const HistorySongCard = ({ busy, onUndo, runId, song }: HistorySongCardProps) =>
                                         busy={busy}
                                         change={change}
                                         onUndo={() =>
-                                            onUndo({ field: change.field, video_id: song.video_id })
+                                            onUndo(
+                                                { field: change.field, video_id: song.video_id },
+                                                i18n.t('mubox.cleanup.history.confirm.field', {
+                                                    field: fieldLabel(change.field),
+                                                    title: song.title || song.video_id,
+                                                }),
+                                            )
                                         }
                                         videoId={song.video_id}
                                     />
@@ -404,7 +477,9 @@ const RunItem = ({ run }: { run: HistoryRun }) => {
     const count = run.songs.reduce((n, s) => n + s.changes.length, 0);
     const open = run.songs.some((s) => s.changes.some((c) => !c.undone));
 
-    const undo = async (target: Parameters<typeof undoCleanup>[0]) => {
+    const pending = run.songs.reduce((n, s) => n + s.changes.filter((c) => !c.undone).length, 0);
+
+    const runUndo = async (target: UndoTarget) => {
         setBusy(true);
         try {
             showUndoResult(await undoCleanup(target));
@@ -415,6 +490,9 @@ const RunItem = ({ run }: { run: HistoryRun }) => {
             setBusy(false);
         }
     };
+
+    const undo = (target: UndoTarget, message: string) =>
+        confirmUndo(message, () => runUndo(target));
 
     return (
         <Accordion.Item value={run.id}>
@@ -433,7 +511,12 @@ const RunItem = ({ run }: { run: HistoryRun }) => {
                             <Button
                                 disabled={busy}
                                 leftSection={<Icon icon="undo" />}
-                                onClick={() => undo({ run_id: run.id })}
+                                onClick={() =>
+                                    undo(
+                                        { run_id: run.id },
+                                        t('mubox.cleanup.history.confirm.run', { count: pending }),
+                                    )
+                                }
                                 variant="default"
                             >
                                 {t('mubox.cleanup.history.undoRun')}

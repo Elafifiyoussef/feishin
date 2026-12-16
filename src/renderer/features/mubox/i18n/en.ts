@@ -268,6 +268,16 @@ export const muboxEn = {
         },
         guess: 'guess',
         history: {
+            confirm: {
+                cancel: 'Cancel',
+                field: '{{field}} on {{title}} goes back to what it was before.',
+                note: 'Fields changed again since the cleanup are left as they are now.',
+                run_one: 'The {{count}} change from this run goes back to what it was before.',
+                run_other: 'All {{count}} changes from this run go back to what they were before.',
+                song_one: 'The {{count}} change on {{title}} goes back to what it was before.',
+                song_other: 'The {{count}} changes on {{title}} go back to what they were before.',
+                title: 'Undo changes?',
+            },
             downloads: '{{date}}: {{count}} changes from downloads',
             empty: 'No changes yet.',
             invisible: {
