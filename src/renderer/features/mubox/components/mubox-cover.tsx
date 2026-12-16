@@ -12,14 +12,14 @@ interface MuboxCoverProps {
 
 /** Square cover tile: the 16:9 thumbnail is cropped to fill, a muted note shows when there is none. */
 export const MuboxCover = ({ videoId, wide }: MuboxCoverProps) => {
-    const { failed, src } = useMuboxCoverSrc(videoId);
+    const { failed, src } = useMuboxCoverSrc(videoId, { full: wide });
 
     return (
         <span aria-hidden="true" className={wide ? `${styles.cover} ${styles.wide}` : styles.cover}>
             {failed ? (
                 <Icon color="muted" icon="emptySongImage" />
             ) : (
-                src && <img alt="" decoding="async" src={src} />
+                src && <img alt="" decoding="async" loading="lazy" src={src} />
             )}
         </span>
     );

@@ -45,14 +45,20 @@ const BY_FIELD: Record<string, ChangeKind> = {
     track: 'albums',
 };
 
+/** Each field's kind, kept per field object: the list keeps unchanged objects between reads. */
+const kindCache = new WeakMap<SongField, ChangeKind>();
+
 /** A change that only fixes spaces or look-alike letters counts as an invisible fix, whatever its field. */
 export const fieldKind = (field: string, entry: SongField): ChangeKind => {
+    const kept = kindCache.get(entry);
+    if (kept) return kept;
     const first = entry.options[0]?.value;
-    if (first !== undefined && invisibleChange(entry.current, first as CleanupValue)) {
-        return 'invisible';
-    }
-    if (BY_FIELD[field]) return BY_FIELD[field];
-    return field.startsWith('mb_') ? 'ids' : 'other';
+    const kind: ChangeKind =
+        first !== undefined && invisibleChange(entry.current, first as CleanupValue)
+            ? 'invisible'
+            : (BY_FIELD[field] ?? (field.startsWith('mb_') ? 'ids' : 'other'));
+    kindCache.set(entry, kind);
+    return kind;
 };
 
 /** The fields of a song card that show under the filter, minus the ones its album group shows. */
@@ -106,15 +112,15 @@ const albumOf = (item: SongReviewItem) => {
 /** The fields shown on every song of the group whose first suggestion is the same on all of them. */
 const sharedFields = (items: SongReviewItem[], kind: ChangeKind | null) => {
     const [first, ...rest] = items;
+    const restShown = rest.map((item) => new Set(visibleFields(item, kind)));
     return visibleFields(first, kind).filter((field) => {
         if (OWN.includes(field)) return false;
         const value = firstValue(first.data.fields[field]);
         return (
             value !== null &&
             rest.every(
-                (item) =>
-                    visibleFields(item, kind).includes(field) &&
-                    firstValue(item.data.fields[field]) === value,
+                (item, index) =>
+                    restShown[index].has(field) && firstValue(item.data.fields[field]) === value,
             )
         );
     });
@@ -136,7 +142,9 @@ export const reviewEntries = (items: ReviewItem[], kind: ChangeKind | null): Rev
         const album = albumOf(item);
         if (!album) continue;
         const key = album.toLocaleLowerCase();
-        byAlbum.set(key, [...(byAlbum.get(key) ?? []), item]);
+        const songs = byAlbum.get(key);
+        if (songs) songs.push(item);
+        else byAlbum.set(key, [item]);
     }
 
     const groups = new Map<number, AlbumGroup>();

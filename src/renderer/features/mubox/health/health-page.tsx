@@ -31,6 +31,9 @@ import { SegmentedControl } from '/@/shared/components/segmented-control/segment
 import { Text } from '/@/shared/components/text/text';
 import { toast } from '/@/shared/components/toast/toast';
 
+/** While a run adds cards, the review list (the largest) is read again at most this often. */
+const REVIEW_READ_EVERY_MS = 10_000;
+
 type Section = 'artists' | 'duplicates' | 'history' | 'locked' | 'missing' | 'review';
 
 const SECTIONS: Section[] = ['review', 'duplicates', 'missing', 'artists', 'history', 'locked'];
@@ -92,9 +95,9 @@ export const HealthPage = () => {
         summary.data?.locked,
         summary.data?.artists,
     ].join('/');
+    const lastReviewRead = useRef(0);
     useEffect(() => {
         for (const key of [
-            cleanupKeys.review(),
             cleanupKeys.duplicates(),
             cleanupKeys.missing(),
             cleanupKeys.locks(),
@@ -103,7 +106,18 @@ export const HealthPage = () => {
         ]) {
             queryClient.invalidateQueries({ queryKey: key });
         }
-    }, [countsKey, queryClient]);
+        const readReview = () => {
+            lastReviewRead.current = Date.now();
+            queryClient.invalidateQueries({ queryKey: cleanupKeys.review() });
+        };
+        const wait = running ? lastReviewRead.current + REVIEW_READ_EVERY_MS - Date.now() : 0;
+        if (wait <= 0) {
+            readReview();
+            return undefined;
+        }
+        const timer = setTimeout(readReview, wait);
+        return () => clearTimeout(timer);
+    }, [countsKey, queryClient, running]);
 
     const paused = Object.entries(summary.data?.sources ?? {})
         .filter(([, s]) => s.paused)

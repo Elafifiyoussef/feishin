@@ -1,4 +1,12 @@
-import { createContext, memo, ReactNode, useContext, useState } from 'react';
+import {
+    createContext,
+    memo,
+    ReactNode,
+    SetStateAction,
+    useCallback,
+    useContext,
+    useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 
 import styles from './health.module.css';
@@ -76,6 +84,8 @@ export interface ReviewActions {
     enqueue: <T>(task: () => Promise<T>) => Promise<T>;
     /** Takes the fields off the card (all of them: the card goes); null for a whole album card. */
     hide: (id: number, fields: null | string[]) => void;
+    /** Each card's own choices (open, picks), kept while the card is out of view and not drawn. */
+    kept: Map<string, unknown>;
     settle: (id: number, fields: null | string[], task: () => Promise<unknown>) => void;
 }
 
@@ -85,6 +95,22 @@ const useReview = () => {
     const actions = useContext(ReviewContext);
     if (!actions) throw new Error('Review cards need the review section around them');
     return actions;
+};
+
+/** Like useState, but the value outlives the card: scrolled out of view and back, it is the same. */
+const useKeptState = <T,>(key: string, initial: T) => {
+    const { kept } = useReview();
+    const [value, setValue] = useState<T>(() => (kept.has(key) ? (kept.get(key) as T) : initial));
+    const set = useCallback(
+        (next: SetStateAction<T>) =>
+            setValue((previous) => {
+                const value = typeof next === 'function' ? (next as (was: T) => T)(previous) : next;
+                kept.set(key, value);
+                return value;
+            }),
+        [key, kept],
+    );
+    return [value, set] as const;
 };
 
 type Pick = { index: number; kind: 'option' } | { kind: 'keep' } | { kind: 'own'; value: string };
@@ -215,6 +241,15 @@ const FixedValue = ({ field, value }: { field: string; value: string }) => (
 type CoverValue = null | { size?: null | number; url: string };
 
 /**
+ * The same picture at 250 px where the source offers one (Cover Art Archive, Deezer), for the small
+ * preview box: a 1200 px picture per card is slow to load and to draw. Applying still uses `url`.
+ */
+const previewUrl = (url: string) =>
+    url
+        .replace(/^(https:\/\/[^/]*coverartarchive\.org\/.+)-(?:1200|500)\.jpg$/, '$1-250.jpg')
+        .replace(/^(https:\/\/[^/]*dzcdn\.net\/images\/cover\/[0-9a-f]+\/)\d+x\d+-/, '$1250x250-');
+
+/**
  * The picked cover, small, before its list. A picture that does not load says so, with Retry,
  * instead of the browser's broken image.
  */
@@ -249,7 +284,14 @@ const CoverPreview = ({ url }: { url: null | string }) => {
         <span className={styles.coverPreview}>
             <span className={styles.previewBox}>
                 {url ? (
-                    <img alt="" key={attempt} onError={() => setFailed(true)} src={url} />
+                    <img
+                        alt=""
+                        decoding="async"
+                        key={attempt}
+                        loading="lazy"
+                        onError={() => setFailed(true)}
+                        src={previewUrl(url)}
+                    />
                 ) : (
                     <Icon color="muted" icon="emptySongImage" />
                 )}
@@ -410,8 +452,9 @@ export const SongCard = memo(({ exclude, item, kind = null, preview }: SongCardP
     const { t } = useTranslation();
     const { settle } = useReview();
     const { checking, recheck } = useRecheck(item.id, preview);
-    const [open, setOpen] = useState(true);
-    const [picks, setPicks] = useState<Record<string, Pick>>({});
+    const keyOf = `${preview ? 'sample' : 'song'}-${item.id}`;
+    const [open, setOpen] = useKeptState(`${keyOf}-open`, true);
+    const [picks, setPicks] = useKeptState<Record<string, Pick>>(`${keyOf}-picks`, {});
     const all = item.data.fields;
     const every = Object.keys(all);
     const shown = visibleFields(item, kind, exclude);
@@ -532,7 +575,7 @@ export const AlbumCard = memo(({ item, preview }: { item: AlbumReviewItem; previ
     const { t } = useTranslation();
     const { settle } = useReview();
     const { checking, recheck } = useRecheck(item.id, preview);
-    const [open, setOpen] = useState(true);
+    const [open, setOpen] = useKeptState(`${preview ? 'sample' : 'album'}-${item.id}-open`, true);
     const { blocked, current, proposed, songs, split, values } = item.data;
     const moving = Math.max(songs.length - blocked.length - split.length, 0);
     const mixed = t('mubox.cleanup.card.mixed');
@@ -683,9 +726,9 @@ export const AlbumGroupCard = memo(
     ({ group, kind }: { group: AlbumGroup; kind: ChangeKind | null }) => {
         const { t } = useTranslation();
         const { settle } = useReview();
-        const [open, setOpen] = useState(true);
-        const [picks, setPicks] = useState<Record<string, Pick>>({});
         const [first] = group.items;
+        const [open, setOpen] = useKeptState(`group-${first.id}-open`, true);
+        const [picks, setPicks] = useKeptState<Record<string, Pick>>(`group-${first.id}-picks`, {});
         const count = group.items.length;
         const mixed = t('mubox.cleanup.card.mixed');
         const artists = [...new Set(group.items.map((item) => item.song.artist).filter(Boolean))];
@@ -789,4 +832,11 @@ export const AlbumGroupCard = memo(
             </li>
         );
     },
+    // the list makes a new group each time it is read; the same songs and fields draw the same card
+    (a, b) =>
+        a.kind === b.kind &&
+        a.group.album === b.group.album &&
+        a.group.fields.join() === b.group.fields.join() &&
+        a.group.items.length === b.group.items.length &&
+        a.group.items.every((item, index) => item === b.group.items[index]),
 );

@@ -14,6 +14,7 @@ import {
 } from '/@/renderer/features/mubox/api/cleanup-api';
 import { getMuboxErrorMessage } from '/@/renderer/features/mubox/api/client';
 import { MuboxStateMessage } from '/@/renderer/features/mubox/components/mubox-state-message';
+import { editedByCard, watchEditedSongs } from '/@/renderer/features/mubox/health/after-edit';
 import {
     AlbumCard,
     AlbumGroupCard,
@@ -26,19 +27,18 @@ import {
     countKinds,
     KINDS,
     reviewEntries,
+    ReviewEntry,
     visibleFields,
 } from '/@/renderer/features/mubox/health/review-kinds';
 import { SAMPLE_ITEMS } from '/@/renderer/features/mubox/health/review-samples';
 import { RunProgress } from '/@/renderer/features/mubox/health/run-progress';
+import { useVisibleCards } from '/@/renderer/features/mubox/health/use-visible-cards';
 import { Button } from '/@/shared/components/button/button';
 import { Icon } from '/@/shared/components/icon/icon';
 import { SegmentedControl } from '/@/shared/components/segmented-control/segmented-control';
 import { Spinner } from '/@/shared/components/spinner/spinner';
 import { Text } from '/@/shared/components/text/text';
 import { toast } from '/@/shared/components/toast/toast';
-
-/** Cards are drawn this many at a time; the next ones come when the end of the list scrolls in. */
-const PAGE = 20;
 
 type Hidden = Record<number, string[] | true>;
 
@@ -56,7 +56,7 @@ const withoutHidden = (items: ReviewItem[], hidden: Hidden): ReviewItem[] =>
     });
 
 /** The cards' buttons: each card leaves at once and its request queues behind the others. */
-const useReviewActions = () => {
+const useReviewActions = (items: ReviewItem[] | undefined) => {
     const { t } = useTranslation();
     const invalidate = useInvalidateCleanup();
     const invalidateRef = useRef(invalidate);
@@ -64,6 +64,9 @@ const useReviewActions = () => {
     const queue = useRef<Promise<unknown>>(Promise.resolve());
     const pending = useRef(0);
     const [hidden, setHidden] = useState<Hidden>({});
+    const [kept] = useState(() => new Map<string, unknown>());
+    const itemsRef = useRef(items);
+    itemsRef.current = items;
 
     const hide = useCallback((id: number, fields: null | string[]) => {
         setHidden((h) => {
@@ -102,6 +105,8 @@ const useReviewActions = () => {
             hide(id, fields);
             return enqueue(task).then(
                 (result) => {
+                    const item = itemsRef.current?.find((i) => i.id === id);
+                    if (item) watchEditedSongs(editedByCard(item));
                     const failed = (result as AcceptResult | undefined)?.failed_fields;
                     if (failed?.length) {
                         show(id, failed);
@@ -120,27 +125,45 @@ const useReviewActions = () => {
     );
 
     const actions = useMemo<ReviewActions>(
-        () => ({ enqueue, hide, settle: (id, fields, task) => void settle(id, fields, task) }),
-        [enqueue, hide, settle],
+        () => ({
+            enqueue,
+            hide,
+            kept,
+            settle: (id, fields, task) => void settle(id, fields, task),
+        }),
+        [enqueue, hide, kept, settle],
     );
     return { actions, hidden, settle };
 };
 
-/** Calls onMore each time the end of the list comes near the view. */
-const useMoreOnScroll = (onMore: () => void) => {
-    const more = useRef(onMore);
-    more.current = onMore;
-    const [node, setNode] = useState<HTMLDivElement | null>(null);
-    useEffect(() => {
-        if (!node) return undefined;
-        const observer = new IntersectionObserver(
-            (entries) => entries.some((entry) => entry.isIntersecting) && more.current(),
-            { rootMargin: '600px 0px' },
-        );
-        observer.observe(node);
-        return () => observer.disconnect();
-    }, [node]);
-    return setNode;
+const entryKey = (entry: ReviewEntry) =>
+    entry.type === 'group'
+        ? `group-${entry.group.items[0].id}`
+        : `${entry.item.kind}-${entry.item.id}`;
+
+/** The list draws only the cards near the view; the rest are empty space of their height. */
+const CardList = ({ entries, kind }: { entries: ReviewEntry[]; kind: ChangeKind | null }) => {
+    const keys = useMemo(() => entries.map(entryKey), [entries]);
+    const { after, before, end, listRef, start } = useVisibleCards(keys);
+    return (
+        <ul
+            className={styles.cardList}
+            ref={listRef}
+            style={{ paddingBottom: after, paddingTop: before }}
+        >
+            {entries
+                .slice(start, end)
+                .map((entry) =>
+                    entry.type === 'group' ? (
+                        <AlbumGroupCard group={entry.group} key={entryKey(entry)} kind={kind} />
+                    ) : entry.item.kind === 'album' ? (
+                        <AlbumCard item={entry.item} key={entryKey(entry)} />
+                    ) : (
+                        <SongCard item={entry.item} key={entryKey(entry)} kind={kind} />
+                    ),
+                )}
+        </ul>
+    );
 };
 
 /** Sample cards with made-up songs, so every kind of card and field can be seen without a run. */
@@ -187,9 +210,8 @@ const SampleCards = () => {
 export const ReviewSection = () => {
     const { t } = useTranslation();
     const query = useQuery(cleanupQueries.review());
-    const { actions, hidden, settle } = useReviewActions();
+    const { actions, hidden, settle } = useReviewActions(query.data?.items);
     const [kind, setKind] = useState<ChangeKind | null>(null);
-    const [shownCount, setShownCount] = useState(PAGE);
     const [progress, setProgress] = useState<null | { done: number; total: number }>(null);
 
     const items = useMemo(
@@ -198,7 +220,6 @@ export const ReviewSection = () => {
     );
     const counts = useMemo(() => countKinds(items), [items]);
     const entries = useMemo(() => reviewEntries(items, kind), [items, kind]);
-    const sentinel = useMoreOnScroll(() => setShownCount((n) => n + PAGE));
 
     // a kind with no card left goes back to every card
     useEffect(() => {
@@ -207,7 +228,6 @@ export const ReviewSection = () => {
 
     const pickKind = (value: string) => {
         setKind(value === 'all' ? null : (value as ChangeKind));
-        setShownCount(PAGE);
     };
 
     /** Every card the filter shows takes its first suggestion for the fields shown, one after another. */
@@ -287,25 +307,8 @@ export const ReviewSection = () => {
                         title={t('mubox.cleanup.empty.review')}
                     />
                 ) : (
-                    <ul className={styles.cardList}>
-                        {entries
-                            .slice(0, shownCount)
-                            .map((entry) =>
-                                entry.type === 'group' ? (
-                                    <AlbumGroupCard
-                                        group={entry.group}
-                                        key={`group-${entry.group.items[0].id}`}
-                                        kind={kind}
-                                    />
-                                ) : entry.item.kind === 'album' ? (
-                                    <AlbumCard item={entry.item} key={entry.item.id} />
-                                ) : (
-                                    <SongCard item={entry.item} key={entry.item.id} kind={kind} />
-                                ),
-                            )}
-                    </ul>
+                    <CardList entries={entries} kind={kind} />
                 )}
-                {entries.length > shownCount && <div key={shownCount} ref={sentinel} />}
                 <SampleCards />
             </div>
         </ReviewContext.Provider>

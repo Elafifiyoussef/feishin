@@ -106,7 +106,7 @@ export const CoverThumb = ({
     return (
         <span className={styles.thumb}>
             {live && cover && !failed && src ? (
-                <img alt="" src={src} />
+                <img alt="" decoding="async" loading="lazy" src={src} />
             ) : (
                 <span className={styles.thumbEmpty}>
                     <Icon color="muted" icon="emptySongImage" size="lg" />
