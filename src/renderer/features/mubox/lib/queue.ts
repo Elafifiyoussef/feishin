@@ -243,6 +243,26 @@ export function splitActivity<T extends JobLike>(jobs: T[], limit = RECENT_LIMIT
 export const afterClearMark = <T extends JobLike>(jobs: T[], mark: number) =>
     mark > 0 ? jobs.filter((job) => job.updated > mark) : jobs;
 
+/**
+ * Spotify songs being found on YouTube Music, split like downloads (ADR-0014): the active ones (being searched
+ * for, then waiting, in queue order) and the ones that need action (not found, failed or canceled, newest
+ * first). Found songs are downloads by then and show as those.
+ */
+export function splitFinds<F extends { id: number; state: string; updated: number }>(
+    finds: F[],
+): { active: F[]; failed: F[] } {
+    const of = (...states: string[]) => finds.filter((find) => states.includes(find.state));
+    return {
+        active: [
+            ...of('running').sort((a, b) => a.id - b.id),
+            ...of('queued').sort((a, b) => a.id - b.id),
+        ],
+        failed: of('not_found', 'failed', 'canceled').sort(
+            (a, b) => b.updated - a.updated || b.id - a.id,
+        ),
+    };
+}
+
 /** Counts for the one-line summary, from mubox's totals (not only the loaded jobs). */
 export function summarize(counts: Counts): ActivitySummary {
     return {

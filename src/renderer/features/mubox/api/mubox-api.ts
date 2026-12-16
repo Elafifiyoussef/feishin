@@ -241,6 +241,16 @@ export const useResumeQueue = () => {
     });
 };
 
+/** Cancel one waiting Spotify song, or search again for one that was not found (like a job's buttons). */
+export const useFindAction = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: ({ action, id }: { action: 'cancel' | 'retry'; id: number }) =>
+            muboxFetch<{ ok: boolean }>(`/finds/${id}/${action}`, { method: 'POST' }),
+        onSettled: () => queryClient.invalidateQueries({ queryKey: muboxKeys.finds() }),
+    });
+};
+
 export const useJobAction = () => {
     const queryClient = useQueryClient();
     return useMutation({
