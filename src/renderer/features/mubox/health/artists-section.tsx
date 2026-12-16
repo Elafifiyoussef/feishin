@@ -127,7 +127,7 @@ const ArtistCard = ({ item }: { item: ArtistCheckItem }) => {
                             {t('mubox.cleanup.artists.keep')}
                         </Button>
                         <Button
-                            disabled={busy || (!picture && !bio?.text)}
+                            disabled={busy || (!picture && !suggested?.biography?.text)}
                             onClick={() =>
                                 act(
                                     () => fixArtist(item.id, { biography: true, image: true }),
