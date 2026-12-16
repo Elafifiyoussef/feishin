@@ -416,8 +416,11 @@ export const muboxEn = {
             },
             cleared: 'List cleared.',
             detail: {
+                artists: 'Artists',
                 playlist: 'Playlist',
+                spotify: 'From Spotify',
                 uploader: 'Uploader',
+                youtubeMusic: 'YouTube Music',
             },
             failed: 'Failed',
             idle: 'Nothing in progress',
@@ -426,7 +429,10 @@ export const muboxEn = {
                 canceled: 'Canceled',
                 downloading: 'Downloading',
                 failed: 'Failed',
+                finding: 'Finding it on YouTube Music',
                 followsOther: 'Waiting for the same song from another download',
+                notFound: 'Not found on YouTube Music',
+                toFind: 'Waiting to be found on YouTube Music',
                 waiting: 'Waiting',
             },
             recent: 'Recently downloaded',
@@ -487,20 +493,6 @@ export const muboxEn = {
                 underAMinute: '<1m',
             },
             underAMinute: 'under a minute',
-        },
-        finds: {
-            actions: {
-                cancel: 'Cancel',
-                clear: 'Clear',
-                retry: 'Search again',
-            },
-            notFound: 'Not found on YouTube Music',
-            summary: {
-                found: '{{count}} found',
-                notFound: '{{count}} not found',
-                waiting: '{{count}} to find',
-            },
-            title: 'Finding Spotify songs on YouTube Music',
         },
         results: {
             chooseVideos: 'Choose videos',

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { memo, useMemo, useState } from 'react';
+import { memo, ReactNode, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
@@ -8,11 +8,19 @@ import styles from './downloader.module.css';
 import { getMuboxErrorMessage } from '/@/renderer/features/mubox/api/client';
 import {
     muboxQueries,
+    useFindAction,
     useFindsAction,
     useJobAction,
     useJobsBulkAction,
 } from '/@/renderer/features/mubox/api/mubox-api';
-import { Job, JobsResponse, JobState } from '/@/renderer/features/mubox/api/types';
+import {
+    Find,
+    FindsResponse,
+    FindState,
+    Job,
+    JobsResponse,
+    JobState,
+} from '/@/renderer/features/mubox/api/types';
 import { MuboxCover } from '/@/renderer/features/mubox/components/mubox-cover';
 import { useRecentClearStore } from '/@/renderer/features/mubox/downloader/recent-clear.store';
 import { useEta } from '/@/renderer/features/mubox/downloader/use-eta';
@@ -20,6 +28,7 @@ import {
     afterClearMark,
     recentClearMark,
     splitActivity,
+    splitFinds,
     summarize,
 } from '/@/renderer/features/mubox/lib/queue';
 import { AppRoute } from '/@/renderer/router/routes';
@@ -93,59 +102,41 @@ const TitleLink = ({ job }: { job: Job }) => (
     </a>
 );
 
+interface RowDetail {
+    label: string;
+    value: string;
+}
+
 /**
- * A job that is waiting, running or failed: state icon, the title, and what is happening to it
- * (waiting, downloading, the error). Who, from where and the like open with the arrow, before the
- * one action the job allows.
+ * One waiting, running or failed item of the activity panel: state icon, the title, and what is happening to
+ * it. Who, from where and the like open with the arrow, before the one action the item allows. A download
+ * and a Spotify song being found on YouTube Music (ADR-0014) both use it, so they look and act the same.
  */
-const ActiveRow = memo(({ job }: { job: Job }) => {
+const ActivityRow = ({
+    action,
+    details,
+    error,
+    state,
+    status,
+    title,
+}: {
+    action?: { label: string; loading: boolean; onClick: () => void };
+    details: RowDetail[];
+    error: boolean;
+    state: JobState;
+    status: string;
+    title: ReactNode;
+}) => {
     const { t } = useTranslation();
-    const action = useJobAction();
     const [open, setOpen] = useState(false);
-
-    const status =
-        job.state === 'failed'
-            ? job.error || t('mubox.downloader.activity.note.failed')
-            : job.state === 'running'
-              ? t('mubox.downloader.activity.note.downloading')
-              : job.state === 'canceled'
-                ? t('mubox.downloader.activity.note.canceled')
-                : job.follows_other
-                  ? t('mubox.downloader.activity.note.followsOther')
-                  : t('mubox.downloader.activity.note.waiting');
-
-    // what the arrow opens, each with its label; a job with nothing to show has no arrow
-    const details = [
-        { label: t('mubox.downloader.activity.detail.uploader'), value: job.uploader },
-        {
-            label: t('mubox.downloader.activity.detail.playlist'),
-            value: job.playlist_title
-                ? `${job.playlist_title}${job.position ? ` #${job.position}` : ''}`
-                : '',
-        },
-    ].filter((detail): detail is { label: string; value: string } => Boolean(detail.value));
-
-    const run = (what: 'cancel' | 'retry') => {
-        action.mutate(
-            { action: what, id: job.id },
-            { onError: (error) => toast.error({ message: getMuboxErrorMessage(error) }) },
-        );
-    };
-
-    const mark = STATE_ICON[job.state];
-    const verb =
-        job.state === 'failed' || job.state === 'canceled'
-            ? 'retry'
-            : job.state === 'queued'
-              ? 'cancel'
-              : null;
+    const mark = STATE_ICON[state];
 
     return (
         // the same stacked row as a playlist in the check results: the header, then what opens under it
         <li className={`${styles.row} ${styles.playlistRow}`}>
             <div className={styles.rowHead}>
                 <span
-                    aria-label={t(`mubox.downloader.activity.states.${job.state}`)}
+                    aria-label={t(`mubox.downloader.activity.states.${state}`)}
                     className={styles.rowLead}
                     role="img"
                 >
@@ -156,8 +147,8 @@ const ActiveRow = memo(({ job }: { job: Job }) => {
                     />
                 </span>
                 <div className={styles.body}>
-                    <TitleLink job={job} />
-                    <Line error={job.state === 'failed'} title={status}>
+                    {title}
+                    <Line error={error} title={status}>
                         {status}
                     </Line>
                 </div>
@@ -178,16 +169,16 @@ const ActiveRow = memo(({ job }: { job: Job }) => {
                         </Button>
                     )}
                     {/* a row with no action has nothing here: the arrow moves to the right edge */}
-                    {verb && (
+                    {action && (
                         <div className={styles.rowAction}>
                             <Button
                                 fullWidth
-                                loading={action.isPending}
-                                onClick={() => run(verb)}
+                                loading={action.loading}
+                                onClick={action.onClick}
                                 size="compact-sm"
                                 variant="default"
                             >
-                                {t(`mubox.downloader.activity.actions.${verb}`)}
+                                {action.label}
                             </Button>
                         </div>
                     )}
@@ -208,6 +199,153 @@ const ActiveRow = memo(({ job }: { job: Job }) => {
                 </ul>
             )}
         </li>
+    );
+};
+
+const withValue = (details: { label: string; value: null | string | undefined }[]) =>
+    details.filter((detail): detail is RowDetail => Boolean(detail.value));
+
+/** A download that is waiting, running or failed. */
+const ActiveRow = memo(({ job }: { job: Job }) => {
+    const { t } = useTranslation();
+    const action = useJobAction();
+
+    const status =
+        job.state === 'failed'
+            ? job.error || t('mubox.downloader.activity.note.failed')
+            : job.state === 'running'
+              ? t('mubox.downloader.activity.note.downloading')
+              : job.state === 'canceled'
+                ? t('mubox.downloader.activity.note.canceled')
+                : job.follows_other
+                  ? t('mubox.downloader.activity.note.followsOther')
+                  : t('mubox.downloader.activity.note.waiting');
+
+    const details = withValue([
+        { label: t('mubox.downloader.activity.detail.uploader'), value: job.uploader },
+        {
+            label: t('mubox.downloader.activity.detail.playlist'),
+            value: job.playlist_title
+                ? `${job.playlist_title}${job.position ? ` #${job.position}` : ''}`
+                : '',
+        },
+    ]);
+
+    const verb =
+        job.state === 'failed' || job.state === 'canceled'
+            ? 'retry'
+            : job.state === 'queued'
+              ? 'cancel'
+              : null;
+
+    return (
+        <ActivityRow
+            action={
+                verb
+                    ? {
+                          label: t(`mubox.downloader.activity.actions.${verb}`),
+                          loading: action.isPending,
+                          onClick: () =>
+                              action.mutate(
+                                  { action: verb, id: job.id },
+                                  {
+                                      onError: (error) =>
+                                          toast.error({ message: getMuboxErrorMessage(error) }),
+                                  },
+                              ),
+                      }
+                    : undefined
+            }
+            details={details}
+            error={job.state === 'failed'}
+            state={job.state}
+            status={status}
+            title={<TitleLink job={job} />}
+        />
+    );
+});
+
+/** How a Spotify song being found shows: as the download state it stands for. */
+const FIND_STATE: Record<FindState, JobState> = {
+    canceled: 'canceled',
+    failed: 'failed',
+    found: 'done',
+    not_found: 'failed',
+    queued: 'queued',
+    running: 'running',
+};
+
+/**
+ * A Spotify song that is waiting to be found on YouTube Music, being searched for, or was not found. Once found
+ * it is an ordinary download and shows as one. Its title has no link: there is no video yet.
+ */
+const FindRow = memo(({ find }: { find: Find }) => {
+    const { t } = useTranslation();
+    const action = useFindAction();
+
+    const status =
+        find.state === 'not_found'
+            ? t('mubox.downloader.activity.note.notFound')
+            : find.state === 'failed'
+              ? find.note || t('mubox.downloader.activity.note.failed')
+              : find.state === 'running'
+                ? t('mubox.downloader.activity.note.finding')
+                : find.state === 'canceled'
+                  ? t('mubox.downloader.activity.note.canceled')
+                  : t('mubox.downloader.activity.note.toFind');
+
+    const details = withValue([
+        { label: t('mubox.downloader.activity.detail.artists'), value: find.artists },
+        {
+            label: t('mubox.downloader.activity.detail.spotify'),
+            value: find.source_title
+                ? `${find.source_title}${find.position ? ` #${find.position}` : ''}`
+                : '',
+        },
+        // what YouTube Music came closest with, when nothing matched
+        {
+            label: t('mubox.downloader.activity.detail.youtubeMusic'),
+            value: find.state === 'not_found' ? find.note : null,
+        },
+    ]);
+
+    const verb =
+        find.state === 'not_found' || find.state === 'failed' || find.state === 'canceled'
+            ? 'retry'
+            : find.state === 'queued'
+              ? 'cancel'
+              : null;
+
+    return (
+        <ActivityRow
+            action={
+                verb
+                    ? {
+                          label: t(`mubox.downloader.activity.actions.${verb}`),
+                          loading: action.isPending,
+                          onClick: () =>
+                              action.mutate(
+                                  { action: verb, id: find.id },
+                                  {
+                                      onError: (error) =>
+                                          toast.error({ message: getMuboxErrorMessage(error) }),
+                                  },
+                              ),
+                      }
+                    : undefined
+            }
+            details={details}
+            error={FIND_STATE[find.state] === 'failed'}
+            state={FIND_STATE[find.state]}
+            status={status}
+            title={
+                <div className={styles.line} title={find.title}>
+                    <TextScrolling fw={500} size="md" {...SCROLL}>
+                        {find.title}
+                    </TextScrolling>
+                </div>
+            }
+        />
     );
 });
 
@@ -261,14 +399,25 @@ const SummaryCount = ({
     );
 };
 
-/** Downloading, waiting and failed as colored icons on the left; the time left, short, on the right. */
-const Summary = ({ data }: { data?: JobsResponse }) => {
+/**
+ * Downloading, waiting and failed as colored icons on the left; the time left, short, on the right. Spotify
+ * songs still to find on YouTube Music count as waiting, being searched for as running, not found as failed.
+ */
+const Summary = ({ data, finds }: { data?: JobsResponse; finds?: FindsResponse }) => {
     const { t } = useTranslation();
     const { etaShort, etaText } = useEta();
 
     if (!data) return null;
 
-    const { failed, running, waiting } = summarize(data.counts);
+    const jobs = summarize(data.counts);
+    const findCounts = finds?.counts ?? {};
+    const running = jobs.running + (findCounts.running ?? 0);
+    const waiting = jobs.waiting + (findCounts.queued ?? 0);
+    const failed =
+        jobs.failed +
+        (findCounts.not_found ?? 0) +
+        (findCounts.failed ?? 0) +
+        (findCounts.canceled ?? 0);
     const busy = running + waiting > 0 && !data.pause.paused;
     const eta = busy ? etaShort(running + waiting) : '';
 
@@ -348,113 +497,44 @@ const ListSection = ({
 );
 
 /**
- * Spotify songs being found on YouTube Music (ADR-0014): how many wait, how many were found (they are
- * downloads now) and which were not found, with a note on the closest result. Hidden when there are none.
- */
-const FindsSection = () => {
-    const { t } = useTranslation();
-    const { data } = useQuery(muboxQueries.finds());
-    const action = useFindsAction();
-
-    const finds = data?.finds.filter((find) => find.state !== 'canceled') ?? [];
-    if (finds.length === 0) return null;
-
-    const counts = data?.counts ?? {};
-    const waiting = (counts.queued ?? 0) + (counts.running ?? 0);
-    const found = counts.found ?? 0;
-    const notFound = finds.filter((find) => find.state === 'not_found' || find.state === 'failed');
-
-    const run = (what: 'cancel-all' | 'clear' | 'retry') =>
-        action.mutate(what, {
-            onError: (error) => toast.error({ message: getMuboxErrorMessage(error) }),
-        });
-
-    const button = (what: 'cancel-all' | 'clear' | 'retry', label: string) => (
-        <Button
-            key={what}
-            loading={action.isPending && action.variables === what}
-            onClick={() => run(what)}
-            size="compact-sm"
-            variant="default"
-        >
-            {label}
-        </Button>
-    );
-
-    return (
-        <ListSection
-            action={
-                <div className={styles.actions}>
-                    {waiting > 0 &&
-                        button('cancel-all', t('mubox.downloader.finds.actions.cancel'))}
-                    {notFound.length > 0 &&
-                        button('retry', t('mubox.downloader.finds.actions.retry'))}
-                    {waiting === 0 && button('clear', t('mubox.downloader.finds.actions.clear'))}
-                </div>
-            }
-            many={notFound.length >= 3}
-            title={t('mubox.downloader.finds.title')}
-        >
-            <div className={styles.meta}>
-                {[
-                    waiting > 0 && t('mubox.downloader.finds.summary.waiting', { count: waiting }),
-                    found > 0 && t('mubox.downloader.finds.summary.found', { count: found }),
-                    notFound.length > 0 &&
-                        t('mubox.downloader.finds.summary.notFound', { count: notFound.length }),
-                ]
-                    .filter(Boolean)
-                    .join(' · ')}
-            </div>
-            {notFound.length > 0 && (
-                <ul className={`${styles.list} ${styles.scrollY}`}>
-                    {notFound.map((find) => (
-                        <li className={styles.row} key={find.id}>
-                            <div className={styles.body}>
-                                <div className={styles.title}>
-                                    <span className={styles.titleText} title={find.title}>
-                                        {find.title}
-                                    </span>
-                                </div>
-                                <div className={styles.meta}>
-                                    {[
-                                        find.artists,
-                                        find.note ?? t('mubox.downloader.finds.notFound'),
-                                    ]
-                                        .filter(Boolean)
-                                        .join(' · ')}
-                                </div>
-                            </div>
-                        </li>
-                    ))}
-                </ul>
-            )}
-        </ListSection>
-    );
-};
-
-/**
  * The activity panel: what is happening now, what failed (only when something did), and the newest
  * few finished downloads. The full history is in the library tools.
  */
 export const ActivityPanel = () => {
     const { t } = useTranslation();
     const { data, isLoading } = useQuery(muboxQueries.jobs());
+    // Spotify songs being found on YouTube Music show with the downloads, in the same rows (ADR-0014)
+    const { data: findsData } = useQuery(muboxQueries.finds());
 
     const bulk = useJobsBulkAction();
+    const findsBulk = useFindsAction();
 
     const activity = useMemo(() => (data ? splitActivity(data.jobs) : null), [data]);
+    const finds = useMemo(() => splitFinds(findsData?.finds ?? []), [findsData]);
 
     if (isLoading) return <Spinner container />;
     if (!data || !activity) return null;
 
     // a running download is left to finish, so only waiting ones can be canceled
-    const hasWaiting = activity.active.some((job) => job.state === 'queued');
+    const hasWaiting =
+        activity.active.some((job) => job.state === 'queued') ||
+        finds.active.some((find) => find.state === 'queued');
+    const failedCount = activity.failed.length + finds.failed.length;
+    const activeCount = activity.active.length + finds.active.length;
 
+    const onError = (error: Error) => toast.error({ message: getMuboxErrorMessage(error) });
+    const findsVerb = (what: 'cancel' | 'retry') => (what === 'cancel' ? 'cancel-all' : 'retry');
     const runBulk = (what: 'cancel' | 'retry') => {
-        bulk.mutate(what, {
-            onError: (error) => toast.error({ message: getMuboxErrorMessage(error) }),
-        });
+        if (activity.active.length || activity.failed.length) {
+            bulk.mutate(what, { onError });
+        }
+        if (finds.active.length || finds.failed.length) {
+            findsBulk.mutate(findsVerb(what), { onError });
+        }
     };
+    const bulkBusy = (what: 'cancel' | 'retry') =>
+        (bulk.isPending && bulk.variables === what) ||
+        (findsBulk.isPending && findsBulk.variables === findsVerb(what));
 
     return (
         <aside className={styles.activity}>
@@ -463,16 +543,14 @@ export const ActivityPanel = () => {
                 <TextTitle fw={600} order={4}>
                     {t('mubox.downloader.activity.title')}
                 </TextTitle>
-                <Summary data={data} />
+                <Summary data={data} finds={findsData} />
             </div>
 
-            <FindsSection />
-
-            {activity.failed.length > 0 && (
+            {failedCount > 0 && (
                 <ListSection
                     action={
                         <Button
-                            loading={bulk.isPending && bulk.variables === 'retry'}
+                            loading={bulkBusy('retry')}
                             onClick={() => runBulk('retry')}
                             size="compact-sm"
                             variant="default"
@@ -487,16 +565,19 @@ export const ActivityPanel = () => {
                         {activity.failed.map((job) => (
                             <ActiveRow job={job} key={job.id} />
                         ))}
+                        {finds.failed.map((find) => (
+                            <FindRow find={find} key={`find-${find.id}`} />
+                        ))}
                     </ul>
                 </ListSection>
             )}
 
-            {activity.active.length > 0 && (
+            {activeCount > 0 && (
                 <ListSection
                     action={
                         hasWaiting ? (
                             <Button
-                                loading={bulk.isPending && bulk.variables === 'cancel'}
+                                loading={bulkBusy('cancel')}
                                 onClick={() => runBulk('cancel')}
                                 size="compact-sm"
                                 variant="default"
@@ -506,7 +587,7 @@ export const ActivityPanel = () => {
                         ) : undefined
                     }
                     kind="active"
-                    many={activity.active.length >= 3}
+                    many={activeCount >= 3}
                     title={t('mubox.downloader.activity.inProgress')}
                 >
                     {/* Long batches scroll inside this box instead of pushing the page down */}
@@ -519,6 +600,9 @@ export const ActivityPanel = () => {
                         <ul className={styles.listBare}>
                             {activity.active.map((job) => (
                                 <ActiveRow job={job} key={job.id} />
+                            ))}
+                            {finds.active.map((find) => (
+                                <FindRow find={find} key={`find-${find.id}`} />
                             ))}
                         </ul>
                     </div>

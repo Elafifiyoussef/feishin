@@ -13,6 +13,7 @@ import {
     RECENT_LIMIT,
     recentClearMark,
     splitActivity,
+    splitFinds,
     summarize,
     // @ts-expect-error Node's test runner needs the explicit .ts extension; the app tsconfig does not allow it
 } from './queue.ts';
@@ -51,6 +52,21 @@ test('splitActivity: recent is the newest done jobs, capped, and drops plain ski
     assert.equal(recent[0].id, 2, 'a copy counts and sorts by time');
     assert.equal(recent[1].id, 111);
     assert.ok(!recent.some((j) => j.id === 1), 'a plain "already in library" skip is not shown');
+});
+
+test('splitFinds: searching, then waiting in queue order; the rest newest first', () => {
+    const finds = [
+        { id: 1, state: 'queued', updated: 1 },
+        { id: 2, state: 'running', updated: 2 },
+        { id: 3, state: 'not_found', updated: 3 },
+        { id: 4, state: 'found', updated: 9 },
+        { id: 5, state: 'canceled', updated: 5 },
+        { id: 6, state: 'queued', updated: 6 },
+        { id: 7, state: 'failed', updated: 4 },
+    ];
+    const { active, failed } = splitFinds(finds);
+    assert.deepEqual(active.map((find) => find.id), [2, 1, 6]);
+    assert.deepEqual(failed.map((find) => find.id), [5, 7, 3]);
 });
 
 test('splitActivity: nothing to show is empty lists', () => {
