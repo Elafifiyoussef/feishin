@@ -65,8 +65,14 @@ test('splitFinds: searching, then waiting in queue order; the rest newest first'
         { id: 7, state: 'failed', updated: 4 },
     ];
     const { active, failed } = splitFinds(finds);
-    assert.deepEqual(active.map((find) => find.id), [2, 1, 6]);
-    assert.deepEqual(failed.map((find) => find.id), [5, 7, 3]);
+    assert.deepEqual(
+        active.map((find) => find.id),
+        [2, 1, 6],
+    );
+    assert.deepEqual(
+        failed.map((find) => find.id),
+        [5, 7, 3],
+    );
 });
 
 test('splitActivity: nothing to show is empty lists', () => {
