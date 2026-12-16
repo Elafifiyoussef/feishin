@@ -110,12 +110,6 @@
     min-width: 0;
 }
 
-.new-value {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
 /* a choice in the list, with where it comes from and how sure it is on the right */
 .option-line {
     display: flex;

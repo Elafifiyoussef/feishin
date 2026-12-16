@@ -232,6 +232,13 @@ const FieldRow = ({ entry, field, onPick, pick }: FieldRowProps) => {
     );
 };
 
+/** A suggestion with no other choice, in a box the size of a song row's list so the rows match. */
+const FixedValue = ({ field, value }: { field: string; value: string }) => (
+    <div className={styles.pick}>
+        <TextInput aria-label={fieldLabel(field)} readOnly value={value} />
+    </div>
+);
+
 const CurrentThumb = ({ cover, videoId }: { cover: CleanupCover | null; videoId: string }) => {
     const { t } = useTranslation();
     const { failed, src } = useMuboxCoverSrc(videoId);
@@ -430,7 +437,7 @@ const AlbumCard = ({ item, preview }: { item: AlbumReviewItem; preview?: boolean
                     <ChangeRow
                         current={current ?? t('mubox.cleanup.noValue')}
                         field="album"
-                        suggestion={<span className={styles.newValue}>{proposed}</span>}
+                        suggestion={<FixedValue field="album" value={proposed} />}
                     />
                     {Object.keys(extras)
                         .sort(byOrder)
@@ -439,9 +446,7 @@ const AlbumCard = ({ item, preview }: { item: AlbumReviewItem; preview?: boolean
                                 current={mixed}
                                 field={field}
                                 key={field}
-                                suggestion={
-                                    <span className={styles.newValue}>{extras[field]}</span>
-                                }
+                                suggestion={<FixedValue field={field} value={extras[field]} />}
                             />
                         ))}
                     <ChangeRow
@@ -449,9 +454,10 @@ const AlbumCard = ({ item, preview }: { item: AlbumReviewItem; preview?: boolean
                         field="songs"
                         label={t('mubox.cleanup.card.songsLabel')}
                         suggestion={
-                            <span className={styles.newValue}>
-                                {t('mubox.cleanup.card.songs', { count: moving })}
-                            </span>
+                            <FixedValue
+                                field={t('mubox.cleanup.card.songsLabel')}
+                                value={t('mubox.cleanup.card.songs', { count: moving })}
+                            />
                         }
                     />
                 </ChangeTable>
