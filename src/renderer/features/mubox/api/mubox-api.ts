@@ -264,8 +264,11 @@ export const useJobAction = () => {
 export const useJobsBulkAction = () => {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: (action: 'cancel' | 'retry') =>
-            muboxFetch<{ count: number }>(`/jobs/${action}-all`, { method: 'POST' }),
+        // clear forgets the failed and canceled ones; cancel and retry act on all that can be
+        mutationFn: (action: 'cancel' | 'clear' | 'retry') => {
+            const path = action === 'clear' ? 'clear-failed' : `${action}-all`;
+            return muboxFetch<{ count: number }>(`/jobs/${path}`, { method: 'POST' });
+        },
         onSettled: () => queryClient.invalidateQueries({ queryKey: muboxKeys.jobs() }),
     });
 };
