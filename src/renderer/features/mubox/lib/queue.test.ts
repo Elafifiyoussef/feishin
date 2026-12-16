@@ -54,7 +54,7 @@ test('splitActivity: recent is the newest done jobs, capped, and drops plain ski
     assert.ok(!recent.some((j) => j.id === 1), 'a plain "already in library" skip is not shown');
 });
 
-test('splitFinds: searching, then waiting in queue order; the rest newest first', () => {
+test('splitFinds: queue order while finding; to check and the rest newest first', () => {
     const finds = [
         { id: 1, state: 'queued', updated: 1 },
         { id: 2, state: 'running', updated: 2 },
@@ -63,8 +63,10 @@ test('splitFinds: searching, then waiting in queue order; the rest newest first'
         { id: 5, state: 'canceled', updated: 5 },
         { id: 6, state: 'queued', updated: 6 },
         { id: 7, state: 'failed', updated: 4 },
+        { id: 8, state: 'needs_check', updated: 7 },
+        { id: 9, state: 'needs_check', updated: 8 },
     ];
-    const { active, failed } = splitFinds(finds);
+    const { active, check, failed } = splitFinds(finds);
     assert.deepEqual(
         active.map((find) => find.id),
         [2, 1, 6],
@@ -72,6 +74,10 @@ test('splitFinds: searching, then waiting in queue order; the rest newest first'
     assert.deepEqual(
         failed.map((find) => find.id),
         [5, 7, 3],
+    );
+    assert.deepEqual(
+        check.map((find) => find.id),
+        [9, 8],
     );
 });
 

@@ -18,6 +18,7 @@ import {
     DownloadResponse,
     FindsAddResponse,
     FindsResponse,
+    FindState,
     Job,
     JobsResponse,
     LastBatch,
@@ -248,6 +249,42 @@ export const useFindAction = () => {
         mutationFn: ({ action, id }: { action: 'cancel' | 'retry'; id: number }) =>
             muboxFetch<{ ok: boolean }>(`/finds/${id}/${action}`, { method: 'POST' }),
         onSettled: () => queryClient.invalidateQueries({ queryKey: muboxKeys.finds() }),
+    });
+};
+
+/** Download the result the user chose for a Spotify song that needs a check, or the video of a pasted link. */
+export const useChooseSong = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: ({ id, url, videoId }: { id: number; url?: string; videoId?: string }) =>
+            muboxFetch<{ ok: boolean }>(`/finds/${id}/choose`, {
+                body: url ? { url } : { video_id: videoId },
+                method: 'POST',
+            }),
+        onSettled: () => {
+            queryClient.invalidateQueries({ queryKey: muboxKeys.finds() });
+            queryClient.invalidateQueries({ queryKey: muboxKeys.jobs() });
+        },
+    });
+};
+
+/**
+ * A song found from Spotify downloaded as the wrong one: its file goes to the trash and the Spotify song waits
+ * for another result or a link (`needs_check`), or is searched for again (`queued`).
+ */
+export const useWrongSong = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (jobId: number) =>
+            muboxFetch<{ find_id: number; state: FindState }>(`/jobs/${jobId}/wrong-song`, {
+                method: 'POST',
+            }),
+        onSettled: () => {
+            queryClient.invalidateQueries({ queryKey: muboxKeys.finds() });
+            queryClient.invalidateQueries({ queryKey: muboxKeys.jobs() });
+            queryClient.invalidateQueries({ queryKey: muboxKeys.lastBatch() });
+            queryClient.invalidateQueries({ queryKey: muboxKeys.trash() });
+        },
     });
 };
 

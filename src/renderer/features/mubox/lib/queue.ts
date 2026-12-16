@@ -247,21 +247,22 @@ export const afterClearMark = <T extends JobLike>(jobs: T[], mark: number) =>
 
 /**
  * Spotify songs being found on YouTube Music, split like downloads (ADR-0014): the active ones (being searched
- * for, then waiting, in queue order) and the ones that need action (not found, failed or canceled, newest
- * first). Found songs are downloads by then and show as those.
+ * for, then waiting, in queue order), the ones waiting for the user to choose a result (newest first) and
+ * the ones that need action (not found, failed or canceled, newest first). Found songs are downloads by then and
+ * show as those.
  */
 export function splitFinds<F extends { id: number; state: string; updated: number }>(
     finds: F[],
-): { active: F[]; failed: F[] } {
+): { active: F[]; check: F[]; failed: F[] } {
     const of = (...states: string[]) => finds.filter((find) => states.includes(find.state));
+    const newest = (a: F, b: F) => b.updated - a.updated || b.id - a.id;
     return {
         active: [
             ...of('running').sort((a, b) => a.id - b.id),
             ...of('queued').sort((a, b) => a.id - b.id),
         ],
-        failed: of('not_found', 'failed', 'canceled').sort(
-            (a, b) => b.updated - a.updated || b.id - a.id,
-        ),
+        check: of('needs_check').sort(newest),
+        failed: of('not_found', 'failed', 'canceled').sort(newest),
     };
 }
 
