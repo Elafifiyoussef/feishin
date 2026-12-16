@@ -14,6 +14,14 @@ export interface ResolvedSongs {
     unresolved: number;
 }
 
+/** The library song that is the file of this video: its path carries the video id. */
+export function findByVideoId<T extends { path?: null | string }>(
+    songs: T[],
+    videoId: string,
+): T | undefined {
+    return songs.find((song) => parseVideoId(song.path) === videoId);
+}
+
 /** The video id in a library path (either slash style), or null when it is not a mubox file name. */
 export function parseVideoId(path: null | string | undefined): null | string {
     if (!path) return null;
@@ -49,12 +57,4 @@ export function titleFromPath(path: null | string | undefined): null | string {
         .replace(/\.[A-Za-z0-9]{1,5}$/, '')
         .trim();
     return title || null;
-}
-
-/** The library song that is the file of this video: its path carries the video id. */
-export function findByVideoId<T extends { path?: null | string }>(
-    songs: T[],
-    videoId: string,
-): T | undefined {
-    return songs.find((song) => parseVideoId(song.path) === videoId);
 }
