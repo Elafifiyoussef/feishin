@@ -405,6 +405,8 @@ export const muboxEn = {
             actions: {
                 cancel: 'Cancel',
                 cancelAll: 'Cancel all',
+                clearFailedHint:
+                    'Removes these from the list. Nothing was downloaded for them, and your library stays as it is.',
                 clearList: 'Clear list',
                 clearListHint:
                     'Empties this list only. The songs stay in your library and nothing is deleted.',

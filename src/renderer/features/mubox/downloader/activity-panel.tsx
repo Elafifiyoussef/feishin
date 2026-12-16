@@ -523,8 +523,9 @@ export const ActivityPanel = () => {
     const activeCount = activity.active.length + finds.active.length;
 
     const onError = (error: Error) => toast.error({ message: getMuboxErrorMessage(error) });
-    const findsVerb = (what: 'cancel' | 'retry') => (what === 'cancel' ? 'cancel-all' : 'retry');
-    const runBulk = (what: 'cancel' | 'retry') => {
+    type Bulk = 'cancel' | 'clear' | 'retry';
+    const findsVerb = (what: Bulk) => (what === 'cancel' ? 'cancel-all' : what);
+    const runBulk = (what: Bulk) => {
         if (activity.active.length || activity.failed.length) {
             bulk.mutate(what, { onError });
         }
@@ -532,7 +533,7 @@ export const ActivityPanel = () => {
             findsBulk.mutate(findsVerb(what), { onError });
         }
     };
-    const bulkBusy = (what: 'cancel' | 'retry') =>
+    const bulkBusy = (what: Bulk) =>
         (bulk.isPending && bulk.variables === what) ||
         (findsBulk.isPending && findsBulk.variables === findsVerb(what));
 
@@ -549,14 +550,28 @@ export const ActivityPanel = () => {
             {failedCount > 0 && (
                 <ListSection
                     action={
-                        <Button
-                            loading={bulkBusy('retry')}
-                            onClick={() => runBulk('retry')}
-                            size="compact-sm"
-                            variant="default"
-                        >
-                            {t('mubox.downloader.activity.actions.retryAll')}
-                        </Button>
+                        <div className={styles.actions}>
+                            {/* forgets them, for when Cancel all was meant as "never mind" */}
+                            <Button
+                                loading={bulkBusy('clear')}
+                                onClick={() => runBulk('clear')}
+                                size="compact-sm"
+                                tooltip={{
+                                    label: t('mubox.downloader.activity.actions.clearFailedHint'),
+                                }}
+                                variant="default"
+                            >
+                                {t('mubox.downloader.activity.actions.clearList')}
+                            </Button>
+                            <Button
+                                loading={bulkBusy('retry')}
+                                onClick={() => runBulk('retry')}
+                                size="compact-sm"
+                                variant="default"
+                            >
+                                {t('mubox.downloader.activity.actions.retryAll')}
+                            </Button>
+                        </div>
                     }
                     kind="failed"
                     title={t('mubox.downloader.activity.failed')}
