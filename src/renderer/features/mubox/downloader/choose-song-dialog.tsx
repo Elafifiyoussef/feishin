@@ -13,6 +13,7 @@ import { formatDuration } from '/@/renderer/features/mubox/downloader/check-resu
 import '/@/renderer/features/mubox/i18n/register';
 import { Button } from '/@/shared/components/button/button';
 import { Group } from '/@/shared/components/group/group';
+import { Icon } from '/@/shared/components/icon/icon';
 import { Stack } from '/@/shared/components/stack/stack';
 import { TextInput } from '/@/shared/components/text-input/text-input';
 import { Text } from '/@/shared/components/text/text';
@@ -20,7 +21,13 @@ import { toast } from '/@/shared/components/toast/toast';
 
 const trackUrl = (id: string) => `https://music.youtube.com/watch?v=${encodeURIComponent(id)}`;
 
-/** One YouTube Music result, as a video row of the check results: cover, title, who and how long. */
+/** A YouTube search for the song's title and first artist, opened in the browser. */
+export const youtubeSearchUrl = (title: string, artists?: null | string) => {
+    const query = [title, artists?.split(', ')[0]].filter(Boolean).join(' ');
+    return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
+};
+
+/** One YouTube or YouTube Music result, as a video row of the check results: cover, title, who and how long. */
 const CandidateRow = ({
     busy,
     candidate,
@@ -134,7 +141,20 @@ const ChooseSongBody = ({ find, modalId }: { find: Find; modalId: string }) => {
                 </Text>
             )}
             <Stack gap="xs">
-                <Text size="sm">{t('mubox.downloader.choose.link')}</Text>
+                <Group gap="sm" justify="space-between" wrap="nowrap">
+                    <Text size="sm">{t('mubox.downloader.choose.link')}</Text>
+                    <Button
+                        component="a"
+                        href={youtubeSearchUrl(find.title, find.artists)}
+                        rightSection={<Icon icon="externalLink" />}
+                        size="compact-sm"
+                        target="_blank"
+                        tooltip={{ label: t('mubox.downloader.choose.searchYoutubeHint') }}
+                        variant="default"
+                    >
+                        {t('mubox.downloader.choose.searchYoutube')}
+                    </Button>
+                </Group>
                 <Group gap="sm" wrap="nowrap">
                     <TextInput
                         error={error}
@@ -175,8 +195,8 @@ const ChooseSongBody = ({ find, modalId }: { find: Find; modalId: string }) => {
 let counter = 0;
 
 /**
- * A Spotify song whose YouTube Music results don't clearly match it (or that was marked as the wrong song): the
- * user downloads one of the results, pastes a link to the right one, or skips it. Nothing downloads until then.
+ * A Spotify song whose YouTube and YouTube Music results don't clearly match it (or that was marked as the wrong
+ * song): the user downloads one of the results, searches YouTube and pastes a link to the right one, or skips it. Nothing downloads until then.
  */
 export function openChooseSongDialog(find: Find) {
     const modalId = `mubox-choose-song-${(counter += 1)}`;

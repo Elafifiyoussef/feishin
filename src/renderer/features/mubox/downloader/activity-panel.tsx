@@ -44,7 +44,7 @@ import { TextTitle } from '/@/shared/components/text-title/text-title';
 import { Text } from '/@/shared/components/text/text';
 import { toast } from '/@/shared/components/toast/toast';
 
-/** A download's state, or a Spotify song waiting for the user to choose its YouTube Music result. */
+/** A download's state, or a Spotify song waiting for the user to choose its YouTube result. */
 type RowState = 'needs_check' | JobState;
 
 const STATE_ICON: Record<RowState, { color: IconColor; icon: AppIconSelection; spin?: boolean }> = {
@@ -285,7 +285,7 @@ const FIND_STATE: Record<FindState, RowState> = {
 };
 
 /**
- * A Spotify song that is waiting to be found on YouTube Music, being searched for, waiting for the user to choose
+ * A Spotify song that is waiting to be found on YouTube, being searched for, waiting for the user to choose
  * the right result, or was not found. Once found it is an ordinary download and shows as one. Its title has no
  * link: there is no video yet.
  */
@@ -318,15 +318,10 @@ const FindRow = memo(({ find }: { find: Find }) => {
                 ? `${find.source_title}${find.position ? ` #${find.position}` : ''}`
                 : '',
         },
-        // what YouTube Music came closest with, when nothing matched; its best result, when it needs a check
+        // the closest result on YouTube or YouTube Music, when it needs a check
         {
             label: t('mubox.downloader.activity.detail.youtubeMusic'),
-            value:
-                find.state === 'not_found'
-                    ? find.note
-                    : find.state === 'needs_check'
-                      ? find.yt_title
-                      : null,
+            value: find.state === 'needs_check' ? find.yt_title : null,
         },
     ]);
 
@@ -447,7 +442,7 @@ const SummaryCount = ({
 
 /**
  * Downloading, waiting and failed as colored icons on the left; the time left, short, on the right. Spotify
- * songs still to find on YouTube Music count as waiting, being searched for as running, not found as failed.
+ * songs still to find on YouTube count as waiting, being searched for as running, not found as failed.
  */
 const Summary = ({ data, finds }: { data?: JobsResponse; finds?: FindsResponse }) => {
     const { t } = useTranslation();
@@ -559,7 +554,7 @@ const ListSection = ({
 export const ActivityPanel = () => {
     const { t } = useTranslation();
     const { data, isLoading } = useQuery(muboxQueries.jobs());
-    // Spotify songs being found on YouTube Music show with the downloads, in the same rows (ADR-0014)
+    // Spotify songs being found on YouTube show with the downloads, in the same rows (ADR-0014)
     const { data: findsData } = useQuery(muboxQueries.finds());
 
     const bulk = useJobsBulkAction();
@@ -603,7 +598,7 @@ export const ActivityPanel = () => {
                 <Summary data={data} finds={findsData} />
             </div>
 
-            {/* songs from Spotify whose YouTube Music result doesn't clearly match: nothing downloads until the user
+            {/* songs from Spotify whose YouTube result doesn't clearly match: nothing downloads until the user
                 chooses one or pastes a link */}
             {finds.check.length > 0 && (
                 <ListSection kind="failed" title={t('mubox.downloader.activity.needsCheck')}>
