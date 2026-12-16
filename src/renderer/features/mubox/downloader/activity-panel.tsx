@@ -193,10 +193,10 @@ const ActivityRow = ({
                 </div>
             </div>
             {open && (
-                <ul className={styles.entries}>
+                <ul className={`${styles.entries} ${styles.details}`}>
                     {details.map((detail) => (
                         <li className={styles.entry} key={detail.label}>
-                            <Text className={styles.detailLabel} isMuted size="sm">
+                            <Text isMuted size="sm">
                                 {detail.label}
                             </Text>
                             <div className={styles.body}>

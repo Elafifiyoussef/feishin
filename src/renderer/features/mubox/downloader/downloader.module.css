@@ -10,10 +10,8 @@
     flex-direction: column;
     gap: var(--theme-spacing-xl);
     width: 100%;
-    max-width: 75rem;
     height: 100%;
     padding: var(--theme-spacing-md);
-    margin: 0 auto;
     container-type: inline-size;
 }
 
@@ -95,7 +93,10 @@
         min-height: 0;
     }
 
-    /* a window too short for all the lists scrolls this column instead of cutting one off */
+    /*
+     * The lists fit the column and scroll inside their own box. Only a window too short for even their
+     * smallest size scrolls the column, instead of cutting a list off.
+     */
     .layout > .activity {
         padding-top: 0;
         padding-left: var(--theme-spacing-xl);
@@ -114,18 +115,25 @@
         min-height: 0;
     }
 
+    /* the title and summary keep their size; the lists under them take what is left */
+    .activity-head {
+        flex-shrink: 0;
+    }
+
     /*
-     * Failed, In progress and Recently downloaded share the column: each keeps its natural height and,
-     * when they do not all fit, they shrink together (the longest the most) and scroll inside.
+     * Needs check, Failed, In progress and Recently downloaded share their column: each keeps its natural
+     * height and, when they do not all fit, they shrink together (the longest the most) and scroll inside.
+     * The shrink factors stay at 1 or more: below 1 in total, a column would shrink only part of the way
+     * and scroll as a whole as well.
      */
     .activity-section {
-        flex: 0 1 auto;
+        flex: 0 10 auto;
         min-height: 6rem;
     }
 
-    /* failed downloads need you, so they give up their room last (In progress shrinks and scrolls first) */
+    /* the songs that need you give up their room last (In progress shrinks and scrolls first) */
     .activity-section[data-kind='failed'] {
-        flex-shrink: 0.1;
+        flex-shrink: 1;
     }
 
     /* In progress keeps room for three rows (and its title) before it scrolls: the other lists give way first */
@@ -516,10 +524,17 @@
     }
 }
 
-/* the label of a detail line: the same width on every line, so the values start in one column */
-.detail-label {
-    flex-shrink: 0;
-    min-width: 4.5rem;
+/* a download's details: the labels in one column as wide as the longest, so every value starts on one line */
+.details {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: var(--theme-spacing-md);
+
+    > .entry {
+        display: grid;
+        grid-template-columns: subgrid;
+        grid-column: 1 / -1;
+    }
 }
 
 .entry-position {
