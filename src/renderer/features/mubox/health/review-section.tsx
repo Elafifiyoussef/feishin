@@ -170,8 +170,8 @@ interface FieldRowProps {
 const FieldRow = ({ entry, field, onPick, pick }: FieldRowProps) => {
     const { t } = useTranslation();
     const optionMeta = useOptionMeta();
-    const byKey = new Map(
-        entry.options.map((option, index) => [`option:${index}`, option] as const),
+    const byKey = new Map<string, CleanupOption>(
+        entry.options.map((option, index) => [`option:${index}`, option]),
     );
     const data = [
         ...entry.options.map((option, index) => ({
