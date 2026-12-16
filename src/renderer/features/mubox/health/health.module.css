@@ -28,13 +28,29 @@
     padding: var(--theme-spacing-sm) var(--theme-spacing-md);
 }
 
+.card-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--theme-spacing-md);
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+/* a review card: three groups (the song, the changes, the buttons) with the same space between them */
 .card {
     display: flex;
     flex-direction: column;
-    gap: var(--theme-spacing-sm);
+    gap: var(--theme-spacing-lg);
     padding: var(--theme-spacing-md);
     background: var(--theme-colors-surface);
     border-radius: var(--theme-radius-md);
+}
+
+.group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--theme-spacing-xs);
 }
 
 .card-head {
@@ -44,12 +60,37 @@
     align-items: center;
 }
 
-.fields {
+.head-text {
+    min-width: 0;
+}
+
+/* the changes: one row each, no headers, every other row shaded so each reads on its own */
+.changes {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    margin: 0;
+    overflow: hidden;
+    list-style: none;
+    border: 1px solid var(--theme-colors-border);
+    border-radius: var(--theme-radius-sm);
+}
+
+.change-item {
     display: grid;
-    grid-template-columns: minmax(6rem, 10rem) minmax(0, 1fr) minmax(0, 1.4fr);
-    gap: var(--theme-spacing-xs) var(--theme-spacing-md);
+    grid-template-columns: minmax(6rem, 9rem) minmax(0, 1fr) 1.25rem minmax(0, 1.4fr);
+    gap: var(--theme-spacing-sm);
     align-items: center;
+    padding: var(--theme-spacing-xs) var(--theme-spacing-sm);
     font-size: var(--theme-font-size-sm);
+
+    &:nth-child(even) {
+        background: var(--theme-colors-background);
+    }
+
+    & + & {
+        border-top: 1px solid var(--theme-colors-border);
+    }
 }
 
 .field-label {
@@ -63,15 +104,51 @@
     white-space: nowrap;
 }
 
-/* the value the suggestion would change */
-.changed {
+.change-arrow {
+    justify-self: center;
+}
+
+.suggestion {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
+}
+
+/* where a suggestion comes from and how sure it is */
+.change-meta {
+    font-size: var(--theme-font-size-xs);
+    color: var(--theme-colors-foreground-muted);
+}
+
+.new-value {
+    font-weight: 500;
     color: var(--theme-colors-primary);
+}
+
+/* a suggestion that would change the value */
+.changed input {
+    font-weight: 500;
+    color: var(--theme-colors-primary);
+}
+
+.option-line {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+}
+
+.samples {
+    display: flex;
+    flex-direction: column;
+    gap: var(--theme-spacing-sm);
 }
 
 .covers {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--theme-spacing-lg);
+    gap: var(--theme-spacing-md);
+    align-items: center;
 }
 
 .cover-box {
@@ -125,7 +202,11 @@
 }
 
 @container (width < 36rem) {
-    .fields {
-        grid-template-columns: minmax(0, 1fr);
+    .change-item {
+        grid-template-columns: minmax(0, 1fr) 1.25rem minmax(0, 1fr);
+    }
+
+    .change-item .field-label {
+        grid-column: 1 / -1;
     }
 }

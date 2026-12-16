@@ -156,6 +156,24 @@ export const muboxEn = {
             wrongWhy:
                 'Navidrome took the Deezer artist {{name}} ({{fans}} fans), who only shares the name.',
         },
+        card: {
+            changes: 'Suggested changes',
+            choices_one: '{{count}} suggestion',
+            choices_other: '{{count}} suggestions, open the list to pick another',
+            from: '{{source}}, {{score}} out of 100',
+            guess: 'a guess',
+            keepMeta: 'Stays as it is now',
+            mixed: 'differs per song',
+            ownMeta: 'Your own value',
+            sampleAction: 'This is a sample card, so nothing changed.',
+            samples: 'Show sample cards',
+            samplesHide: 'Hide sample cards',
+            samplesNote:
+                'Made-up songs showing every kind of card and every field a card can suggest. Their buttons change nothing.',
+            songs_one: '{{count}} song',
+            songs_other: '{{count}} songs',
+            songsLabel: 'Songs',
+        },
         cover: {
             current: 'Now',
             none: 'No cover',
