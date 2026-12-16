@@ -208,8 +208,8 @@ export const muboxEn = {
         },
         guess: 'guess',
         history: {
-            empty: 'No changes yet.',
             downloads: '{{date}}: {{count}} changes from downloads',
+            empty: 'No changes yet.',
             run: '{{date}}: {{count}} changes',
             source: 'from {{source}}',
             undo: 'Undo',
@@ -292,7 +292,7 @@ export const muboxEn = {
             displayRomanized: 'Romanized only',
             downloadAlbums: 'Fix albums when downloading',
             downloadAlbumsDescription:
-                'Right after a download, and when a download finds a song you already have, its real album is looked up. An official album replaces a single or the song\'s own name, with its track number and cover.',
+                "Right after a download, and when a download finds a song you already have, its real album is looked up. An official album replaces a single or the song's own name, with its track number and cover.",
             keepFeat: 'Keep "feat." in titles',
             keepFeatDescription:
                 'When off, featured artists move from the title to the artist list.',
