@@ -23,10 +23,10 @@ import {
     MissingSection,
 } from '/@/renderer/features/mubox/health/lists';
 import { ReviewSection } from '/@/renderer/features/mubox/health/review-section';
+import { RunProgress } from '/@/renderer/features/mubox/health/run-progress';
 import { useMuboxAccess } from '/@/renderer/features/mubox/hooks/use-mubox-access';
 import { Button } from '/@/shared/components/button/button';
 import { Icon } from '/@/shared/components/icon/icon';
-import { Progress } from '/@/shared/components/progress/progress';
 import { SegmentedControl } from '/@/shared/components/segmented-control/segmented-control';
 import { Text } from '/@/shared/components/text/text';
 import { toast } from '/@/shared/components/toast/toast';
@@ -134,30 +134,12 @@ export const HealthPage = () => {
                                 value: s,
                             }))}
                             onChange={(value) => setSection(value as Section)}
-                            size="xs"
+                            size="md"
                             value={section}
                         />
-                        {summary.data && (
-                            <span className={styles.barSummary}>
-                                {t('mubox.cleanup.summary', {
-                                    albums: summary.data.albums,
-                                    duplicates: summary.data.duplicates,
-                                    missing: summary.data.missing,
-                                    review: summary.data.review,
-                                })}
-                            </span>
-                        )}
                     </div>
                     {running && run && (
-                        <div className={styles.progress}>
-                            <Progress value={run.total ? (100 * run.done) / run.total : 0} />
-                            <Text isMuted size="sm">
-                                {t('mubox.cleanup.progress', { done: run.done, total: run.total })}
-                                {run.current
-                                    ? ` - ${t('mubox.cleanup.progressCurrent', { song: run.current })}`
-                                    : ''}
-                            </Text>
-                        </div>
+                        <RunProgress current={run.current} done={run.done} total={run.total} />
                     )}
                     {!running && run?.state === 'failed' && (
                         <Text isMuted px="md" py="xs" size="sm">

@@ -406,7 +406,7 @@ export const LockedSection = () => {
                     })),
                 ]}
                 onChange={setScope}
-                size="xs"
+                size="md"
                 style={{ alignSelf: 'flex-start' }}
                 value={scope}
             />

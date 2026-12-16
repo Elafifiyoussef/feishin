@@ -16,17 +16,25 @@ import {
 import { getMuboxErrorMessage } from '/@/renderer/features/mubox/api/client';
 import { MuboxStateMessage } from '/@/renderer/features/mubox/components/mubox-state-message';
 import { sourceLabel } from '/@/renderer/features/mubox/health/format';
+import { LongArrow } from '/@/renderer/features/mubox/health/long-arrow';
+import { RunProgress } from '/@/renderer/features/mubox/health/run-progress';
 import { Badge } from '/@/shared/components/badge/badge';
 import { Button } from '/@/shared/components/button/button';
 import { Icon } from '/@/shared/components/icon/icon';
-import { Progress } from '/@/shared/components/progress/progress';
 import { Spinner } from '/@/shared/components/spinner/spinner';
 import { Text } from '/@/shared/components/text/text';
 import { toast } from '/@/shared/components/toast/toast';
 
+/** A picture in a box of the same size whether it has one or not, with what it is under it. */
 const Picture = ({ label, url }: { label: string; url: null | string | undefined }) => (
-    <div className={styles.coverBox}>
-        {url ? <img alt="" src={url} /> : <Icon color="muted" icon="emptyArtistImage" size="4xl" />}
+    <div className={styles.picture}>
+        <div className={styles.pictureBox}>
+            {url ? (
+                <img alt="" src={url} />
+            ) : (
+                <Icon color="muted" icon="emptyArtistImage" size="2xl" />
+            )}
+        </div>
         <span>{label}</span>
     </div>
 );
@@ -37,7 +45,6 @@ const ArtistCard = ({ item }: { item: ArtistCheckItem }) => {
     const [busy, setBusy] = useState(false);
     const { current, navidrome, right, suggested } = item.data;
     const fixed = item.state === 'fixed';
-    const bio = fixed ? item.fixed?.biography : suggested?.biography;
     const picture = fixed ? item.fixed?.image : suggested?.image;
 
     const act = async (task: () => Promise<unknown>, done: string) => {
@@ -79,11 +86,12 @@ const ArtistCard = ({ item }: { item: ArtistCheckItem }) => {
                 <Badge variant="outline">{t(`mubox.cleanup.artists.state.${item.state}`)}</Badge>
             </div>
 
-            <div className={styles.covers}>
+            <div className={styles.pictures}>
                 <Picture
                     label={t('mubox.cleanup.artists.navidromeShows')}
                     url={fixed ? null : current.image}
                 />
+                {picture && <LongArrow />}
                 {picture && (
                     <Picture
                         label={
@@ -95,17 +103,6 @@ const ArtistCard = ({ item }: { item: ArtistCheckItem }) => {
                     />
                 )}
             </div>
-
-            {bio?.text && (
-                <div>
-                    <Text isMuted size="sm">
-                        {t('mubox.cleanup.artists.biography', { lang: bio.lang ?? 'en' })}
-                    </Text>
-                    <Text lineClamp={4} size="sm">
-                        {bio.text}
-                    </Text>
-                </div>
-            )}
 
             <div className={styles.actions}>
                 {fixed ? (
@@ -196,20 +193,11 @@ export const ArtistsSection = () => {
                 </Button>
             </div>
             {status?.running && (
-                <div>
-                    <Progress
-                        value={status.total ? (100 * (status.done ?? 0)) / status.total : 0}
-                    />
-                    <Text isMuted size="sm">
-                        {t('mubox.cleanup.progress', {
-                            done: status.done ?? 0,
-                            total: status.total ?? 0,
-                        })}
-                        {status.current
-                            ? ` - ${t('mubox.cleanup.progressCurrent', { song: status.current })}`
-                            : ''}
-                    </Text>
-                </div>
+                <RunProgress
+                    current={status.current}
+                    done={status.done ?? 0}
+                    total={status.total ?? 0}
+                />
             )}
             {!status?.running && status?.error && (
                 <Text isMuted size="sm">

@@ -20,6 +20,7 @@ import { getMuboxErrorMessage } from '/@/renderer/features/mubox/api/client';
 import { MuboxCover } from '/@/renderer/features/mubox/components/mubox-cover';
 import { MuboxStateMessage } from '/@/renderer/features/mubox/components/mubox-state-message';
 import { fieldLabel, formatValue, sourceLabel } from '/@/renderer/features/mubox/health/format';
+import { LongArrow } from '/@/renderer/features/mubox/health/long-arrow';
 import { SAMPLE_ITEMS } from '/@/renderer/features/mubox/health/review-samples';
 import { useMuboxCoverSrc } from '/@/renderer/features/mubox/hooks/use-mubox-cover';
 import { Badge } from '/@/shared/components/badge/badge';
@@ -109,24 +110,6 @@ const useActions = (preview: boolean | undefined) => {
 
     return { act, busy };
 };
-
-/** A long, thin arrow between what the song has now and what it would get. */
-const LongArrow = () => (
-    <svg
-        aria-hidden
-        className={styles.longArrow}
-        fill="none"
-        height="12"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth="1.5"
-        viewBox="0 0 48 12"
-        width="48"
-    >
-        <path d="M1 6h45M40 1l6 5-6 5" />
-    </svg>
-);
 
 interface ChangeRowProps {
     current: ReactNode;

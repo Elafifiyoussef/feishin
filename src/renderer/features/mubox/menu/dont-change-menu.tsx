@@ -1,7 +1,13 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
-import { addCleanupLock, cleanupKeys } from '/@/renderer/features/mubox/api/cleanup-api';
+import {
+    addCleanupLock,
+    CleanupLock,
+    cleanupKeys,
+    cleanupQueries,
+    removeCleanupLock,
+} from '/@/renderer/features/mubox/api/cleanup-api';
 import { fieldLabel } from '/@/renderer/features/mubox/health/format';
 import { useMuboxAccess } from '/@/renderer/features/mubox/hooks/use-mubox-access';
 import '/@/renderer/features/mubox/i18n/register';
@@ -30,8 +36,34 @@ export const DontChangeMenu = ({ albumNames, artistNames, songs }: DontChangeMen
     const { isAdmin, isSupported } = useMuboxAccess();
     const queryClient = useQueryClient();
     const { ids } = useResolvedSongs(songs, isSupported && isAdmin && !!songs?.length);
+    const locks = useQuery({
+        ...cleanupQueries.locks(),
+        enabled: isSupported && isAdmin && !!songs?.length,
+    });
 
     if (!isSupported || !isAdmin) return null;
+
+    /** The locks on these songs, whole or on one field. Locked when every song has one. */
+    const songLocks = (field?: string) => {
+        const found = (locks.data?.locks ?? []).filter(
+            (l: CleanupLock) =>
+                l.video_id !== null &&
+                ids.includes(l.video_id) &&
+                (field ? l.scope === 'field' && l.field === field : l.scope === 'song'),
+        );
+        const covered = new Set(found.map((l) => l.video_id));
+        return { found, locked: ids.length > 0 && ids.every((id) => covered.has(id)) };
+    };
+
+    const unlock = async (found: CleanupLock[]) => {
+        try {
+            await Promise.all(found.map((l) => removeCleanupLock(l.id)));
+            toast.success({ message: t('mubox.cleanup.locks.unlocked') });
+            queryClient.invalidateQueries({ queryKey: cleanupKeys.all() });
+        } catch (error) {
+            toast.error({ message: (error as Error).message });
+        }
+    };
 
     const lock = async (body: Parameters<typeof addCleanupLock>[0]) => {
         try {
@@ -48,6 +80,7 @@ export const DontChangeMenu = ({ albumNames, artistNames, songs }: DontChangeMen
     ];
 
     if (songs) {
+        const whole = songLocks();
         return (
             <ContextMenu.Submenu>
                 <ContextMenu.SubmenuTarget>
@@ -63,19 +96,32 @@ export const DontChangeMenu = ({ albumNames, artistNames, songs }: DontChangeMen
                 <ContextMenu.SubmenuContent>
                     <ContextMenu.Item
                         leftIcon="lock"
-                        onSelect={() => lock({ scope: 'song', video_ids: ids })}
+                        onSelect={() =>
+                            whole.locked
+                                ? unlock(whole.found)
+                                : lock({ scope: 'song', video_ids: ids })
+                        }
+                        rightIcon={whole.locked ? 'lock' : undefined}
                     >
                         {t('mubox.cleanup.dontTouch.song')}
                     </ContextMenu.Item>
                     <ContextMenu.Divider />
-                    {SONG_FIELDS.map((field) => (
-                        <ContextMenu.Item
-                            key={field}
-                            onSelect={() => lock({ field, scope: 'field', video_ids: ids })}
-                        >
-                            {fieldLabel(field)}
-                        </ContextMenu.Item>
-                    ))}
+                    {SONG_FIELDS.map((field) => {
+                        const held = songLocks(field);
+                        return (
+                            <ContextMenu.Item
+                                key={field}
+                                onSelect={() =>
+                                    held.locked
+                                        ? unlock(held.found)
+                                        : lock({ field, scope: 'field', video_ids: ids })
+                                }
+                                rightIcon={held.locked ? 'lock' : undefined}
+                            >
+                                {fieldLabel(field)}
+                            </ContextMenu.Item>
+                        );
+                    })}
                 </ContextMenu.SubmenuContent>
             </ContextMenu.Submenu>
         );

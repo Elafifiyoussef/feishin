@@ -132,7 +132,6 @@ export const muboxEn = {
         },
         apply: 'Apply',
         artists: {
-            biography: 'Biography from Wikipedia ({{lang}})',
             check: 'Check artists',
             empty: 'No artist picture looks wrong',
             emptyHelp:
@@ -259,8 +258,6 @@ export const muboxEn = {
         noValue: 'empty',
         own: 'Type my own',
         ownPlaceholder: 'Your value',
-        progress: '{{done}} of {{total}} songs',
-        progressCurrent: 'Now: {{song}}',
         reject: 'Turn down',
         run: 'Run now',
         runAll: 'Check every song again',
@@ -343,8 +340,6 @@ export const muboxEn = {
         },
         sourcePaused: '{{source}} did not answer and was skipped this run.',
         stop: 'Stop',
-        summary:
-            '{{review}} to review, {{albums}} albums, {{duplicates}} duplicates, {{missing}} missing info',
         undo: {
             blocked_one: '{{count}} change could not be undone: a newer change came after it.',
             blocked_other: '{{count}} changes could not be undone: newer changes came after them.',
