@@ -270,7 +270,12 @@ const RunItem = ({ run }: { run: HistoryRun }) => {
     return (
         <Accordion.Item value={run.id}>
             <Accordion.Control>
-                {t('mubox.cleanup.history.run', { count, date: formatDate(run.started) })}
+                {t(
+                    run.trigger === 'download'
+                        ? 'mubox.cleanup.history.downloads'
+                        : 'mubox.cleanup.history.run',
+                    { count, date: formatDate(run.started) },
+                )}
             </Accordion.Control>
             <Accordion.Panel>
                 <Stack gap="md">
@@ -317,7 +322,8 @@ const RunItem = ({ run }: { run: HistoryRun }) => {
                                         {fieldLabel(change.field)}
                                     </span>
                                     <span className={change.undone ? styles.undone : undefined}>
-                                        {formatValue(change.old)} {'->'} {formatValue(change.new)}{' '}
+                                        {formatValue(change.old, change.field)} {'->'}{' '}
+                                        {formatValue(change.new, change.field)}{' '}
                                         <Text component="span" isMuted size="xs">
                                             {t('mubox.cleanup.history.source', {
                                                 source: sourceLabel(change.source),

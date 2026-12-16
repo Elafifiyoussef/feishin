@@ -218,7 +218,11 @@ const formatRelative = (updatedSeconds: number, locale: string) => {
 /** A finished download (or a copy): cover, title, who and when. */
 const RecentRow = memo(({ job, locale }: { job: Job; locale: string }) => {
     const copyNote =
-        job.state === 'skipped' ? (job.error ?? '').replace('Already in library · a', 'A') : null;
+        job.state === 'skipped'
+            ? (job.error ?? '').replace(/^Already in library · (\w)/, (_, first: string) =>
+                  first.toUpperCase(),
+              )
+            : null;
 
     return (
         <li className={styles.row}>

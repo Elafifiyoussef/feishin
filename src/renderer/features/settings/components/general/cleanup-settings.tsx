@@ -150,7 +150,10 @@ const CleanupOptions = ({ settings }: { settings: CleanupSettingsData }) => {
         }
     };
 
-    const toggle = (key: 'auto_apply' | 'daily' | 'keep_feat' | 'listening', label: string) => (
+    const toggle = (
+        key: 'auto_apply' | 'daily' | 'download_albums' | 'keep_feat' | 'listening',
+        label: string,
+    ) => (
         <Switch
             aria-label={label}
             checked={settings[key]}
@@ -191,6 +194,11 @@ const CleanupOptions = ({ settings }: { settings: CleanupSettingsData }) => {
             indent: true,
             isHidden: !settings.auto_apply,
             title: t('mubox.cleanup.settings.applyAt'),
+        },
+        {
+            control: toggle('download_albums', t('mubox.cleanup.settings.downloadAlbums')),
+            description: t('mubox.cleanup.settings.downloadAlbumsDescription'),
+            title: t('mubox.cleanup.settings.downloadAlbums'),
         },
         {
             control: toggle('keep_feat', t('mubox.cleanup.settings.keepFeat')),

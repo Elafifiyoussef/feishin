@@ -119,7 +119,8 @@ export interface CleanupRun {
     note: null | Record<string, unknown> | string;
     reviewed: number;
     started: number;
-    state: 'done' | 'failed' | 'running' | 'stopped';
+    /** `download`: the day's album fixes made by downloads (ADR-0013), not a cleanup run. */
+    state: 'done' | 'download' | 'failed' | 'running' | 'stopped';
     total: number;
     trigger: string;
 }
@@ -130,6 +131,8 @@ export interface CleanupSettings {
     cover_log_mb: number;
     daily: boolean;
     display: 'both' | 'original' | 'romanized';
+    /** Look up a song's album right after it is downloaded, or met again by a download (ADR-0013). */
+    download_albums: boolean;
     keep_feat: boolean;
     /** Which keys are set; the keys themselves never come back from the backend. */
     keys: { acoustid_key: boolean; discogs_token: boolean; lastfm_key: boolean };

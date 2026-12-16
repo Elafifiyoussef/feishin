@@ -30,9 +30,11 @@ export interface Activity<T extends JobLike> {
     recent: T[];
 }
 
-/** A skipped job is only interesting when it created a copy in another album. */
+/** A skipped job is only interesting when it created a copy in another album, or moved the song into an album
+ * that ranks higher (ADR-0013). */
 export const isCopyJob = (job: { error?: null | string; state: JobState }) =>
-    job.state === 'skipped' && (job.error ?? '').includes('as a copy');
+    job.state === 'skipped' &&
+    ((job.error ?? '').includes('as a copy') || (job.error ?? '').includes('· moved to'));
 
 export interface ActivitySummary {
     failed: number;

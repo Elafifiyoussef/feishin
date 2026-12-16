@@ -57,6 +57,13 @@ test('isCopyJob', () => {
     assert.equal(isCopyJob({ error: 'added to “A” as a copy', state: 'skipped' }), true);
     assert.equal(isCopyJob({ error: 'Already in library: /music/x', state: 'skipped' }), false);
     assert.equal(isCopyJob({ error: 'as a copy', state: 'done' }), false);
+    assert.equal(
+        isCopyJob({
+            error: 'Already in library · moved to “A”, which ranks above its old album',
+            state: 'skipped',
+        }),
+        true,
+    );
 });
 
 test('summarize counts from mubox totals, canceled counts as failed', () => {

@@ -5,10 +5,17 @@ import { CleanupCover, CleanupValue } from '/@/renderer/features/mubox/api/clean
 const isCover = (value: unknown): value is CleanupCover =>
     !!value && typeof value === 'object' && !Array.isArray(value) && 'sha1' in value;
 
-/** A tag value as text: lists joined, a cover as its size, nothing as "empty". */
-export const formatValue = (value: CleanupValue | { url: string }): string => {
+/** A tag value as text: lists joined, a cover as its size, an album source by its name, nothing as "empty". */
+export const formatValue = (value: CleanupValue | { url: string }, field?: string): string => {
     if (value === null || value === undefined || value === '')
         return i18n.t('mubox.cleanup.noValue');
+    if (
+        field === 'album_source' &&
+        typeof value === 'string' &&
+        i18n.exists(`mubox.cleanup.albumSources.${value}`)
+    ) {
+        return i18n.t(`mubox.cleanup.albumSources.${value}`);
+    }
     if (Array.isArray(value)) return value.join(', ');
     if (typeof value === 'boolean') return value ? i18n.t('common.yes') : i18n.t('common.no');
     if (isCover(value)) {

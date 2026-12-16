@@ -118,6 +118,18 @@ export const muboxEn = {
             title: 'Rename the album "{{current}}" to "{{proposed}}"?',
             unlock: 'Unlock and check again',
         },
+        albumSources: {
+            album: 'Official album',
+            compilation: 'Compilation',
+            ep: 'EP',
+            none: 'No album',
+            single: 'Single',
+            title: "The song's own name",
+            youtube: 'YouTube Music album name',
+            'youtube-album': 'Album link (album)',
+            'youtube-ep': 'Album link (EP)',
+            'youtube-single': 'Single (YouTube Music)',
+        },
         apply: 'Apply',
         artists: {
             biography: 'Biography from Wikipedia ({{lang}})',
@@ -173,6 +185,7 @@ export const muboxEn = {
         fields: {
             acoustid_id: 'AcoustID',
             album: 'Album',
+            album_source: 'Album source',
             albumartist: 'Album artist',
             albumartist_sort: 'Album artist (romanized)',
             artist: 'Artist',
@@ -196,6 +209,7 @@ export const muboxEn = {
         guess: 'guess',
         history: {
             empty: 'No changes yet.',
+            downloads: '{{date}}: {{count}} changes from downloads',
             run: '{{date}}: {{count}} changes',
             source: 'from {{source}}',
             undo: 'Undo',
@@ -276,6 +290,9 @@ export const muboxEn = {
             displayDescription: 'How names like 宇多田ヒカル are shown in the player bar.',
             displayOriginal: 'Original only',
             displayRomanized: 'Romanized only',
+            downloadAlbums: 'Fix albums when downloading',
+            downloadAlbumsDescription:
+                'Right after a download, and when a download finds a song you already have, its real album is looked up. An official album replaces a single or the song\'s own name, with its track number and cover.',
             keepFeat: 'Keep "feat." in titles',
             keepFeatDescription:
                 'When off, featured artists move from the title to the artist list.',
