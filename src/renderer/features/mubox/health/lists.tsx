@@ -284,9 +284,7 @@ const HistoryValue = ({
             />
         );
     }
-    return (
-        <ValueBox note={note} undone={undone} value={formatValue(change[side], change.field)} />
-    );
+    return <ValueBox note={note} undone={undone} value={formatValue(change[side], change.field)} />;
 };
 
 /**
