@@ -723,12 +723,21 @@ const choiceFor = (
  * Apply for every song, then each song's own changes as its usual card.
  */
 export const AlbumGroupCard = memo(
-    ({ group, kind }: { group: AlbumGroup; kind: ChangeKind | null }) => {
+    ({
+        group,
+        kind,
+        preview,
+    }: {
+        group: AlbumGroup;
+        kind: ChangeKind | null;
+        preview?: boolean;
+    }) => {
         const { t } = useTranslation();
         const { settle } = useReview();
         const [first] = group.items;
-        const [open, setOpen] = useKeptState(`group-${first.id}-open`, true);
-        const [picks, setPicks] = useKeptState<Record<string, Pick>>(`group-${first.id}-picks`, {});
+        const keyOf = `${preview ? 'sample-group' : 'group'}-${first.id}`;
+        const [open, setOpen] = useKeptState(`${keyOf}-open`, true);
+        const [picks, setPicks] = useKeptState<Record<string, Pick>>(`${keyOf}-picks`, {});
         const count = group.items.length;
         const mixed = t('mubox.cleanup.card.mixed');
         const artists = [...new Set(group.items.map((item) => item.song.artist).filter(Boolean))];
@@ -736,12 +745,20 @@ export const AlbumGroupCard = memo(
             setPicks((p) => ({ ...p, [field]: pick }));
 
         const applyAll = () => {
+            if (preview) {
+                toast.info({ message: t('mubox.cleanup.card.sampleAction') });
+                return;
+            }
             for (const item of group.items) {
                 const choice = choiceFor(item, group, picks);
                 settle(item.id, group.fields, () => acceptReview(item.id, choice, group.fields));
             }
         };
         const rejectAll = () => {
+            if (preview) {
+                toast.info({ message: t('mubox.cleanup.card.sampleAction') });
+                return;
+            }
             for (const item of group.items) {
                 settle(item.id, group.fields, () => rejectReview(item.id, false, group.fields));
             }
@@ -825,6 +842,7 @@ export const AlbumGroupCard = memo(
                                 item={item}
                                 key={item.id}
                                 kind={kind}
+                                preview={preview}
                             />
                         ))}
                     </ul>
@@ -835,6 +853,7 @@ export const AlbumGroupCard = memo(
     // the list makes a new group each time it is read; the same songs and fields draw the same card
     (a, b) =>
         a.kind === b.kind &&
+        a.preview === b.preview &&
         a.group.album === b.group.album &&
         a.group.fields.join() === b.group.fields.join() &&
         a.group.items.length === b.group.items.length &&

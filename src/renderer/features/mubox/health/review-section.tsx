@@ -166,7 +166,10 @@ const CardList = ({ entries, kind }: { entries: ReviewEntry[]; kind: ChangeKind 
     );
 };
 
-/** Sample cards with made-up songs, so every kind of card and field can be seen without a run. */
+/** The sample songs as the list groups them: one card per album, with each song's own rows. */
+const SAMPLE_ENTRIES = reviewEntries(SAMPLE_ITEMS, null);
+
+/** Sample album group cards with made-up songs, so grouping can be seen without a run. */
 const SampleCards = () => {
     const { t } = useTranslation();
     const [open, setOpen] = useState(false);
@@ -188,12 +191,17 @@ const SampleCards = () => {
                         {t('mubox.cleanup.card.samplesNote')}
                     </Text>
                     <ul className={styles.cardList}>
-                        {SAMPLE_ITEMS.map((item) =>
-                            item.kind === 'album' ? (
-                                <AlbumCard item={item} key={item.id} preview />
-                            ) : (
-                                <SongCard item={item} key={item.id} preview />
-                            ),
+                        {SAMPLE_ENTRIES.map((entry) =>
+                            entry.type === 'group' ? (
+                                <AlbumGroupCard
+                                    group={entry.group}
+                                    key={entryKey(entry)}
+                                    kind={null}
+                                    preview
+                                />
+                            ) : entry.item.kind === 'song' ? (
+                                <SongCard item={entry.item} key={entryKey(entry)} preview />
+                            ) : null,
                         )}
                     </ul>
                 </>

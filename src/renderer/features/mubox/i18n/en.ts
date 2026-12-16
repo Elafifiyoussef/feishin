@@ -180,7 +180,7 @@ export const muboxEn = {
             samples: 'Show sample cards',
             samplesHide: 'Hide sample cards',
             samplesNote:
-                'Made-up songs showing every kind of card and every field a card can suggest. Their buttons change nothing.',
+                "Made-up songs from two albums, grouped the way real ones are: what the album shares on top, each song's own changes below. Their buttons change nothing.",
             score: '{{score}}%',
             songs_one: '{{count}} song',
             songs_other: '{{count}} songs',

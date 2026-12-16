@@ -44,7 +44,8 @@ const ArtistCard = ({ item }: { item: ArtistCheckItem }) => {
     const { t } = useTranslation();
     const invalidate = useInvalidateCleanup();
     const [busy, setBusy] = useState(false);
-    const [open, setOpen] = useState(true);
+    // a card you already decided on starts closed; one still waiting for you starts open
+    const [open, setOpen] = useState(item.state !== 'fixed');
     const { current, navidrome, right, suggested } = item.data;
     const fixed = item.state === 'fixed';
     const picture = fixed ? item.fixed?.image : suggested?.image;
