@@ -19,11 +19,7 @@ import {
 import { getMuboxErrorMessage } from '/@/renderer/features/mubox/api/client';
 import { MuboxCover } from '/@/renderer/features/mubox/components/mubox-cover';
 import { MuboxStateMessage } from '/@/renderer/features/mubox/components/mubox-state-message';
-import {
-    fieldLabel,
-    formatValue,
-    sourceLabel,
-} from '/@/renderer/features/mubox/health/format';
+import { fieldLabel, formatValue, sourceLabel } from '/@/renderer/features/mubox/health/format';
 import { SAMPLE_ITEMS } from '/@/renderer/features/mubox/health/review-samples';
 import { useMuboxCoverSrc } from '/@/renderer/features/mubox/hooks/use-mubox-cover';
 import { Badge } from '/@/shared/components/badge/badge';
