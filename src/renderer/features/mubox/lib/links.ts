@@ -2,14 +2,15 @@
  * Which pasted text is a YouTube video or playlist link, the same rules as mubox's urls.py (so a chip
  * means mubox will accept it). No imports on purpose: unit tested with Node's runner (links.test.ts).
  * A link to a video inside a playlist (`watch?v=X&list=Y`) is the playlist: whoever copied it from a playlist
- * or album page most likely wants that, and the Check results still let them pick single songs. A mix or a
- * private list cannot be downloaded, so then it is the video.
+ * or album page most likely wants that, and the Check results still let them pick single songs. The same goes
+ * for a mix (`RD...`, the endless list YouTube makes from a song): the video is the song the mix is read from,
+ * so it comes first. Only a private list or a personal mix, which cannot be downloaded, leaves the video alone.
  * A Spotify playlist, album or song link is its own kind (mubox reads only its song information, ADR-0014).
  */
 
 export interface ParsedLink {
     id: string;
-    kind: 'playlist' | 'spotify' | 'video';
+    kind: 'mix' | 'playlist' | 'spotify' | 'video';
     /** spotify only: playlist, album or track */
     spotifyType?: SpotifyType;
     /** the link as mubox's Check gets it */
@@ -25,7 +26,9 @@ const HOSTS = new Set([
 ]);
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 const PLAYLIST_ID = /^[A-Za-z0-9_-]{10,}$/;
-const PLAYLIST_PREFIXES = ['PL', 'OLAK5uy_', 'UU', 'FL'];
+// RDCLAK5uy_: a playlist YouTube Music made, not a mix
+const PLAYLIST_PREFIXES = ['PL', 'OLAK5uy_', 'UU', 'FL', 'RDCLAK5uy_'];
+const PERSONAL_MIXES = ['RDMM', 'RDTMAK5uy_'];
 const VIDEO_PATHS = new Set(['embed', 'live', 'shorts']);
 const SPOTIFY_HOSTS = new Set(['open.spotify.com', 'play.spotify.com']);
 const SPOTIFY_ID = /^[A-Za-z0-9]{22}$/;
@@ -55,12 +58,29 @@ const video = (id: null | string | undefined): null | ParsedLink =>
         ? { id, kind: 'video', url: `https://www.youtube.com/watch?v=${id}` }
         : null;
 
-const playlist = (raw: null | string | undefined): null | ParsedLink => {
-    if (!raw || ['LL', 'LM', 'WL'].includes(raw) || raw.startsWith('RD')) return null;
+export const isMix = (id: string) =>
+    id.startsWith('RD') && !PLAYLIST_PREFIXES.some((prefix) => id.startsWith(prefix));
+
+/** The song a mix grew from, when its id names it: RD<id> or RDAMVM<id>. */
+const mixSeed = (id: string) =>
+    ['RDAMVM', 'RD']
+        .filter((prefix) => id.startsWith(prefix))
+        .map((prefix) => id.slice(prefix.length))
+        .find((rest) => VIDEO_ID.test(rest));
+
+/** A list mubox can read; for a mix, `seed` is the song it grew from (mubox reads a mix from that song's page). */
+const playlist = (raw: null | string | undefined, seed?: string): null | ParsedLink => {
+    if (!raw || ['LL', 'LM', 'WL'].includes(raw)) return null;
+    if (PERSONAL_MIXES.some((prefix) => raw.startsWith(prefix))) return null;
     const id = raw.startsWith('VL') ? raw.slice(2) : raw;
-    if (!PLAYLIST_ID.test(id) || !PLAYLIST_PREFIXES.some((prefix) => id.startsWith(prefix)))
-        return null;
-    return { id, kind: 'playlist', url: `https://www.youtube.com/playlist?list=${id}` };
+    if (!PLAYLIST_ID.test(id)) return null;
+    const url = `https://www.youtube.com/playlist?list=${id}`;
+    if (isMix(id)) {
+        const song = seed && VIDEO_ID.test(seed) ? seed : mixSeed(id);
+        return { id, kind: 'mix', url: song ? `${url}&v=${song}` : url };
+    }
+    if (!PLAYLIST_PREFIXES.some((prefix) => id.startsWith(prefix))) return null;
+    return { id, kind: 'playlist', url };
 };
 
 /** The video or playlist in one pasted word, or null when mubox would not accept it. */
@@ -92,12 +112,13 @@ export function parseLink(raw: string): null | ParsedLink {
     const v = url.searchParams.get('v')?.replace(/\/+$/, '');
     const list = url.searchParams.get('list')?.replace(/\/+$/, '');
 
-    const inList = playlist(list);
-    if (url.hostname.toLowerCase() === 'youtu.be')
-        return video(segments[0]) && (inList ?? video(segments[0]));
+    // a video inside a list is the list; inside a mix, the mix is read from that video
+    const inList = (id: string | undefined) => video(id) && (playlist(list, id) ?? video(id));
+    if (url.hostname.toLowerCase() === 'youtu.be') return inList(segments[0]);
     const head = segments[0] ?? '';
-    if (head === 'watch') return v !== undefined ? video(v) && (inList ?? video(v)) : inList;
+    if (head === 'watch') return v !== undefined ? inList(v) : playlist(list);
     if (VIDEO_PATHS.has(head)) return video(segments[1]);
-    if (head === 'playlist') return playlist(list);
+    // `&v=` on a playlist link is mubox's own way to name a mix's song
+    if (head === 'playlist') return playlist(list, v);
     return null;
 }

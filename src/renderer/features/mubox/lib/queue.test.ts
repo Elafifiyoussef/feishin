@@ -3,12 +3,15 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
+    afterClearMark,
     buildFinds,
     buildSelection,
+    entriesToDownload,
     estimateEta,
     estimateSecondsPerTrack,
     isCopyJob,
     RECENT_LIMIT,
+    recentClearMark,
     splitActivity,
     summarize,
     // @ts-expect-error Node's test runner needs the explicit .ts extension; the app tsconfig does not allow it
@@ -156,6 +159,89 @@ test('buildSelection: videos, playlist entries with context, skips and unchecked
     ]);
 });
 
+test('entriesToDownload: the picked songs, or the whole list; never the owned ones', () => {
+    const entries = [
+        { id: 'a', in_library: true, position: 1, selected: false, title: 'Owned' },
+        { id: 'b', position: 2, selected: false, title: 'New' },
+        { id: 'c', position: 3, selected: false, skip: 'Deleted video', title: 'Gone' },
+        { id: null, position: 4, selected: false, title: 'No id' },
+        { id: 'e', position: 5, selected: false, title: 'Other' },
+    ];
+    const ids = (list: { id: null | string }[]) => list.map((e) => e.id);
+    assert.deepEqual(ids(entriesToDownload(entries)), ['b', 'e']);
+    const picked = entries.map((e) => ({ ...e, selected: e.id === 'e' || e.id === 'a' }));
+    assert.deepEqual(ids(entriesToDownload(picked)), ['e']);
+});
+
+test('buildSelection: an album link also sends its owned songs, any other list does not', () => {
+    const list = (album: boolean) => ({
+        album,
+        entries: [
+            { id: 'aaaaaaaaaaa', in_library: true, position: 1, selected: false, title: 'A' },
+            { id: 'bbbbbbbbbbb', position: 2, selected: false, title: 'B' },
+        ],
+        kind: 'playlist' as const,
+        playlist_id: 'x',
+        selected: true,
+        status: 'ok',
+        title: 'List',
+        video_id: null,
+    });
+    assert.deepEqual(
+        buildSelection([list(false)]).map((s) => s.video_id),
+        ['bbbbbbbbbbb'],
+    );
+    // mubox skips the owned song and gives it the album's track number
+    assert.deepEqual(
+        buildSelection([list(true)]).map((s) => s.video_id),
+        ['aaaaaaaaaaa', 'bbbbbbbbbbb'],
+    );
+});
+
+test('recentClearMark: newest finish among done and copy jobs only, 0 when none', () => {
+    const copy = { ...job(4, 'skipped', 90), error: 'added as a copy in Album' };
+    const jobs = [
+        job(1, 'done', 50),
+        job(2, 'running', 200),
+        job(3, 'failed', 150),
+        copy,
+        job(5, 'done', 70),
+    ];
+    assert.equal(recentClearMark(jobs), 90);
+    assert.equal(recentClearMark([job(1, 'queued', 10), job(2, 'skipped', 20)]), 0);
+    assert.equal(recentClearMark([]), 0);
+});
+
+test('afterClearMark: hides what finished at or before the mark, keeps later ones, 0 keeps all', () => {
+    const jobs = [
+        job(1, 'done', 50),
+        job(2, 'done', 70),
+        job(3, 'done', 71),
+        job(4, 'running', 10),
+    ];
+    assert.deepEqual(
+        afterClearMark(jobs, 70).map((j) => j.id),
+        [3],
+    );
+    assert.equal(afterClearMark(jobs, 0), jobs);
+});
+
+test('clear then new download: only the new one is recent, undo (mark 0) brings all back', () => {
+    const before = [job(1, 'done', 50), job(2, 'done', 60)];
+    const mark = recentClearMark(before);
+    assert.deepEqual(splitActivity(afterClearMark(before, mark)).recent, []);
+
+    const later = [...before, job(3, 'done', 80)];
+    assert.deepEqual(
+        splitActivity(afterClearMark(later, mark)).recent.map((j) => j.id),
+        [3],
+    );
+    assert.deepEqual(
+        splitActivity(afterClearMark(later, 0)).recent.map((j) => j.id),
+        [3, 2, 1],
+    );
+});
+
 test('buildFinds: chosen songs of Spotify links, never in the YouTube selection (ADR-0014)', () => {
     const spotify = {
         canonical: 'https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy',
@@ -169,7 +255,14 @@ test('buildFinds: chosen songs of Spotify links, never in the YouTube selection 
                 spotify_id: 'a'.repeat(22),
                 title: 'Lemon',
             },
-            { artists: ['X'], id: null, position: 2, selected: false, title: 'Off' },
+            {
+                artists: ['X'],
+                id: null,
+                position: 2,
+                selected: false,
+                spotify_id: 'b'.repeat(22),
+                title: 'Off',
+            },
         ],
         kind: 'spotify' as const,
         playlist_id: null,
@@ -202,4 +295,10 @@ test('buildFinds: chosen songs of Spotify links, never in the YouTube selection 
     ]);
     assert.deepEqual(buildSelection([spotify, video]), [{ title: 'T', video_id: 'dQw4w9WgXcQ' }]);
     assert.deepEqual(buildFinds([{ ...spotify, selected: false }]), []);
+    // nothing picked: the whole list, like a YouTube playlist
+    const none = { ...spotify, entries: spotify.entries.map((e) => ({ ...e, selected: false })) };
+    assert.deepEqual(
+        buildFinds([none]).map((f) => f.title),
+        ['Lemon', 'Off'],
+    );
 });

@@ -37,3 +37,30 @@
 .close-button {
     background-color: var(--theme-colors-surface);
 }
+
+/*
+ * A toast with an action (e.g. Undo): the title and the message stay on the left and the button sits on
+ * the right, centered on the whole toast so it lines up with the close button.
+ */
+.body-with-action {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--theme-spacing-md);
+    align-items: center;
+}
+
+.description-with-action {
+    display: contents;
+}
+
+.message {
+    grid-column: 1;
+}
+
+.action {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+
+    /* Mantine buttons hide their overflow, so without this the column could squeeze the label */
+    min-width: max-content;
+}

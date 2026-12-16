@@ -89,6 +89,16 @@ const AlbumGroupItemSchema = z.enum([
     'songCount',
 ]);
 
+const PlayerbarButtonSchema = z.enum([
+    'cast',
+    'lyrics',
+    'nowPlaying',
+    'playerSettings',
+    'queue',
+    'sleepTimer',
+    'volume',
+]);
+
 const PlayerItemSchema = z.enum([
     'album',
     'artist',
@@ -558,6 +568,7 @@ export const GeneralSettingsSchema = z.object({
     pathReplace: z.string(),
     pathReplaceWith: z.string(),
     playButtonBehavior: z.nativeEnum(Play),
+    playerbarButtons: z.array(SortableItemSchema(PlayerbarButtonSchema)),
     playerbarOpenDrawer: z.boolean(),
     playerbarSlider: PlayerbarSliderSchema,
     playerItems: z.array(SortableItemSchema(PlayerItemSchema)),
@@ -986,6 +997,17 @@ export enum HomeItem {
     RECENTLY_RELEASED = 'recentlyReleased',
 }
 
+/** The buttons on the right side of the player bar */
+export enum PlayerbarButton {
+    CAST = 'cast',
+    LYRICS = 'lyrics',
+    NOW_PLAYING = 'nowPlaying',
+    PLAYER_SETTINGS = 'playerSettings',
+    QUEUE = 'queue',
+    SLEEP_TIMER = 'sleepTimer',
+    VOLUME = 'volume',
+}
+
 export enum PlayerbarSliderType {
     SLIDER = 'slider',
     WAVEFORM = 'waveform',
@@ -1069,6 +1091,7 @@ export interface SettingsSlice extends z.infer<typeof SettingsStateSchema> {
         setHomeItems: (item: SortableItem<HomeItem>[]) => void;
         setList: (type: ItemListKey, data: DeepPartial<ItemListSettings>) => void;
         setPlaybackFilters: (filters: PlayerFilter[]) => void;
+        setPlayerbarButtons: (items: SortableItem<PlayerbarButton>[]) => void;
         setPlayerItems: (items: SortableItem<PlayerItem>[]) => void;
         setPlaylistBehavior: (target: PlaylistTarget) => void;
         setSettings: (data: DeepPartial<SettingsState>) => void;
@@ -1095,6 +1118,17 @@ export type SortableItem<T extends string> = {
 export type TranscodingConfig = z.infer<typeof TranscodingConfigSchema>;
 
 export type VersionedSettings = SettingsState & { version: number };
+
+/** All shown, in the order the player bar had before they could be hidden */
+export const playerbarButtons: SortableItem<PlayerbarButton>[] = [
+    PlayerbarButton.CAST,
+    PlayerbarButton.SLEEP_TIMER,
+    PlayerbarButton.PLAYER_SETTINGS,
+    PlayerbarButton.LYRICS,
+    PlayerbarButton.NOW_PLAYING,
+    PlayerbarButton.QUEUE,
+    PlayerbarButton.VOLUME,
+].map((id) => ({ disabled: false, id }));
 
 export const playerItems: SortableItem<PlayerItem>[] = [
     {
@@ -1377,6 +1411,7 @@ const initialState: SettingsState = {
         pathReplace: '',
         pathReplaceWith: '',
         playButtonBehavior: Play.NOW,
+        playerbarButtons,
         playerbarOpenDrawer: false,
         playerbarSlider: {
             barAlign: BarAlign.CENTER,
@@ -2371,6 +2406,11 @@ export const useSettingsStore = createWithEqualityFn<SettingsSlice>()(
                                 state.playback.filters = filters;
                             });
                         },
+                        setPlayerbarButtons: (items: SortableItem<PlayerbarButton>[]) => {
+                            set((state) => {
+                                state.general.playerbarButtons = items;
+                            });
+                        },
                         setPlayerItems: (items: SortableItem<PlayerItem>[]) => {
                             set((state) => {
                                 state.general.playerItems = items;
@@ -2945,10 +2985,15 @@ export const useSettingsStore = createWithEqualityFn<SettingsSlice>()(
                     state.general.youtube = true;
                 }
 
+                // the player bar buttons can be hidden and reordered; all shown at first
+                if (version < 38) {
+                    state.general.playerbarButtons = playerbarButtons.map((item) => ({ ...item }));
+                }
+
                 return persistedState;
             },
             name: 'store_settings',
-            version: 37,
+            version: 38,
         },
     ),
 );
@@ -3143,6 +3188,9 @@ export const useSidebarItems = () =>
     useSettingsStore((state) => state.general.sidebarItems, shallow);
 
 export const usePlayerItems = () => useSettingsStore((state) => state.general.playerItems, shallow);
+
+export const usePlayerbarButtons = () =>
+    useSettingsStore((state) => state.general.playerbarButtons, shallow);
 
 export const useSidebarCollapsedNavigation = () =>
     useSettingsStore((state) => state.general.sidebarCollapsedNavigation, shallow);

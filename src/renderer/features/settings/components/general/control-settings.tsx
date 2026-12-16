@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { PlayerbarButtonsSettings } from '/@/renderer/features/settings/components/general/playerbar-buttons-settings';
 import {
     SettingOption,
     SettingsSection,
@@ -565,5 +566,11 @@ export const ControlSettings = memo(() => {
         },
     ];
 
-    return <SettingsSection options={controlOptions} title={t('page.setting.controls')} />;
+    return (
+        <SettingsSection
+            extra={<PlayerbarButtonsSettings />}
+            options={controlOptions}
+            title={t('page.setting.controls')}
+        />
+    );
 });

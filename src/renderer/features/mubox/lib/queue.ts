@@ -60,6 +60,8 @@ export interface FindSelectionItem {
 }
 
 export interface SelectableItem<E extends EntryLike> extends CheckedLike<E> {
+    /** playlist only: a YouTube Music album link */
+    album?: boolean;
     selected: boolean;
 }
 
@@ -88,6 +90,7 @@ interface EntryLike {
     artists?: string[];
     duration?: null | number;
     id: null | string;
+    in_library?: boolean;
     position: number;
     skip?: null | string;
     spotify_id?: null | string;
@@ -105,8 +108,7 @@ export function buildFinds<E extends EntryLike & { selected: boolean }>(
     for (const item of items) {
         if (item.status !== 'ok' || !item.selected || item.kind !== 'spotify') continue;
 
-        for (const entry of item.entries ?? []) {
-            if (!entry.selected || entry.skip) continue;
+        for (const entry of entriesToDownload(item.entries ?? [])) {
             out.push({
                 artists: entry.artists ?? [],
                 duration: entry.duration ?? undefined,
@@ -137,8 +139,13 @@ export function buildSelection<E extends EntryLike & { selected: boolean }>(
             continue;
         }
 
-        for (const entry of item.entries ?? []) {
-            if (!entry.selected || entry.skip || !entry.id) continue;
+        const entries = item.entries ?? [];
+        const chosen = new Set(entriesToDownload(entries));
+        for (const entry of entries) {
+            // an album link also sends the songs already in the library: mubox does not download them again,
+            // it gives them the album's track number (or a copy) once the album is done
+            const owned = Boolean(item.album && entry.in_library && !entry.skip);
+            if (!entry.id || !(chosen.has(entry) || owned)) continue;
             out.push({
                 playlist_id: item.playlist_id ?? undefined,
                 playlist_title: item.title,
@@ -150,6 +157,19 @@ export function buildSelection<E extends EntryLike & { selected: boolean }>(
     }
 
     return out;
+}
+
+/**
+ * The songs of a playlist that a download takes: the picked ones, or when none is picked the whole list. A song
+ * already in the library, or one that can not be downloaded, never is (delete a song to get it again). A song
+ * of a Spotify link has no YouTube id yet, its Spotify id stands in (ADR-0014).
+ */
+export function entriesToDownload<E extends EntryLike & { selected: boolean }>(entries: E[]): E[] {
+    const usable = entries.filter(
+        (entry) => (entry.id || entry.spotify_id) && !entry.skip && !entry.in_library,
+    );
+    const picked = usable.filter((entry) => entry.selected);
+    return picked.length ? picked : usable;
 }
 
 /** Time left for `tracks` tracks, or null when it can not be estimated. */
@@ -190,6 +210,18 @@ export function estimateSecondsPerTrack(jobs: JobLike[]): null | number {
 }
 
 /**
+ * The "Clear list" mark for the recent strip: the newest finish time among the jobs that strip can show.
+ * Jobs that finished at or before the mark stay hidden; anything that finishes later shows again. It is
+ * taken from the jobs themselves (not the clock) so it is in the same units as `updated`. Returns 0 when
+ * there is nothing to clear.
+ */
+export function recentClearMark(jobs: JobLike[]): number {
+    return jobs
+        .filter((job) => job.state === 'done' || isCopyJob(job))
+        .reduce((mark, job) => Math.max(mark, job.updated), 0);
+}
+
+/**
  * What the Downloader shows: what is happening now, what failed, and a short recent strip. Finished
  * history is not listed (it lives in the library tools) and plain "already in library" skips are
  * dropped: the Check step already showed that.
@@ -208,6 +240,10 @@ export function splitActivity<T extends JobLike>(jobs: T[], limit = RECENT_LIMIT
             .slice(0, limit),
     };
 }
+
+/** The jobs the recent strip may show after a "Clear list": only those that finished after the mark. */
+export const afterClearMark = <T extends JobLike>(jobs: T[], mark: number) =>
+    mark > 0 ? jobs.filter((job) => job.updated > mark) : jobs;
 
 /** Counts for the one-line summary, from mubox's totals (not only the loaded jobs). */
 export function summarize(counts: Counts): ActivitySummary {
