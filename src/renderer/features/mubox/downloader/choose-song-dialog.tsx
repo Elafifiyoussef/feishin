@@ -140,44 +140,46 @@ const ChooseSongBody = ({ find, modalId }: { find: Find; modalId: string }) => {
                     {t('mubox.downloader.choose.noResults')}
                 </Text>
             )}
-            <Stack gap="xs">
-                <Group gap="sm" justify="space-between" wrap="nowrap">
-                    <Text size="sm">{t('mubox.downloader.choose.link')}</Text>
-                    <Button
-                        component="a"
-                        href={youtubeSearchUrl(find.title, find.artists)}
-                        rightSection={<Icon icon="externalLink" />}
-                        size="compact-sm"
-                        target="_blank"
-                        tooltip={{ label: t('mubox.downloader.choose.searchYoutubeHint') }}
-                        variant="default"
-                    >
-                        {t('mubox.downloader.choose.searchYoutube')}
-                    </Button>
-                </Group>
-                <Group gap="sm" wrap="nowrap">
-                    <TextInput
-                        error={error}
-                        onChange={(event) => setUrl(event.currentTarget.value)}
-                        onKeyDown={(event) => {
-                            if (event.key === 'Enter' && url.trim()) {
-                                run({ url: url.trim() });
-                            }
-                        }}
-                        placeholder="https://music.youtube.com/watch?v=..."
-                        style={{ flex: 1 }}
-                        value={url}
-                    />
-                    <Button
-                        disabled={!url.trim()}
-                        loading={choose.isPending && picked === 'link'}
-                        onClick={() => run({ url: url.trim() })}
-                        variant="filled"
-                    >
-                        {t('mubox.downloader.choose.useLink')}
-                    </Button>
-                </Group>
-            </Stack>
+            {/* the list, the link line, the link box and Skip: one gap between each, like the rest of the dialog */}
+            <Group gap="sm" justify="space-between" wrap="nowrap">
+                <Text size="sm">{t('mubox.downloader.choose.link')}</Text>
+                <Button
+                    component="a"
+                    href={youtubeSearchUrl(find.title, find.artists)}
+                    rightSection={<Icon icon="externalLink" />}
+                    size="compact-sm"
+                    target="_blank"
+                    tooltip={{
+                        label: t('mubox.downloader.choose.searchYoutubeHint'),
+                        position: 'bottom-end',
+                    }}
+                    variant="default"
+                >
+                    {t('mubox.downloader.choose.searchYoutube')}
+                </Button>
+            </Group>
+            <Group gap="sm" wrap="nowrap">
+                <TextInput
+                    error={error}
+                    onChange={(event) => setUrl(event.currentTarget.value)}
+                    onKeyDown={(event) => {
+                        if (event.key === 'Enter' && url.trim()) {
+                            run({ url: url.trim() });
+                        }
+                    }}
+                    placeholder="https://music.youtube.com/watch?v=..."
+                    style={{ flex: 1 }}
+                    value={url}
+                />
+                <Button
+                    disabled={!url.trim()}
+                    loading={choose.isPending && picked === 'link'}
+                    onClick={() => run({ url: url.trim() })}
+                    variant="filled"
+                >
+                    {t('mubox.downloader.choose.useLink')}
+                </Button>
+            </Group>
             <Group justify="space-between">
                 <Button
                     loading={skip.isPending}

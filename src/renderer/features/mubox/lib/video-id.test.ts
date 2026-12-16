@@ -45,3 +45,26 @@ test('resolveVideoIds de-duplicates and counts what could not be linked', () => 
     ]);
     assert.deepEqual(result, { ids: ['AAAAAAAAAAA', 'BBBBBBBBBBB'], unresolved: 2 });
 });
+
+test('titleFromPath gives the song name of a mubox file', () => {
+    const { titleFromPath } = videoId;
+    assert.equal(titleFromPath('/music/中村さんそ/inside me [OHpmkW9QzmA].opus'), 'inside me');
+    assert.equal(
+        titleFromPath('C:\\music\\a\\sweety girl (feat. x) [-IBHY3-x_Lw].m4a'),
+        'sweety girl (feat. x)',
+    );
+    assert.equal(titleFromPath('Artist/Song.opus'), 'Song');
+    assert.equal(titleFromPath(null), null);
+    assert.equal(titleFromPath(''), null);
+});
+
+test('findByVideoId picks the song whose file is that video', () => {
+    const { findByVideoId } = videoId;
+    const songs = [
+        { id: 'a', path: 'X/inside me [AAAAAAAAAAA].opus' },
+        { id: 'b', path: 'Y/inside me [OHpmkW9QzmA].opus' },
+        { id: 'c', path: null },
+    ];
+    assert.equal(findByVideoId(songs, 'OHpmkW9QzmA')?.id, 'b');
+    assert.equal(findByVideoId(songs, 'BBBBBBBBBBB'), undefined);
+});

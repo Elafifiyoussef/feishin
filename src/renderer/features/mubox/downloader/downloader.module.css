@@ -409,6 +409,21 @@
     }
 }
 
+/* a song name that opens the song in the library: a button that reads like the links beside it */
+.title-button {
+    width: 100%;
+    padding: 0;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    background: none;
+    border: none;
+
+    &[aria-busy='true'] {
+        cursor: progress;
+    }
+}
+
 .meta {
     display: flex;
     flex-wrap: wrap;

@@ -26,6 +26,7 @@ import { formatDuration } from '/@/renderer/features/mubox/downloader/check-resu
 import { openChooseSongDialog } from '/@/renderer/features/mubox/downloader/choose-song-dialog';
 import { useRecentClearStore } from '/@/renderer/features/mubox/downloader/recent-clear.store';
 import { useEta } from '/@/renderer/features/mubox/downloader/use-eta';
+import { useOpenInLibrary } from '/@/renderer/features/mubox/downloader/use-open-in-library';
 import { openWrongSongDialog } from '/@/renderer/features/mubox/downloader/wrong-song-dialog';
 import { useMuboxAccess } from '/@/renderer/features/mubox/hooks/use-mubox-access';
 import {
@@ -109,6 +110,27 @@ const TitleLink = ({ job }: { job: Job }) => (
         </TextScrolling>
     </a>
 );
+
+/** A downloaded song's name opens it in the library (its album, with the song selected), not on YouTube. */
+const LibraryLink = ({ job }: { job: Job }) => {
+    const { t } = useTranslation();
+    const { open, opening } = useOpenInLibrary();
+    const title = jobTitle(job);
+
+    return (
+        <button
+            aria-busy={opening === job.id || undefined}
+            className={`${styles.line} ${styles.titleLink} ${styles.titleButton}`}
+            onClick={() => void open(job, title)}
+            title={t('mubox.downloader.activity.openInLibrary', { title })}
+            type="button"
+        >
+            <TextScrolling fw={500} size="md" {...SCROLL}>
+                {title}
+            </TextScrolling>
+        </button>
+    );
+};
 
 interface RowDetail {
     label: string;
@@ -398,7 +420,7 @@ const RecentRow = memo(
             <li className={styles.row}>
                 <MuboxCover videoId={job.video_id} />
                 <div className={styles.body}>
-                    <TitleLink job={job} />
+                    {job.library_path ? <LibraryLink job={job} /> : <TitleLink job={job} />}
                     <MetaLine
                         parts={[job.uploader, formatRelative(job.updated, locale), copyNote]}
                     />
