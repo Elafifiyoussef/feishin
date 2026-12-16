@@ -136,6 +136,7 @@ export const muboxEn = {
             actions: {
                 cancel: 'Cancel',
                 cancelAll: 'Cancel all',
+                choose: 'Choose',
                 clearFailedHint:
                     'Removes these from the list. Nothing was downloaded for them, and your library stays as it is.',
                 clearList: 'Clear list',
@@ -146,10 +147,12 @@ export const muboxEn = {
                 retryAll: 'Retry all',
                 showDetails: 'Show details',
                 undo: 'Undo',
+                wrongSong: 'Wrong song',
             },
             cleared: 'List cleared.',
             detail: {
                 artists: 'Artists',
+                length: 'Length',
                 playlist: 'Playlist',
                 spotify: 'From Spotify',
                 uploader: 'Uploader',
@@ -158,12 +161,14 @@ export const muboxEn = {
             failed: 'Failed',
             idle: 'Nothing in progress',
             inProgress: 'In progress',
+            needsCheck: 'Needs check',
             note: {
                 canceled: 'Canceled',
                 downloading: 'Downloading',
                 failed: 'Failed',
                 finding: 'Finding it on YouTube Music',
                 followsOther: 'Waiting for the same song from another download',
+                needsCheck: 'Check this result before it downloads',
                 notFound: 'Not found on YouTube Music',
                 toFind: 'Waiting to be found on YouTube Music',
                 waiting: 'Waiting',
@@ -176,12 +181,14 @@ export const muboxEn = {
                 canceled: 'canceled',
                 done: 'downloaded',
                 failed: 'failed',
+                needs_check: 'needs a check',
                 queued: 'waiting',
                 running: 'downloading',
                 skipped: 'skipped',
             },
             summary: {
                 failed: '{{count}} failed',
+                needsCheck: '{{count}} to check',
                 running: '{{count}} downloading',
                 timeLeft: '{{eta}} left',
                 timeLeftHint:
@@ -217,6 +224,19 @@ export const muboxEn = {
             placeholder:
                 'Paste or type YouTube or YouTube Music links (videos, playlists, albums or mixes), or Spotify playlist, album or song links',
             removeLink: 'Remove this link',
+        },
+        choose: {
+            body: 'The Spotify song is “{{title}}” by {{artists}}. Download one of these, or paste a link.',
+            bodyNoArtists:
+                'The Spotify song is “{{title}}”. Download one of these, or paste a link.',
+            download: 'Download',
+            downloading: 'Downloading “{{title}}”',
+            link: 'Or paste a YouTube or YouTube Music link',
+            noResults: 'YouTube Music had no other results. Paste a link to the right song.',
+            skip: 'Skip this song',
+            skipHint: 'Moves it to Failed. Nothing is downloaded.',
+            title: 'Choose the right song',
+            useLink: 'Use link',
         },
         eta: {
             hours: 'about {{hours}} h {{minutes}} min',
@@ -284,6 +304,14 @@ export const muboxEn = {
             title: 'Download started',
             toFind_one: '{{count}} Spotify song to find on YouTube Music',
             toFind_other: '{{count}} Spotify songs to find on YouTube Music',
+        },
+        wrongSong: {
+            body: 'Moves “{{title}}” to the Trash, then you can choose the right song for it from Spotify. You can restore the file from the Trash.',
+            cancel: 'Cancel',
+            confirm: 'Move to Trash',
+            done: '“{{title}}” is in the Trash. Choose the right song under Needs check.',
+            searching: '“{{title}}” is in the Trash. Looking for other results on YouTube Music.',
+            title: 'Wrong song?',
         },
     },
     editTags: {

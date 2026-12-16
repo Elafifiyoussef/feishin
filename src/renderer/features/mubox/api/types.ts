@@ -122,6 +122,8 @@ export interface DownloadResponse {
 /** A Spotify song being found on YouTube Music before it downloads (ADR-0014). */
 export interface Find {
     artists: null | string;
+    /** the YouTube Music results to choose from, for a song that needs a check */
+    candidates?: FindCandidate[];
     created: number;
     duration: null | number;
     id: number;
@@ -138,6 +140,17 @@ export interface Find {
     yt_title: null | string;
 }
 
+/** One YouTube Music result for a Spotify song: artists and length are there when mubox read them. */
+export interface FindCandidate {
+    artists?: null | string[];
+    channel?: null | string;
+    duration?: null | number;
+    id: string;
+    title?: null | string;
+    /** why it may not be the song (empty when it looks right) */
+    why?: null | string;
+}
+
 export interface FindsAddResponse {
     added: number;
     already: number;
@@ -150,11 +163,20 @@ export interface FindsResponse {
     finds: Find[];
 }
 
-export type FindState = 'canceled' | 'failed' | 'found' | 'not_found' | 'queued' | 'running';
+export type FindState =
+    | 'canceled'
+    | 'failed'
+    | 'found'
+    | 'needs_check'
+    | 'not_found'
+    | 'queued'
+    | 'running';
 
 export interface Job {
     created: number;
     error: null | string;
+    /** the Spotify song it was found for, if any: such a download can be marked as the wrong song */
+    find_id?: null | number;
     /** waits for another download of the same video and ends as "Already in library" */
     follows_other?: boolean | number;
     id: number;
