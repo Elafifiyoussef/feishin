@@ -164,13 +164,7 @@ export interface FindsResponse {
 }
 
 export type FindState =
-    | 'canceled'
-    | 'failed'
-    | 'found'
-    | 'needs_check'
-    | 'not_found'
-    | 'queued'
-    | 'running';
+    'canceled' | 'failed' | 'found' | 'needs_check' | 'not_found' | 'queued' | 'running';
 
 export interface Job {
     created: number;
