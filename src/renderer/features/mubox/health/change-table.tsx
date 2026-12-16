@@ -21,15 +21,13 @@ export const ValueBox = ({ undone, value }: { undone?: boolean; value: string })
 interface ChangeRowProps {
     /** What the song had (or has now): text goes in a box, anything else as it is. */
     current: ReactNode;
-    /** A last cell after the change, such as where it came from and an Undo button. */
-    extra?: ReactNode;
     field: string;
     label?: string;
     suggestion: ReactNode;
 }
 
 /** One change on one line: the field, then the value before, an arrow and the value after. */
-export const ChangeRow = ({ current, extra, field, label, suggestion }: ChangeRowProps) => (
+export const ChangeRow = ({ current, field, label, suggestion }: ChangeRowProps) => (
     <Table.Tr>
         <Table.Td className={styles.fieldCell}>{label ?? fieldLabel(field)}</Table.Td>
         <Table.Td>
@@ -41,7 +39,6 @@ export const ChangeRow = ({ current, extra, field, label, suggestion }: ChangeRo
                 {suggestion}
             </div>
         </Table.Td>
-        {extra !== undefined && <Table.Td className={styles.extraCell}>{extra}</Table.Td>}
     </Table.Tr>
 );
 

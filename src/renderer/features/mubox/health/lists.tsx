@@ -284,26 +284,31 @@ const HistoryValue = ({
     return <ValueBox undone={undone} value={formatValue(change[side], change.field)} />;
 };
 
-/** Where a change came from, what changed when it can't be seen, and its Undo button. */
-const HistoryExtra = ({
+/**
+ * The value after a change, then where it came from (and what changed, when it can't be seen) and
+ * its Undo button, all on the value's line.
+ */
+const HistoryResult = ({
     busy,
     change,
     onUndo,
+    videoId,
 }: {
     busy: boolean;
     change: HistoryChange;
     onUndo: () => void;
+    videoId: string;
 }) => {
     const { t } = useTranslation();
     const note = invisibleChange(change.old, change.new);
+    const source = t('mubox.cleanup.history.source', { source: sourceLabel(change.source) });
+    const meta = note ? `${note}, ${source}` : source;
     return (
-        <div className={styles.extra}>
-            <div className={styles.extraText}>
-                {note && <Text size="xs">{note}</Text>}
-                <Text isMuted size="xs">
-                    {t('mubox.cleanup.history.source', { source: sourceLabel(change.source) })}
-                </Text>
-            </div>
+        <div className={styles.result}>
+            <HistoryValue change={change} side="new" videoId={videoId} />
+            <span className={styles.optionMeta} title={meta}>
+                {meta}
+            </span>
             {change.undone ? (
                 <Text isMuted size="xs">
                     {t('mubox.cleanup.history.undone')}
@@ -396,8 +401,8 @@ const RunItem = ({ run }: { run: HistoryRun }) => {
                                                     videoId={song.video_id}
                                                 />
                                             }
-                                            extra={
-                                                <HistoryExtra
+                                            suggestion={
+                                                <HistoryResult
                                                     busy={busy}
                                                     change={change}
                                                     onUndo={() =>
@@ -406,14 +411,6 @@ const RunItem = ({ run }: { run: HistoryRun }) => {
                                                             video_id: song.video_id,
                                                         })
                                                     }
-                                                />
-                                            }
-                                            field={change.field}
-                                            key={change.id}
-                                            suggestion={
-                                                <HistoryValue
-                                                    change={change}
-                                                    side="new"
                                                     videoId={song.video_id}
                                                 />
                                             }

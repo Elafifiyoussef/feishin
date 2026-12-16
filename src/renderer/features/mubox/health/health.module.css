@@ -257,22 +257,16 @@
     justify-content: flex-end;
 }
 
-.extra-cell {
-    width: 1%;
-    white-space: nowrap;
-}
-
-.extra {
+.result {
     display: flex;
-    gap: var(--theme-spacing-md);
+    gap: var(--theme-spacing-sm);
     align-items: center;
-    justify-content: flex-end;
-}
+    min-width: 0;
 
-.extra-text {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
+    & > :first-child {
+        flex: 1 1 0;
+        min-width: 0;
+    }
 }
 
 .undone {
