@@ -15,6 +15,8 @@ import {
     CheckResponse,
     DownloadItem,
     DownloadResponse,
+    FindsAddResponse,
+    FindsResponse,
     Job,
     JobsResponse,
     LastBatch,
@@ -29,11 +31,13 @@ import {
     TrashRestoreResult,
 } from '/@/renderer/features/mubox/api/types';
 import { BatchAction } from '/@/renderer/features/mubox/lib/batch';
+import { FindSelectionItem } from '/@/renderer/features/mubox/lib/queue';
 
 /** Query keys for mubox data. Prefixed so they never collide with Feishin's server-scoped keys. */
 export const muboxKeys = {
     albums: () => [...muboxKeys.all, 'albums'] as const,
     all: ['mubox'] as const,
+    finds: () => [...muboxKeys.all, 'finds'] as const,
     jobs: () => [...muboxKeys.all, 'jobs'] as const,
     lastBatch: () => [...muboxKeys.all, 'last-batch'] as const,
     me: () => [...muboxKeys.all, 'me'] as const,
@@ -158,6 +162,22 @@ export const muboxQueries = {
         }),
 
     /**
+     * GET /finds: Spotify songs being found on YouTube Music (ADR-0014). Polls every 3 s while any is
+     * waiting, like the jobs.
+     */
+    finds: () =>
+        queryOptions({
+            queryFn: ({ signal }) => muboxFetch<FindsResponse>('/finds', { signal }),
+            queryKey: muboxKeys.finds(),
+            refetchInterval: (query) => {
+                const counts = query.state.data?.counts;
+                const active = (counts?.queued ?? 0) + (counts?.running ?? 0);
+                return active > 0 ? ACTIVE_POLL_MS : false;
+            },
+            retry: false,
+        }),
+
+    /**
      * GET /jobs. Polls every 3 s while anything is waiting or running, and stops when the queue is
      * idle (a download or retry refetches it).
      */
@@ -186,6 +206,29 @@ export const useDownload = () => {
         mutationFn: (items: DownloadItem[]) =>
             muboxFetch<DownloadResponse>('/download', { body: { items }, method: 'POST' }),
         onSettled: () => queryClient.invalidateQueries({ queryKey: muboxKeys.jobs() }),
+    });
+};
+
+/** POST /finds: songs of Spotify links, found on YouTube Music in the background, then downloaded. */
+export const useAddFinds = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (items: FindSelectionItem[]) =>
+            muboxFetch<FindsAddResponse>('/finds', { body: { items }, method: 'POST' }),
+        onSettled: () => {
+            queryClient.invalidateQueries({ queryKey: muboxKeys.finds() });
+            queryClient.invalidateQueries({ queryKey: muboxKeys.jobs() });
+        },
+    });
+};
+
+/** Cancel the waiting finds, search again for the songs not found, or forget the finished ones. */
+export const useFindsAction = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (action: 'cancel-all' | 'clear' | 'retry') =>
+            muboxFetch<{ count: number }>(`/finds/${action}`, { method: 'POST' }),
+        onSettled: () => queryClient.invalidateQueries({ queryKey: muboxKeys.finds() }),
     });
 };
 

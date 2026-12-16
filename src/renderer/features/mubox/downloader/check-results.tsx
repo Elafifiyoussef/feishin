@@ -81,6 +81,17 @@ const CheckResultRow = ({ item, onChange, onWholePlaylist }: CheckResultRowProps
 
     const count = item.count ?? 0;
     const chosen = entries.filter((e) => e.selected && !e.skip).length;
+    const isSpotify = item.kind === 'spotify';
+    const kindLabel = isSpotify
+        ? t(`mubox.downloader.spotify.${item.spotify_type ?? 'playlist'}`)
+        : t('mubox.downloader.results.playlist');
+    const countLabel = isSpotify
+        ? chosen === count
+            ? t('mubox.downloader.spotify.songs', { count })
+            : t('mubox.downloader.spotify.songsOf', { chosen, count })
+        : chosen === count
+          ? t('mubox.downloader.results.videos', { count })
+          : t('mubox.downloader.results.videosOf', { chosen, count });
 
     return (
         <li className={`${styles.row} ${styles.playlistRow}`}>
@@ -103,14 +114,11 @@ const CheckResultRow = ({ item, onChange, onWholePlaylist }: CheckResultRowProps
                         </span>
                     </div>
                     <Meta
-                        parts={[
-                            t('mubox.downloader.results.playlist'),
-                            item.uploader,
-                            chosen === count
-                                ? t('mubox.downloader.results.videos', { count })
-                                : t('mubox.downloader.results.videosOf', { chosen, count }),
-                        ]}
+                        parts={[kindLabel, item.uploader, countLabel]}
                     />
+                    {isSpotify && item.maybe_more && (
+                        <div className={styles.meta}>{t('mubox.downloader.spotify.maybeMore')}</div>
+                    )}
                 </div>
                 <div className={styles.actions}>
                     <Button
@@ -131,10 +139,10 @@ const CheckResultRow = ({ item, onChange, onWholePlaylist }: CheckResultRowProps
                         <li
                             className={styles.entry}
                             data-skipped={Boolean(entry.skip)}
-                            key={`${entry.position}-${entry.id}`}
+                            key={`${entry.position}-${entry.id ?? entry.spotify_id}`}
                         >
                             <Checkbox
-                                aria-label={entry.title || entry.id || ''}
+                                aria-label={entry.title || entry.id || entry.spotify_id || ''}
                                 checked={entry.selected && !entry.skip}
                                 disabled={Boolean(entry.skip)}
                                 onChange={(event) => setEntry(entry, event.currentTarget.checked)}

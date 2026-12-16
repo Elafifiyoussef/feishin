@@ -455,11 +455,12 @@ export const muboxEn = {
             checking: 'Checking, a few seconds per link',
             failedMany: '{{count}} links could not be checked',
             hint: 'Ctrl + Enter to check',
-            label: 'YouTube links',
+            label: 'YouTube or Spotify links',
             okAll_one: '{{count}} link ok',
             okAll_other: '{{count}} links ok',
             okSome: '{{ok}} of {{total}} ok',
-            placeholder: 'Paste YouTube or YouTube Music links: videos or playlists, one per line',
+            placeholder:
+                'Paste YouTube or YouTube Music links (videos or playlists), or Spotify playlist, album or song links, one per line',
             removeLink: 'Remove this link',
         },
         eta: {
@@ -471,6 +472,20 @@ export const muboxEn = {
                 underAMinute: '<1m',
             },
             underAMinute: 'under a minute',
+        },
+        finds: {
+            actions: {
+                cancel: 'Cancel',
+                clear: 'Clear',
+                retry: 'Search again',
+            },
+            notFound: 'Not found on YouTube Music',
+            summary: {
+                found: '{{count}} found',
+                notFound: '{{count}} not found',
+                waiting: '{{count}} to find',
+            },
+            title: 'Finding Spotify songs on YouTube Music',
         },
         results: {
             chooseVideos: 'Choose videos',
@@ -488,6 +503,17 @@ export const muboxEn = {
             videosOf: '{{chosen}} of {{count}} videos',
             wholePlaylist: 'Whole playlist instead',
         },
+        spotify: {
+            album: 'Spotify album',
+            chip: 'spotify {{type}}',
+            maybeMore:
+                'Spotify shows only the first 100 songs of a playlist. Split a bigger one in Spotify to get the rest.',
+            playlist: 'Spotify playlist',
+            songs_one: '{{count}} song',
+            songs_other: '{{count}} songs',
+            songsOf: '{{chosen}} of {{count}} songs',
+            track: 'Spotify song',
+        },
         title: 'Downloader',
         toast: {
             alreadyQueued: '{{count}} already queued',
@@ -495,6 +521,8 @@ export const muboxEn = {
             queued: '{{count}} queued',
             skipped: '{{count}} already in library',
             title: 'Download started',
+            toFind_one: '{{count}} Spotify song to find on YouTube Music',
+            toFind_other: '{{count}} Spotify songs to find on YouTube Music',
         },
     },
     editTags: {

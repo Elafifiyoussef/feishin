@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
+    buildFinds,
     buildSelection,
     estimateEta,
     estimateSecondsPerTrack,
@@ -153,4 +154,52 @@ test('buildSelection: videos, playlist entries with context, skips and unchecked
             video_id: 'ccccccccccc',
         },
     ]);
+});
+
+test('buildFinds: chosen songs of Spotify links, never in the YouTube selection (ADR-0014)', () => {
+    const spotify = {
+        canonical: 'https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy',
+        entries: [
+            {
+                artists: ['Kenshi Yonezu'],
+                duration: 255,
+                id: null,
+                position: 1,
+                selected: true,
+                spotify_id: 'a'.repeat(22),
+                title: 'Lemon',
+            },
+            { artists: ['X'], id: null, position: 2, selected: false, title: 'Off' },
+        ],
+        kind: 'spotify' as const,
+        playlist_id: null,
+        selected: true,
+        spotify_type: 'album',
+        status: 'ok',
+        title: 'STRAY SHEEP',
+        video_id: null,
+    };
+    const video = {
+        kind: 'video' as const,
+        playlist_id: null,
+        selected: true,
+        status: 'ok',
+        title: 'T',
+        video_id: 'dQw4w9WgXcQ',
+    };
+
+    assert.deepEqual(buildFinds([spotify, video]), [
+        {
+            artists: ['Kenshi Yonezu'],
+            duration: 255,
+            position: 1,
+            source_title: 'STRAY SHEEP',
+            source_type: 'album',
+            source_url: 'https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy',
+            spotify_id: 'a'.repeat(22),
+            title: 'Lemon',
+        },
+    ]);
+    assert.deepEqual(buildSelection([spotify, video]), [{ title: 'T', video_id: 'dQw4w9WgXcQ' }]);
+    assert.deepEqual(buildFinds([{ ...spotify, selected: false }]), []);
 });

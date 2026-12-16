@@ -8,6 +8,7 @@ import styles from './downloader.module.css';
 import { getMuboxErrorMessage } from '/@/renderer/features/mubox/api/client';
 import {
     muboxQueries,
+    useFindsAction,
     useJobAction,
     useJobsBulkAction,
 } from '/@/renderer/features/mubox/api/mubox-api';
@@ -341,6 +342,91 @@ const ListSection = ({
 );
 
 /**
+ * Spotify songs being found on YouTube Music (ADR-0014): how many wait, how many were found (they are
+ * downloads now) and which were not found, with a note on the closest result. Hidden when there are none.
+ */
+const FindsSection = () => {
+    const { t } = useTranslation();
+    const { data } = useQuery(muboxQueries.finds());
+    const action = useFindsAction();
+
+    const finds = data?.finds.filter((find) => find.state !== 'canceled') ?? [];
+    if (finds.length === 0) return null;
+
+    const counts = data?.counts ?? {};
+    const waiting = (counts.queued ?? 0) + (counts.running ?? 0);
+    const found = counts.found ?? 0;
+    const notFound = finds.filter((find) => find.state === 'not_found' || find.state === 'failed');
+
+    const run = (what: 'cancel-all' | 'clear' | 'retry') =>
+        action.mutate(what, {
+            onError: (error) => toast.error({ message: getMuboxErrorMessage(error) }),
+        });
+
+    const button = (what: 'cancel-all' | 'clear' | 'retry', label: string) => (
+        <Button
+            key={what}
+            loading={action.isPending && action.variables === what}
+            onClick={() => run(what)}
+            size="compact-sm"
+            variant="default"
+        >
+            {label}
+        </Button>
+    );
+
+    return (
+        <ListSection
+            action={
+                <div className={styles.actions}>
+                    {waiting > 0 &&
+                        button('cancel-all', t('mubox.downloader.finds.actions.cancel'))}
+                    {notFound.length > 0 &&
+                        button('retry', t('mubox.downloader.finds.actions.retry'))}
+                    {waiting === 0 && button('clear', t('mubox.downloader.finds.actions.clear'))}
+                </div>
+            }
+            many={notFound.length >= 3}
+            title={t('mubox.downloader.finds.title')}
+        >
+            <div className={styles.meta}>
+                {[
+                    waiting > 0 && t('mubox.downloader.finds.summary.waiting', { count: waiting }),
+                    found > 0 && t('mubox.downloader.finds.summary.found', { count: found }),
+                    notFound.length > 0 &&
+                        t('mubox.downloader.finds.summary.notFound', { count: notFound.length }),
+                ]
+                    .filter(Boolean)
+                    .join(' · ')}
+            </div>
+            {notFound.length > 0 && (
+                <ul className={`${styles.list} ${styles.scrollY}`}>
+                    {notFound.map((find) => (
+                        <li className={styles.row} key={find.id}>
+                            <div className={styles.body}>
+                                <div className={styles.title}>
+                                    <span className={styles.titleText} title={find.title}>
+                                        {find.title}
+                                    </span>
+                                </div>
+                                <div className={styles.meta}>
+                                    {[
+                                        find.artists,
+                                        find.note ?? t('mubox.downloader.finds.notFound'),
+                                    ]
+                                        .filter(Boolean)
+                                        .join(' · ')}
+                                </div>
+                            </div>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </ListSection>
+    );
+};
+
+/**
  * The activity panel: what is happening now, what failed (only when something did), and the newest
  * few finished downloads. The full history is in the library tools.
  */
@@ -373,6 +459,8 @@ export const ActivityPanel = () => {
                 </TextTitle>
                 <Summary data={data} />
             </div>
+
+            <FindsSection />
 
             {activity.failed.length > 0 && (
                 <ListSection

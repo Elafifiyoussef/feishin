@@ -113,7 +113,10 @@ export const LinkComposer = ({
                             title={chip.url}
                             withRemoveButton
                         >
-                            {chip.kind}: {chip.id}
+                            {chip.kind === 'spotify'
+                                ? t('mubox.downloader.spotify.chip', { type: chip.spotifyType })
+                                : chip.kind}
+                            : {chip.id}
                         </Pill>
                     ))}
                 </Pill.Group>

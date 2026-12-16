@@ -62,18 +62,35 @@ export interface SelectionItem {
 }
 
 interface CheckedLike<E extends EntryLike> {
+    canonical?: null | string;
     entries?: E[];
-    kind: 'invalid' | 'playlist' | 'video';
+    kind: 'invalid' | 'playlist' | 'spotify' | 'video';
     playlist_id: null | string;
+    spotify_type?: null | string;
     status: string;
     title?: string;
     video_id: null | string;
 }
 
 interface EntryLike {
+    artists?: string[];
+    duration?: null | number;
     id: null | string;
     position: number;
     skip?: null | string;
+    spotify_id?: null | string;
+    title: string;
+}
+
+/** What POST /finds takes: a song from a Spotify link, to find on YouTube Music first (ADR-0014). */
+export interface FindSelectionItem {
+    artists: string[];
+    duration?: number;
+    position: number;
+    source_title?: string;
+    source_type?: string;
+    source_url?: string;
+    spotify_id?: string;
     title: string;
 }
 
@@ -86,7 +103,7 @@ export function buildSelection<E extends EntryLike & { selected: boolean }>(
     const out: SelectionItem[] = [];
 
     for (const item of items) {
-        if (item.status !== 'ok' || !item.selected) continue;
+        if (item.status !== 'ok' || !item.selected || item.kind === 'spotify') continue;
 
         if (item.kind === 'video') {
             if (item.video_id) out.push({ title: item.title, video_id: item.video_id });
@@ -101,6 +118,33 @@ export function buildSelection<E extends EntryLike & { selected: boolean }>(
                 position: entry.position,
                 title: entry.title,
                 video_id: entry.id,
+            });
+        }
+    }
+
+    return out;
+}
+
+/** What POST /finds takes: the chosen songs of Spotify links (they have no YouTube id yet). */
+export function buildFinds<E extends EntryLike & { selected: boolean }>(
+    items: (SelectableItem<E> & { entries?: E[] })[],
+): FindSelectionItem[] {
+    const out: FindSelectionItem[] = [];
+
+    for (const item of items) {
+        if (item.status !== 'ok' || !item.selected || item.kind !== 'spotify') continue;
+
+        for (const entry of item.entries ?? []) {
+            if (!entry.selected || entry.skip) continue;
+            out.push({
+                artists: entry.artists ?? [],
+                duration: entry.duration ?? undefined,
+                position: entry.position,
+                source_title: item.title,
+                source_type: item.spotify_type ?? undefined,
+                source_url: item.canonical ?? undefined,
+                spotify_id: entry.spotify_id ?? undefined,
+                title: entry.title,
             });
         }
     }

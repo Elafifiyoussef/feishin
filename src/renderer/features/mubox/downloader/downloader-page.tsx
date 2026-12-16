@@ -9,6 +9,7 @@ import { getMuboxErrorMessage } from '/@/renderer/features/mubox/api/client';
 import {
     muboxKeys,
     muboxQueries,
+    useAddFinds,
     useCheckLinks,
     useDownload,
 } from '/@/renderer/features/mubox/api/mubox-api';
@@ -22,7 +23,7 @@ import { PauseBanner } from '/@/renderer/features/mubox/downloader/pause-banner'
 import { CheckedItem, toCheckedItem } from '/@/renderer/features/mubox/downloader/types';
 import { useAddFiles } from '/@/renderer/features/mubox/downloader/use-add-files';
 import { useEta } from '/@/renderer/features/mubox/downloader/use-eta';
-import { buildSelection, countOf } from '/@/renderer/features/mubox/lib/queue';
+import { buildFinds, buildSelection, countOf } from '/@/renderer/features/mubox/lib/queue';
 import { toast } from '/@/shared/components/toast/toast';
 
 /** The Downloader: paste links, Check, choose, Download, and watch the queue. */
@@ -39,15 +40,19 @@ export const DownloaderPage = () => {
 
     const checkMutation = useCheckLinks();
     const downloadMutation = useDownload();
+    const findsMutation = useAddFinds();
 
     const selection = useMemo(() => buildSelection(checked), [checked]);
+    // Spotify songs have no YouTube id yet: they are found on YouTube Music first (ADR-0014)
+    const finds = useMemo(() => buildFinds(checked), [checked]);
+    const selectedCount = selection.length + finds.length;
     const waiting = jobsData ? countOf(jobsData.counts, 'queued', 'running') : 0;
 
-    const downloadEta = etaText(selection.length);
+    const downloadEta = etaText(selectedCount);
     const downloadHint =
-        selection.length > 0 && downloadEta && waiting
+        selectedCount > 0 && downloadEta && waiting
             ? t('mubox.downloader.results.downloadHint', {
-                  allEta: etaText(waiting + selection.length),
+                  allEta: etaText(waiting + selectedCount),
                   eta: downloadEta,
                   waiting,
               })
@@ -118,37 +123,43 @@ export const DownloaderPage = () => {
         if (item.playlist_url) runCheck(item.playlist_url, item);
     };
 
-    const handleDownload = () => {
-        if (!selection.length) return;
-        downloadMutation.mutate(selection, {
-            onError: (error) => toast.error({ message: getMuboxErrorMessage(error) }),
-            onSuccess: (data) => {
-                const counts: Record<string, number> = {};
-                for (const job of data.jobs) counts[job.state] = (counts[job.state] ?? 0) + 1;
+    const handleDownload = async () => {
+        if (!selectedCount) return;
+        try {
+            const [data, found] = await Promise.all([
+                selection.length ? downloadMutation.mutateAsync(selection) : null,
+                finds.length ? findsMutation.mutateAsync(finds) : null,
+            ]);
 
-                const parts = [
-                    counts.queued && t('mubox.downloader.toast.queued', { count: counts.queued }),
-                    counts.skipped &&
-                        t('mubox.downloader.toast.skipped', { count: counts.skipped }),
-                    counts['over the limit'] &&
-                        t('mubox.downloader.toast.overLimit', {
-                            count: counts['over the limit'],
-                        }),
-                    counts['already queued'] &&
-                        t('mubox.downloader.toast.alreadyQueued', {
-                            count: counts['already queued'],
-                        }),
-                ].filter(Boolean);
+            const counts: Record<string, number> = {};
+            for (const job of [...(data?.jobs ?? []), ...(found?.jobs ?? [])])
+                counts[job.state] = (counts[job.state] ?? 0) + 1;
+            const toFind = (found?.added ?? 0) + (found?.already ?? 0);
 
-                toast.success({
-                    message: parts.join(', '),
-                    title: t('mubox.downloader.toast.title'),
-                });
-                setChecked([]);
-                setText('');
-                setStatus('');
-            },
-        });
+            const parts = [
+                toFind && t('mubox.downloader.toast.toFind', { count: toFind }),
+                counts.queued && t('mubox.downloader.toast.queued', { count: counts.queued }),
+                counts.skipped && t('mubox.downloader.toast.skipped', { count: counts.skipped }),
+                counts['over the limit'] &&
+                    t('mubox.downloader.toast.overLimit', {
+                        count: counts['over the limit'],
+                    }),
+                counts['already queued'] &&
+                    t('mubox.downloader.toast.alreadyQueued', {
+                        count: counts['already queued'],
+                    }),
+            ].filter(Boolean);
+
+            toast.success({
+                message: parts.join(', '),
+                title: t('mubox.downloader.toast.title'),
+            });
+            setChecked([]);
+            setText('');
+            setStatus('');
+        } catch (error) {
+            toast.error({ message: getMuboxErrorMessage(error) });
+        }
     };
 
     // recent downloads take the results' place once they clear (right after Download)
@@ -179,12 +190,12 @@ export const DownloaderPage = () => {
                     <CheckResults
                         downloadEta={downloadEta}
                         downloadHint={downloadHint}
-                        isDownloading={downloadMutation.isPending}
+                        isDownloading={downloadMutation.isPending || findsMutation.isPending}
                         items={checked}
                         onChange={setChecked}
-                        onDownload={handleDownload}
+                        onDownload={() => void handleDownload()}
                         onWholePlaylist={handleWholePlaylist}
-                        selectedCount={selection.length}
+                        selectedCount={selectedCount}
                     />
                 </div>
                 <ActivityPanel />

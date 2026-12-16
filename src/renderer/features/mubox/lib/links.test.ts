@@ -72,3 +72,41 @@ test('what mubox refuses is not a link here either', () => {
         assert.equal(parseLink(raw), null, raw);
     }
 });
+
+test('Spotify playlist, album and song links (ADR-0014)', () => {
+    const album = '4aawyAB9vmqN3uQ7FjRGTy';
+    for (const raw of [
+        `https://open.spotify.com/album/${album}`,
+        `open.spotify.com/album/${album}?si=abc`,
+        `https://open.spotify.com/intl-fr/album/${album}`,
+        `https://open.spotify.com/embed/album/${album}`,
+        `spotify:album:${album}`,
+    ]) {
+        assert.deepEqual(parseLink(raw), {
+            id: album,
+            kind: 'spotify',
+            spotifyType: 'album',
+            url: `https://open.spotify.com/album/${album}`,
+        });
+    }
+    assert.equal(
+        parseLink('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M')?.spotifyType,
+        'playlist',
+    );
+    assert.equal(
+        parseLink('https://open.spotify.com/track/11dFghVXANMlKmJXsNCbNl')?.spotifyType,
+        'track',
+    );
+});
+
+test('Spotify links mubox can not read stay text', () => {
+    for (const raw of [
+        'https://open.spotify.com/artist/0bAsR2unSRpn6BQPEnNlZm',
+        'https://open.spotify.com/collection/tracks',
+        'https://open.spotify.com/album/short',
+        'https://spotify.link/AbCdEf',
+        'https://open.spotify.com.evil.com/album/4aawyAB9vmqN3uQ7FjRGTy',
+    ]) {
+        assert.equal(parseLink(raw), null, raw);
+    }
+});
