@@ -418,7 +418,7 @@ export const useMetadataEditor = ({ browser, songs: songsProp, utils }: UseMetad
     );
 
     /**
-     * Validates that no editable fields are empty, writes tag and artwork changes
+     * Takes fields left empty off the files, writes tag and artwork changes
      * to disk for the current scope, optionally triggers a server rescan, then
      * either closes the modal or refreshes in-memory baselines so editing can continue.
      */
@@ -426,32 +426,27 @@ export const useMetadataEditor = ({ browser, songs: songsProp, utils }: UseMetad
         async ({ close = true }: { close?: boolean } = {}) => {
             if (songsInScope.length === 0) return;
 
-            const activeEdits = Object.fromEntries(
-                Object.entries(editedFields).filter(([key]) => !removedKeys.has(key)),
-            ) as Record<string, TagValue>;
-            const emptyFields = Object.entries(activeEdits)
-                .filter(([key, value]) => {
-                    const meta = KNOWN_TAG_MAP.get(key);
-                    if (meta?.type === 'boolean') return false;
-                    return Array.isArray(value)
-                        ? value.length === 0 || value.some((part) => part.trim() === '')
-                        : value.trim() === '';
-                })
-                .map(([key]) => KNOWN_TAG_MAP.get(key)?.tagName ?? key);
-
-            if (emptyFields.length > 0) {
-                toast.error({
-                    message: `${t('page.itemDetail.emptyFields', 'Fields cannot be empty')}: ${emptyFields.join(', ')}`,
-                    title: t('error.generalError', 'Error'),
-                });
-                return;
+            // a field left empty (or a list with only empty parts) takes the tag off the file
+            const activeEdits: Record<string, TagValue> = {};
+            const cleared = new Set(removedKeys);
+            for (const [key, value] of Object.entries(editedFields)) {
+                if (removedKeys.has(key)) continue;
+                if (KNOWN_TAG_MAP.get(key)?.type === 'boolean') {
+                    activeEdits[key] = value;
+                    continue;
+                }
+                const kept = Array.isArray(value)
+                    ? value.filter((part) => part.trim() !== '')
+                    : value;
+                if (Array.isArray(kept) ? kept.length === 0 : kept.trim() === '') cleared.add(key);
+                else activeEdits[key] = kept;
             }
 
             setIsSaving(true);
             const paths = songsInScope
                 .map((s) => resolveSongPath(s.path))
                 .filter(Boolean) as string[];
-            const removedKeyList = [...removedKeys];
+            const removedKeyList = [...cleared];
 
             try {
                 const writeResult = await withBatchProgress(utils, setLoadProgress, () =>

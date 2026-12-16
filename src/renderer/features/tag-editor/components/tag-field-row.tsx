@@ -16,7 +16,6 @@ import { Checkbox } from '/@/shared/components/checkbox/checkbox';
 import { NumberInput } from '/@/shared/components/number-input/number-input';
 import { Table } from '/@/shared/components/table/table';
 import { TagsInput } from '/@/shared/components/tags-input/tags-input';
-import { TextInput } from '/@/shared/components/text-input/text-input';
 import { Textarea } from '/@/shared/components/textarea/textarea';
 
 interface CustomTagsInputProps {
@@ -136,7 +135,7 @@ const CustomTagsInput = ({
     };
 
     return (
-        <div onClick={handleEdit}>
+        <div className={styles.wrapPills} onClick={handleEdit}>
             <TagsInput
                 clearable
                 data={data}
@@ -177,6 +176,33 @@ const StringAutocompleteInput = ({
         />
     );
 };
+
+interface WrappingTextInputProps {
+    disabled: boolean;
+    onChange: (value: string) => void;
+    placeholder?: string;
+    value: string;
+}
+
+/**
+ * A one-line value in a box that grows onto more lines when the value is long, so a long title or
+ * description never runs past the window. Enter adds no line break.
+ */
+const WrappingTextInput = ({ disabled, onChange, placeholder, value }: WrappingTextInputProps) => (
+    <Textarea
+        autosize
+        disabled={disabled}
+        maxRows={6}
+        minRows={1}
+        onChange={(e) => onChange(e.currentTarget.value)}
+        onKeyDown={(e) => {
+            if (e.key === 'Enter') e.preventDefault();
+        }}
+        placeholder={placeholder}
+        size="sm"
+        value={value}
+    />
+);
 
 export const TagFieldRow = ({
     autocompleteSource,
@@ -260,11 +286,10 @@ export const TagFieldRow = ({
                         value={stringValue}
                     />
                 ) : (
-                    <TextInput
+                    <WrappingTextInput
                         disabled={isRemoved}
-                        onChange={(e) => onChange(e.currentTarget.value)}
+                        onChange={onChange}
                         placeholder={mixedPlaceholder}
-                        size="sm"
                         value={stringValue}
                     />
                 )}

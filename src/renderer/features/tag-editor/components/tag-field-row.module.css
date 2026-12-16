@@ -27,3 +27,20 @@ tr:hover .remove-button,
 .removed-row > :first-child {
     text-decoration: line-through;
 }
+
+/* a long value in a list wraps onto more lines inside its chip instead of running past the window */
+/* stylelint-disable-next-line selector-class-pattern -- Mantine's own class for a chip */
+.wrap-pills :global(.mantine-TagsInput-pill) {
+    height: auto;
+    min-height: var(--pill-height);
+}
+
+/* stylelint-disable-next-line selector-class-pattern -- Mantine's own class for a chip's text */
+.wrap-pills :global(.mantine-Pill-label) {
+    height: auto;
+    padding-block: 2px;
+    overflow: visible;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    white-space: normal;
+}

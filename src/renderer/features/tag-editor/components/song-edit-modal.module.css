@@ -33,6 +33,10 @@
 
 .table {
     width: 100%;
+
+    /* the columns keep their widths whatever a value holds, so a long value wraps in its field
+       and the table never grows past the window */
+    table-layout: fixed;
 }
 
 .table-cell {
@@ -46,7 +50,7 @@
 }
 
 .table-cell:last-child {
-    width: 1%;
+    width: 2.75rem;
 }
 
 .table-header {
