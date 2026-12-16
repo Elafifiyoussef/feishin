@@ -6,6 +6,7 @@ import { Stack } from '/@/shared/components/stack/stack';
 import { TextTitle } from '/@/shared/components/text-title/text-title';
 
 export type SettingOption = {
+    alignTop?: boolean;
     control: ReactNode;
     description: ReactNode | string;
     indent?: boolean;

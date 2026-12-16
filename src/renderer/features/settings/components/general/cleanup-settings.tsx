@@ -243,6 +243,7 @@ const CleanupOptions = ({ settings }: { settings: CleanupSettingsData }) => {
             title: t('mubox.cleanup.settings.discogsToken'),
         },
         {
+            alignTop: true,
             control: (
                 <Stack gap="xs">
                     {Object.entries(settings.sources).map(([source, on]) => (

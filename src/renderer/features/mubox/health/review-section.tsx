@@ -22,7 +22,6 @@ import { MuboxStateMessage } from '/@/renderer/features/mubox/components/mubox-s
 import {
     fieldLabel,
     formatValue,
-    sameValue,
     sourceLabel,
 } from '/@/renderer/features/mubox/health/format';
 import { SAMPLE_ITEMS } from '/@/renderer/features/mubox/health/review-samples';
@@ -32,6 +31,7 @@ import { Button } from '/@/shared/components/button/button';
 import { Icon } from '/@/shared/components/icon/icon';
 import { Select } from '/@/shared/components/select/select';
 import { Spinner } from '/@/shared/components/spinner/spinner';
+import { Table } from '/@/shared/components/table/table';
 import { TextInput } from '/@/shared/components/text-input/text-input';
 import { Text } from '/@/shared/components/text/text';
 import { toast } from '/@/shared/components/toast/toast';
@@ -115,48 +115,55 @@ const useActions = (preview: boolean | undefined) => {
     return { act, busy };
 };
 
-const CurrentCover = ({ cover, videoId }: { cover: CleanupCover | null; videoId: string }) => {
-    const { t } = useTranslation();
-    const { failed, src } = useMuboxCoverSrc(videoId);
-    return (
-        <div className={styles.coverBox}>
-            {cover && !failed && src ? (
-                <img alt="" src={src} />
-            ) : (
-                <Icon color="muted" icon="emptySongImage" size="4xl" />
-            )}
-            <span>
-                {t('mubox.cleanup.cover.current')}
-                {': '}
-                {cover?.width
-                    ? t('mubox.cleanup.cover.size', { height: cover.height, width: cover.width })
-                    : t('mubox.cleanup.cover.none')}
-            </span>
-        </div>
-    );
-};
+/** A long, thin arrow between what the song has now and what it would get. */
+const LongArrow = () => (
+    <svg
+        aria-hidden
+        className={styles.longArrow}
+        fill="none"
+        height="12"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="1.5"
+        viewBox="0 0 48 12"
+        width="48"
+    >
+        <path d="M1 6h45M40 1l6 5-6 5" />
+    </svg>
+);
 
 interface ChangeRowProps {
-    current: string;
+    current: ReactNode;
     field: string;
     label?: string;
-    meta?: string;
     suggestion: ReactNode;
 }
 
-/** One change, as a row: the field, what the song has now, an arrow, and what it would get. */
-const ChangeRow = ({ current, field, label, meta, suggestion }: ChangeRowProps) => (
-    <li className={styles.changeItem}>
-        <span className={styles.fieldLabel}>{label ?? fieldLabel(field)}</span>
-        <span className={styles.current} title={current}>
-            {current}
-        </span>
-        <Icon className={styles.changeArrow} color="muted" icon="arrowRight" />
-        <div className={styles.suggestion}>
-            {suggestion}
-            {meta && <span className={styles.changeMeta}>{meta}</span>}
-        </div>
-    </li>
+/** One change on one line: the field, then what the song has now, an arrow and the suggestion. */
+const ChangeRow = ({ current, field, label, suggestion }: ChangeRowProps) => (
+    <Table.Tr>
+        <Table.Td className={styles.fieldCell}>{label ?? fieldLabel(field)}</Table.Td>
+        <Table.Td>
+            <div className={styles.changeLine}>
+                <span
+                    className={styles.current}
+                    title={typeof current === 'string' ? current : undefined}
+                >
+                    {current}
+                </span>
+                <LongArrow />
+                {suggestion}
+            </div>
+        </Table.Td>
+    </Table.Tr>
+);
+
+/** The rows of a card, in the same plain table as the hotkeys in Settings. */
+const ChangeTable = ({ children }: { children: ReactNode }) => (
+    <Table className={styles.changes} highlightOnHover={false} withColumnBorders withRowBorders>
+        <Table.Tbody>{children}</Table.Tbody>
+    </Table>
 );
 
 interface FieldRowProps {
@@ -166,7 +173,10 @@ interface FieldRowProps {
     pick: Pick;
 }
 
-/** A song field. Its suggestion is a list that also holds the others, Keep and Type my own. */
+/**
+ * A song field. Its suggestion is a list that holds every suggestion with where it comes from and
+ * how sure it is, then Keep and Type my own. Type my own adds a box beside the list.
+ */
 const FieldRow = ({ entry, field, onPick, pick }: FieldRowProps) => {
     const { t } = useTranslation();
     const optionMeta = useOptionMeta();
@@ -181,85 +191,94 @@ const FieldRow = ({ entry, field, onPick, pick }: FieldRowProps) => {
         { label: t('mubox.cleanup.keep'), value: 'keep' },
         { label: t('mubox.cleanup.own'), value: 'own' },
     ];
-    const picked = pick.kind === 'option' ? entry.options[pick.index] : undefined;
-    const changes =
-        pick.kind === 'own' || (picked !== undefined && !sameValue(picked.value, entry.current));
-
-    let meta = t('mubox.cleanup.card.ownMeta');
-    if (pick.kind === 'keep') meta = t('mubox.cleanup.card.keepMeta');
-    if (picked) {
-        meta = optionMeta(picked);
-        if (entry.options.length > 1) {
-            meta += ` · ${t('mubox.cleanup.card.choices', { count: entry.options.length })}`;
-        }
-    }
 
     return (
         <ChangeRow
             current={formatValue(entry.current, field)}
             field={field}
-            meta={meta}
             suggestion={
-                <div className={changes ? styles.changed : undefined}>
-                    <Select
-                        aria-label={fieldLabel(field)}
-                        data={data}
-                        onChange={(value) => value && onPick(pickOf(value, entry))}
-                        renderOption={({ option }) => {
-                            const source = byKey.get(option.value);
-                            return (
-                                <div className={styles.optionLine}>
-                                    <span>{option.label}</span>
-                                    {source && (
-                                        <span className={styles.changeMeta}>
-                                            {optionMeta(source)}
-                                        </span>
-                                    )}
-                                </div>
-                            );
-                        }}
-                        size="xs"
-                        value={pickKey(pick)}
-                    />
+                <>
+                    <div className={styles.pick}>
+                        <Select
+                            aria-label={fieldLabel(field)}
+                            data={data}
+                            onChange={(value) => value && onPick(pickOf(value, entry))}
+                            renderOption={({ option }) => {
+                                const source = byKey.get(option.value);
+                                return (
+                                    <div className={styles.optionLine}>
+                                        <span>{option.label}</span>
+                                        {source && (
+                                            <span className={styles.optionMeta}>
+                                                {optionMeta(source)}
+                                            </span>
+                                        )}
+                                    </div>
+                                );
+                            }}
+                            value={pickKey(pick)}
+                        />
+                    </div>
                     {pick.kind === 'own' && (
                         <TextInput
                             aria-label={t('mubox.cleanup.ownPlaceholder')}
-                            mt="xs"
+                            className={styles.own}
                             onChange={(event) =>
                                 onPick({ kind: 'own', value: event.currentTarget.value })
                             }
                             placeholder={t('mubox.cleanup.ownPlaceholder')}
-                            size="xs"
                             value={pick.value}
                         />
                     )}
-                </div>
+                </>
             }
         />
     );
 };
 
-const CoverChange = ({ entry, videoId }: { entry: SongField; videoId: string }) => {
+const CurrentThumb = ({ cover, videoId }: { cover: CleanupCover | null; videoId: string }) => {
+    const { t } = useTranslation();
+    const { failed, src } = useMuboxCoverSrc(videoId);
+    return (
+        <span className={styles.thumb}>
+            {cover && !failed && src ? (
+                <img alt="" src={src} />
+            ) : (
+                <Icon color="muted" icon="emptySongImage" size="2xl" />
+            )}
+            <span className={styles.thumbText}>
+                {cover?.width
+                    ? t('mubox.cleanup.cover.size', { height: cover.height, width: cover.width })
+                    : t('mubox.cleanup.cover.none')}
+            </span>
+        </span>
+    );
+};
+
+/** The cover, as a row like the others: the cover now, an arrow, the suggested one. */
+const CoverRow = ({ entry, videoId }: { entry: SongField; videoId: string }) => {
     const { t } = useTranslation();
     const optionMeta = useOptionMeta();
     const option = entry.options[0];
     const value = option?.value as null | { size?: number; url: string };
     if (!option || !value?.url) return null;
+    const size = value.size
+        ? t('mubox.cleanup.cover.suggestedSize', { size: value.size })
+        : t('mubox.cleanup.cover.suggested');
     return (
-        <div className={styles.covers}>
-            <CurrentCover cover={entry.current as CleanupCover | null} videoId={videoId} />
-            <Icon className={styles.changeArrow} color="muted" icon="arrowRight" />
-            <div className={styles.coverBox}>
-                <img alt="" src={value.url} />
-                <span>
-                    {t('mubox.cleanup.cover.suggested')}
-                    {value.size
-                        ? `: ${t('mubox.cleanup.cover.suggestedSize', { size: value.size })}`
-                        : ''}
+        <ChangeRow
+            current={
+                <CurrentThumb cover={entry.current as CleanupCover | null} videoId={videoId} />
+            }
+            field="cover"
+            suggestion={
+                <span className={styles.thumb}>
+                    <img alt="" src={value.url} />
+                    <span className={styles.thumbText}>{size}</span>
+                    <span className={styles.optionMeta}>{optionMeta(option)}</span>
                 </span>
-                <span className={styles.changeMeta}>{optionMeta(option)}</span>
-            </div>
-        </div>
+            }
+        />
     );
 };
 
@@ -320,20 +339,18 @@ const SongCard = ({ item, preview }: { item: SongReviewItem; preview?: boolean }
             </section>
 
             <section className={styles.group}>
-                {all.cover && <CoverChange entry={all.cover} videoId={item.video_id} />}
-                {fields.length > 0 && (
-                    <ul className={styles.changes}>
-                        {fields.map((field) => (
-                            <FieldRow
-                                entry={all[field]}
-                                field={field}
-                                key={field}
-                                onPick={(pick) => setPicks((p) => ({ ...p, [field]: pick }))}
-                                pick={picks[field]}
-                            />
-                        ))}
-                    </ul>
-                )}
+                <ChangeTable>
+                    {all.cover && <CoverRow entry={all.cover} videoId={item.video_id} />}
+                    {fields.map((field) => (
+                        <FieldRow
+                            entry={all[field]}
+                            field={field}
+                            key={field}
+                            onPick={(pick) => setPicks((p) => ({ ...p, [field]: pick }))}
+                            pick={picks[field]}
+                        />
+                    ))}
+                </ChangeTable>
             </section>
 
             <div className={styles.actions}>
@@ -413,7 +430,7 @@ const AlbumCard = ({ item, preview }: { item: AlbumReviewItem; preview?: boolean
             </section>
 
             <section className={styles.group}>
-                <ul className={styles.changes}>
+                <ChangeTable>
                     <ChangeRow
                         current={current ?? t('mubox.cleanup.noValue')}
                         field="album"
@@ -441,7 +458,7 @@ const AlbumCard = ({ item, preview }: { item: AlbumReviewItem; preview?: boolean
                             </span>
                         }
                     />
-                </ul>
+                </ChangeTable>
             </section>
 
             <div className={styles.actions}>

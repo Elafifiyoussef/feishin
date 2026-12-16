@@ -1,3 +1,4 @@
+import clsx from 'clsx';
 import React, { memo } from 'react';
 
 import styles from './settings-option.module.css';
@@ -9,6 +10,8 @@ import { Text } from '/@/shared/components/text/text';
 import { Tooltip } from '/@/shared/components/tooltip/tooltip';
 
 interface SettingsOptionProps {
+    /** Keeps the title at the top beside a tall control, such as a list of switches. */
+    alignTop?: boolean;
     control: React.ReactNode;
     description?: React.ReactNode | string;
     indent?: boolean;
@@ -19,6 +22,7 @@ interface SettingsOptionProps {
 
 export const SettingsOptions = memo(
     ({
+        alignTop,
         control,
         description,
         indent,
@@ -29,7 +33,10 @@ export const SettingsOptions = memo(
         return (
             <>
                 <Group
-                    className={indent ? styles.rowIndented : styles.row}
+                    className={clsx(
+                        indent ? styles.rowIndented : styles.row,
+                        alignTop && styles.rowTop,
+                    )}
                     justify="space-between"
                     wrap="nowrap"
                 >

@@ -64,91 +64,99 @@
     min-width: 0;
 }
 
-/* the changes: one row each, no headers, every other row shaded so each reads on its own */
+/* the changes: plain rows split by thin lines, like the hotkeys table in Settings */
 .changes {
-    display: flex;
-    flex-direction: column;
-    padding: 0;
-    margin: 0;
-    overflow: hidden;
-    list-style: none;
-    border: 1px solid var(--theme-colors-border);
-    border-radius: var(--theme-radius-sm);
+    width: 100%;
 }
 
-.change-item {
-    display: grid;
-    grid-template-columns: minmax(6rem, 9rem) minmax(0, 1fr) 1.25rem minmax(0, 1.4fr);
-    gap: var(--theme-spacing-sm);
-    align-items: center;
-    padding: var(--theme-spacing-xs) var(--theme-spacing-sm);
-    font-size: var(--theme-font-size-sm);
-
-    &:nth-child(even) {
-        background: var(--theme-colors-background);
-    }
-
-    & + & {
-        border-top: 1px solid var(--theme-colors-border);
-    }
+.field-cell {
+    width: 10rem;
+    white-space: nowrap;
+    user-select: none;
 }
 
 .field-label {
     color: var(--theme-colors-foreground-muted);
 }
 
-.current {
+/* one line: what the song has now, a long arrow, then the suggestion */
+.change-line {
+    display: flex;
+    gap: var(--theme-spacing-sm);
+    align-items: center;
     min-width: 0;
+}
+
+.current {
+    flex: 0 1 auto;
+    max-width: 40%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.change-arrow {
-    justify-self: center;
+.long-arrow {
+    flex: none;
+    color: var(--theme-colors-foreground-muted);
 }
 
-.suggestion {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
+.pick {
+    flex: 1 1 10rem;
     min-width: 0;
 }
 
-/* where a suggestion comes from and how sure it is */
-.change-meta {
+.own {
+    flex: 1 1 8rem;
+    min-width: 0;
+}
+
+.new-value {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* a choice in the list, with where it comes from and how sure it is on the right */
+.option-line {
+    display: flex;
+    flex: 1;
+    gap: var(--theme-spacing-md);
+    align-items: center;
+    justify-content: space-between;
+    min-width: 0;
+}
+
+.option-meta {
+    flex: none;
     font-size: var(--theme-font-size-xs);
     color: var(--theme-colors-foreground-muted);
 }
 
-.new-value {
-    font-weight: 500;
-    color: var(--theme-colors-primary);
-}
-
-/* a suggestion that would change the value */
-.changed input {
-    font-weight: 500;
-    color: var(--theme-colors-primary);
-}
-
-.option-line {
+.thumb {
     display: flex;
-    flex-direction: column;
-    gap: 0.125rem;
+    gap: var(--theme-spacing-xs);
+    align-items: center;
+    min-width: 0;
+    white-space: nowrap;
+
+    & img {
+        flex: none;
+        width: 2.5rem;
+        height: 2.5rem;
+        object-fit: cover;
+        border-radius: var(--theme-radius-sm);
+    }
+}
+
+.thumb-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .samples {
     display: flex;
     flex-direction: column;
     gap: var(--theme-spacing-sm);
-}
-
-.covers {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--theme-spacing-md);
-    align-items: center;
 }
 
 .cover-box {
@@ -198,15 +206,5 @@
 
     &:last-child {
         border-bottom: none;
-    }
-}
-
-@container (width < 36rem) {
-    .change-item {
-        grid-template-columns: minmax(0, 1fr) 1.25rem minmax(0, 1fr);
-    }
-
-    .change-item .field-label {
-        grid-column: 1 / -1;
     }
 }

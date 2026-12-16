@@ -160,12 +160,12 @@ export const HealthPage = () => {
                         </div>
                     )}
                     {!running && run?.state === 'failed' && (
-                        <Text isMuted px="md" size="sm">
+                        <Text isMuted px="md" py="xs" size="sm">
                             {t('mubox.cleanup.runFailed')}
                         </Text>
                     )}
                     {paused.map((name) => (
-                        <Text isMuted key={name} px="md" size="sm">
+                        <Text isMuted key={name} px="md" py="xs" size="sm">
                             {t('mubox.cleanup.sourcePaused', { source: name })}
                         </Text>
                     ))}
