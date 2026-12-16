@@ -87,9 +87,10 @@
     min-width: 0;
 }
 
+/* the same width on every row so the arrows and lists line up; a longer value ends in "..." */
 .current {
-    flex: 0 1 auto;
-    max-width: 40%;
+    flex: 0 0 9rem;
+    width: 9rem;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -140,6 +141,18 @@
         object-fit: cover;
         border-radius: var(--theme-radius-sm);
     }
+}
+
+/* the same box as a cover, for a song with no cover */
+.thumb-empty {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    background: var(--theme-colors-background);
+    border-radius: var(--theme-radius-sm);
 }
 
 .thumb-text {

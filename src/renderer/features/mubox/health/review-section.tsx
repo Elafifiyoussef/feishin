@@ -247,7 +247,9 @@ const CurrentThumb = ({ cover, videoId }: { cover: CleanupCover | null; videoId:
             {cover && !failed && src ? (
                 <img alt="" src={src} />
             ) : (
-                <Icon color="muted" icon="emptySongImage" size="2xl" />
+                <span className={styles.thumbEmpty}>
+                    <Icon color="muted" icon="emptySongImage" size="lg" />
+                </span>
             )}
             <span className={styles.thumbText}>
                 {cover?.width
