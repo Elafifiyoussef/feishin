@@ -277,9 +277,7 @@ const SongCard = ({ item, preview }: { item: SongReviewItem; preview?: boolean }
         .filter((f) => f !== 'cover')
         .sort(byOrder);
     const [picks, setPicks] = useState<Record<string, Pick>>(() =>
-        Object.fromEntries(
-            Object.keys(all).map((f) => [f, { index: 0, kind: 'option' } as Pick]),
-        ),
+        Object.fromEntries(Object.keys(all).map((f) => [f, { index: 0, kind: 'option' } as Pick])),
     );
 
     const apply = () => {
