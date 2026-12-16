@@ -442,6 +442,9 @@ export const muboxEn = {
                 toFind: 'Waiting to be found on YouTube',
                 waiting: 'Waiting',
             },
+            notInLibrary:
+                '“{{title}}” isn’t in your library yet. Navidrome may still be adding it, so try again in a moment.',
+            openInLibrary: 'Open “{{title}}” in your library',
             recent: 'Recently downloaded',
             recentCleared: 'Your songs are still in your library. New downloads show up here.',
             recentEmpty: 'Nothing downloaded yet. Checked links you download show up here.',
@@ -503,8 +506,7 @@ export const muboxEn = {
             noResults:
                 'YouTube had no other results. Search on YouTube and paste a link to the right song.',
             searchYoutube: 'Search on YouTube',
-            searchYoutubeHint:
-                'Opens a YouTube search for this song in your browser. Copy the right video’s link and paste it here.',
+            searchYoutubeHint: 'Opens the search in your browser',
             skip: 'Skip this song',
             skipHint: 'Moves it to Failed. Nothing is downloaded.',
             title: 'Choose the right song',
