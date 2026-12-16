@@ -11,10 +11,28 @@ import { useMuboxCoverSrc } from '/@/renderer/features/mubox/hooks/use-mubox-cov
 import { Icon } from '/@/shared/components/icon/icon';
 import { Table } from '/@/shared/components/table/table';
 
-/** A value as text, in a box like a list beside it. Shows in full on hover. */
-export const ValueBox = ({ undone, value }: { undone?: boolean; value: string }) => (
-    <span className={clsx(styles.currentText, undone && styles.undone)} title={value}>
-        {value}
+/**
+ * A value as text, in a box like a list beside it. Shows in full on hover. A note (such as where it
+ * came from) goes after it in the box, smaller and muted.
+ */
+export const ValueBox = ({
+    note,
+    undone,
+    value,
+}: {
+    note?: string;
+    undone?: boolean;
+    value: string;
+}) => (
+    <span className={styles.currentText}>
+        <span className={clsx(styles.valueText, undone && styles.undone)} title={value}>
+            {value}
+        </span>
+        {note && (
+            <span className={styles.optionMeta} title={note}>
+                {note}
+            </span>
+        )}
     </span>
 );
 
@@ -56,11 +74,13 @@ export const ChangeTable = ({ children }: { children: ReactNode }) => (
 export const CoverThumb = ({
     cover,
     live = true,
+    note,
     undone,
     videoId,
 }: {
     cover: CleanupCover | null;
     live?: boolean;
+    note?: string;
     undone?: boolean;
     videoId: string;
 }) => {
@@ -80,6 +100,11 @@ export const CoverThumb = ({
                     ? t('mubox.cleanup.cover.size', { height: cover.height, width: cover.width })
                     : t('mubox.cleanup.cover.none')}
             </span>
+            {note && (
+                <span className={styles.optionMeta} title={note}>
+                    {note}
+                </span>
+            )}
         </span>
     );
 };

@@ -263,10 +263,12 @@ export const showUndoResult = (result: UndoResult) => {
  */
 const HistoryValue = ({
     change,
+    note,
     side,
     videoId,
 }: {
     change: HistoryChange;
+    note?: string;
     side: 'new' | 'old';
     videoId: string;
 }) => {
@@ -276,17 +278,20 @@ const HistoryValue = ({
             <CoverThumb
                 cover={change[side] as CleanupCover | null}
                 live={side === 'new' ? !undone : undone}
+                note={note}
                 undone={undone}
                 videoId={videoId}
             />
         );
     }
-    return <ValueBox undone={undone} value={formatValue(change[side], change.field)} />;
+    return (
+        <ValueBox note={note} undone={undone} value={formatValue(change[side], change.field)} />
+    );
 };
 
 /**
- * The value after a change, then where it came from (and what changed, when it can't be seen) and
- * its Undo button, all on the value's line.
+ * The value after a change, with where it came from (and what changed, when it can't be seen) as a
+ * small note in its box, then its Undo button.
  */
 const HistoryResult = ({
     busy,
@@ -300,15 +305,16 @@ const HistoryResult = ({
     videoId: string;
 }) => {
     const { t } = useTranslation();
-    const note = invisibleChange(change.old, change.new);
+    const hidden = invisibleChange(change.old, change.new);
     const source = t('mubox.cleanup.history.source', { source: sourceLabel(change.source) });
-    const meta = note ? `${note}, ${source}` : source;
     return (
         <div className={styles.result}>
-            <HistoryValue change={change} side="new" videoId={videoId} />
-            <span className={styles.optionMeta} title={meta}>
-                {meta}
-            </span>
+            <HistoryValue
+                change={change}
+                note={hidden ? `${hidden}, ${source}` : source}
+                side="new"
+                videoId={videoId}
+            />
             {change.undone ? (
                 <Text isMuted size="xs">
                     {t('mubox.cleanup.history.undone')}

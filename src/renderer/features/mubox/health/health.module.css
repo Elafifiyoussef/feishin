@@ -130,18 +130,26 @@
 
 /* a value as text, in a box like the list beside it */
 .current-text {
+    display: flex;
+    gap: var(--theme-spacing-sm);
+    align-items: center;
     width: 100%;
     min-width: 0;
     min-height: 2.25rem;
     padding: 0 var(--theme-spacing-sm);
     overflow: hidden;
-    text-overflow: ellipsis;
     line-height: 2.25rem;
     color: var(--theme-colors-surface-foreground);
     white-space: nowrap;
     background: var(--theme-colors-surface);
     border: 1px solid transparent;
     border-radius: var(--theme-radius-sm);
+}
+
+.value-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .long-arrow {
@@ -201,7 +209,7 @@
     justify-content: center;
     width: 2.5rem;
     height: 2.5rem;
-    background: var(--theme-colors-background);
+    background: var(--theme-colors-surface);
     border-radius: var(--theme-radius-sm);
 }
 
@@ -240,7 +248,7 @@
     width: 8rem;
     height: 8rem;
     overflow: hidden;
-    background: var(--theme-colors-background);
+    background: var(--theme-colors-surface);
     border-radius: var(--theme-radius-sm);
 
     & img {
