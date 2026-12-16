@@ -40,3 +40,29 @@ export const sameValue = (a: unknown, b: unknown) =>
 
 export const formatDate = (seconds: null | number | undefined) =>
     seconds ? new Date(seconds * 1000).toLocaleString() : '';
+
+/**
+ * When a text change can't be seen (a full-width ＃, a space at the end), what changed, in words.
+ * Null when the change can be seen.
+ */
+export const invisibleChange = (before: CleanupValue, after: CleanupValue): null | string => {
+    if (typeof before !== 'string' || typeof after !== 'string' || before === after) return null;
+    const plain = (text: string) => text.normalize('NFKC').replace(/\s+/g, ' ').trim();
+    if (plain(before) !== plain(after)) return null;
+    if (before.trim() === after) return i18n.t('mubox.cleanup.history.invisible.trimmed');
+    if (after.trim() === before) return i18n.t('mubox.cleanup.history.invisible.padded');
+    if (before.normalize('NFKC') === after.normalize('NFKC')) {
+        const pairs = new Set<string>();
+        for (const char of before) {
+            const normal = char.normalize('NFKC');
+            if (normal !== char && !after.includes(char)) pairs.add(`${char} → ${normal}`);
+        }
+        for (const char of after) {
+            const normal = char.normalize('NFKC');
+            if (normal !== char && !before.includes(char)) pairs.add(`${normal} → ${char}`);
+        }
+        const list = [...pairs].join(', ');
+        if (list) return i18n.t('mubox.cleanup.history.invisible.width', { pairs: list });
+    }
+    return i18n.t('mubox.cleanup.history.invisible.spaces');
+};

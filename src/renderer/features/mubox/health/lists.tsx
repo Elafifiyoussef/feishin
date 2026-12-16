@@ -8,7 +8,9 @@ import listStyles from '../library/library.module.css';
 import styles from './health.module.css';
 
 import {
+    CleanupCover,
     cleanupQueries,
+    HistoryChange,
     HistoryRun,
     removeCleanupLock,
     undoCleanup,
@@ -20,9 +22,16 @@ import { openBatchDialog } from '/@/renderer/features/mubox/batch/open-dialogs';
 import { MuboxCover } from '/@/renderer/features/mubox/components/mubox-cover';
 import { MuboxStateMessage } from '/@/renderer/features/mubox/components/mubox-state-message';
 import {
+    ChangeRow,
+    ChangeTable,
+    CoverThumb,
+    ValueBox,
+} from '/@/renderer/features/mubox/health/change-table';
+import {
     fieldLabel,
     formatDate,
     formatValue,
+    invisibleChange,
     sourceLabel,
 } from '/@/renderer/features/mubox/health/format';
 import { Accordion } from '/@/shared/components/accordion/accordion';
@@ -248,6 +257,64 @@ export const showUndoResult = (result: UndoResult) => {
     }
 };
 
+/**
+ * One side of a change, in a box like the To review cards. A cover shows its thumbnail and size;
+ * only the cover the song has now has a picture.
+ */
+const HistoryValue = ({
+    change,
+    side,
+    videoId,
+}: {
+    change: HistoryChange;
+    side: 'new' | 'old';
+    videoId: string;
+}) => {
+    const undone = !!change.undone;
+    if (change.field === 'cover') {
+        return (
+            <CoverThumb
+                cover={change[side] as CleanupCover | null}
+                live={side === 'new' ? !undone : undone}
+                undone={undone}
+                videoId={videoId}
+            />
+        );
+    }
+    return <ValueBox undone={undone} value={formatValue(change[side], change.field)} />;
+};
+
+/** Where a change came from, what changed when it can't be seen, and its Undo button. */
+const HistoryExtra = ({
+    busy,
+    change,
+    onUndo,
+}: {
+    busy: boolean;
+    change: HistoryChange;
+    onUndo: () => void;
+}) => {
+    const { t } = useTranslation();
+    const note = invisibleChange(change.old, change.new);
+    return (
+        <div className={styles.extra}>
+            <div className={styles.extraText}>
+                {note && <Text size="xs">{note}</Text>}
+                <Text isMuted size="xs">
+                    {t('mubox.cleanup.history.source', { source: sourceLabel(change.source) })}
+                </Text>
+            </div>
+            {change.undone ? (
+                <Text isMuted size="xs">{t('mubox.cleanup.history.undone')}</Text>
+            ) : (
+                <Button disabled={busy} onClick={onUndo} size="compact-xs" variant="subtle">
+                    {t('mubox.cleanup.history.undo')}
+                </Button>
+            )}
+        </div>
+    );
+};
+
 const RunItem = ({ run }: { run: HistoryRun }) => {
     const { t } = useTranslation();
     const invalidate = useInvalidateCleanup();
@@ -316,41 +383,42 @@ const RunItem = ({ run }: { run: HistoryRun }) => {
                                     </Button>
                                 )}
                             </div>
-                            {song.changes.map((change) => (
-                                <div className={styles.changeRow} key={change.id}>
-                                    <span className={styles.fieldLabel}>
-                                        {fieldLabel(change.field)}
-                                    </span>
-                                    <span className={change.undone ? styles.undone : undefined}>
-                                        {formatValue(change.old, change.field)} {'->'}{' '}
-                                        {formatValue(change.new, change.field)}{' '}
-                                        <Text component="span" isMuted size="xs">
-                                            {t('mubox.cleanup.history.source', {
-                                                source: sourceLabel(change.source),
-                                            })}
-                                        </Text>
-                                    </span>
-                                    {change.undone ? (
-                                        <Text isMuted size="xs">
-                                            {t('mubox.cleanup.history.undone')}
-                                        </Text>
-                                    ) : (
-                                        <Button
-                                            disabled={busy}
-                                            onClick={() =>
-                                                undo({
-                                                    field: change.field,
-                                                    video_id: song.video_id,
-                                                })
+                            <section className={styles.group}>
+                                <ChangeTable>
+                                    {song.changes.map((change) => (
+                                        <ChangeRow
+                                            current={
+                                                <HistoryValue
+                                                    change={change}
+                                                    side="old"
+                                                    videoId={song.video_id}
+                                                />
                                             }
-                                            size="compact-xs"
-                                            variant="subtle"
-                                        >
-                                            {t('mubox.cleanup.history.undo')}
-                                        </Button>
-                                    )}
-                                </div>
-                            ))}
+                                            extra={
+                                                <HistoryExtra
+                                                    busy={busy}
+                                                    change={change}
+                                                    onUndo={() =>
+                                                        undo({
+                                                            field: change.field,
+                                                            video_id: song.video_id,
+                                                        })
+                                                    }
+                                                />
+                                            }
+                                            field={change.field}
+                                            key={change.id}
+                                            suggestion={
+                                                <HistoryValue
+                                                    change={change}
+                                                    side="new"
+                                                    videoId={song.video_id}
+                                                />
+                                            }
+                                        />
+                                    ))}
+                                </ChangeTable>
+                            </section>
                         </div>
                     ))}
                 </Stack>

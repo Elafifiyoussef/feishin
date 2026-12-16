@@ -19,16 +19,18 @@ import {
 import { getMuboxErrorMessage } from '/@/renderer/features/mubox/api/client';
 import { MuboxCover } from '/@/renderer/features/mubox/components/mubox-cover';
 import { MuboxStateMessage } from '/@/renderer/features/mubox/components/mubox-state-message';
+import {
+    ChangeRow,
+    ChangeTable,
+    CoverThumb,
+} from '/@/renderer/features/mubox/health/change-table';
 import { fieldLabel, formatValue, sourceLabel } from '/@/renderer/features/mubox/health/format';
-import { LongArrow } from '/@/renderer/features/mubox/health/long-arrow';
 import { SAMPLE_ITEMS } from '/@/renderer/features/mubox/health/review-samples';
-import { useMuboxCoverSrc } from '/@/renderer/features/mubox/hooks/use-mubox-cover';
 import { Badge } from '/@/shared/components/badge/badge';
 import { Button } from '/@/shared/components/button/button';
 import { Icon } from '/@/shared/components/icon/icon';
 import { Select } from '/@/shared/components/select/select';
 import { Spinner } from '/@/shared/components/spinner/spinner';
-import { Table } from '/@/shared/components/table/table';
 import { TextInput } from '/@/shared/components/text-input/text-input';
 import { Text } from '/@/shared/components/text/text';
 import { toast } from '/@/shared/components/toast/toast';
@@ -111,42 +113,6 @@ const useActions = (preview: boolean | undefined) => {
     return { act, busy };
 };
 
-interface ChangeRowProps {
-    current: ReactNode;
-    field: string;
-    label?: string;
-    suggestion: ReactNode;
-}
-
-/** One change on one line: the field, then what the song has now, an arrow and the suggestion. */
-const ChangeRow = ({ current, field, label, suggestion }: ChangeRowProps) => (
-    <Table.Tr>
-        <Table.Td className={styles.fieldCell}>{label ?? fieldLabel(field)}</Table.Td>
-        <Table.Td>
-            <div className={styles.changeLine}>
-                <span className={styles.current}>
-                    {typeof current === 'string' ? (
-                        <span className={styles.currentText} title={current}>
-                            {current}
-                        </span>
-                    ) : (
-                        current
-                    )}
-                </span>
-                <LongArrow />
-                {suggestion}
-            </div>
-        </Table.Td>
-    </Table.Tr>
-);
-
-/** The rows of a card, in the same plain table as the hotkeys in Settings. */
-const ChangeTable = ({ children }: { children: ReactNode }) => (
-    <Table className={styles.changes} highlightOnHover={false} withColumnBorders withRowBorders>
-        <Table.Tbody>{children}</Table.Tbody>
-    </Table>
-);
-
 interface FieldRowProps {
     entry: SongField;
     field: string;
@@ -216,27 +182,6 @@ const FixedValue = ({ field, value }: { field: string; value: string }) => (
     </div>
 );
 
-const CurrentThumb = ({ cover, videoId }: { cover: CleanupCover | null; videoId: string }) => {
-    const { t } = useTranslation();
-    const { failed, src } = useMuboxCoverSrc(videoId);
-    return (
-        <span className={styles.thumb}>
-            {cover && !failed && src ? (
-                <img alt="" src={src} />
-            ) : (
-                <span className={styles.thumbEmpty}>
-                    <Icon color="muted" icon="emptySongImage" size="lg" />
-                </span>
-            )}
-            <span className={styles.thumbText}>
-                {cover?.width
-                    ? t('mubox.cleanup.cover.size', { height: cover.height, width: cover.width })
-                    : t('mubox.cleanup.cover.none')}
-            </span>
-        </span>
-    );
-};
-
 /** The cover, as a row like the others: the cover now, an arrow, the suggested one. */
 const CoverRow = ({ entry, videoId }: { entry: SongField; videoId: string }) => {
     const { t } = useTranslation();
@@ -248,9 +193,7 @@ const CoverRow = ({ entry, videoId }: { entry: SongField; videoId: string }) => 
         : t('mubox.cleanup.cover.suggested');
     return (
         <ChangeRow
-            current={
-                <CurrentThumb cover={entry.current as CleanupCover | null} videoId={videoId} />
-            }
+            current={<CoverThumb cover={entry.current as CleanupCover | null} videoId={videoId} />}
             field="cover"
             suggestion={
                 <span className={styles.thumb}>

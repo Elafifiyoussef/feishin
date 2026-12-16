@@ -257,13 +257,22 @@
     justify-content: flex-end;
 }
 
-.change-row {
-    display: grid;
-    grid-template-columns: minmax(6rem, 10rem) minmax(0, 1fr) auto;
+.extra-cell {
+    width: 1%;
+    white-space: nowrap;
+}
+
+.extra {
+    display: flex;
     gap: var(--theme-spacing-md);
     align-items: center;
-    padding: var(--theme-spacing-xs) 0;
-    font-size: var(--theme-font-size-sm);
+    justify-content: flex-end;
+}
+
+.extra-text {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
 }
 
 .undone {

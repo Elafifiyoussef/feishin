@@ -222,6 +222,12 @@ export const muboxEn = {
         history: {
             downloads: '{{date}}: {{count}} changes from downloads',
             empty: 'No changes yet.',
+            invisible: {
+                padded: 'a space added at an end',
+                spaces: 'only the spaces changed',
+                trimmed: 'spaces at the ends removed',
+                width: 'full-width {{pairs}}',
+            },
             run: '{{date}}: {{count}} changes',
             source: 'from {{source}}',
             undo: 'Undo',
