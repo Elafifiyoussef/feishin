@@ -135,8 +135,8 @@
     min-height: 2.25rem;
     padding: 0 var(--theme-spacing-sm);
     overflow: hidden;
-    line-height: 2.25rem;
     text-overflow: ellipsis;
+    line-height: 2.25rem;
     color: var(--theme-colors-surface-foreground);
     white-space: nowrap;
     background: var(--theme-colors-surface);
