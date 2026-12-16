@@ -93,8 +93,13 @@ export interface DownloadItem {
     video_id: string;
 }
 
-// --- Spotify songs to find on YouTube Music (ADR-0014) ---------------------------------------------------------
+// --- library ------------------------------------------------------------------------------------------------
 
+export interface DownloadResponse {
+    jobs: { job_id: number; state: string; video_id: string }[];
+}
+
+/** A Spotify song being found on YouTube Music before it downloads (ADR-0014). */
 export interface Find {
     artists: null | string;
     created: number;
@@ -126,12 +131,6 @@ export interface FindsResponse {
 }
 
 export type FindState = 'canceled' | 'failed' | 'found' | 'not_found' | 'queued' | 'running';
-
-// --- library ------------------------------------------------------------------------------------------------
-
-export interface DownloadResponse {
-    jobs: { job_id: number; state: string; video_id: string }[];
-}
 
 export interface Job {
     created: number;

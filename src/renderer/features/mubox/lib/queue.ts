@@ -47,6 +47,18 @@ export type Eta =
     | { minutes: number; unit: 'minutes' }
     | { unit: 'under-a-minute' };
 
+/** What POST /finds takes: a song from a Spotify link, to find on YouTube Music first (ADR-0014). */
+export interface FindSelectionItem {
+    artists: string[];
+    duration?: number;
+    position: number;
+    source_title?: string;
+    source_type?: string;
+    source_url?: string;
+    spotify_id?: string;
+    title: string;
+}
+
 export interface SelectableItem<E extends EntryLike> extends CheckedLike<E> {
     selected: boolean;
 }
@@ -82,19 +94,34 @@ interface EntryLike {
     title: string;
 }
 
-/** What POST /finds takes: a song from a Spotify link, to find on YouTube Music first (ADR-0014). */
-export interface FindSelectionItem {
-    artists: string[];
-    duration?: number;
-    position: number;
-    source_title?: string;
-    source_type?: string;
-    source_url?: string;
-    spotify_id?: string;
-    title: string;
-}
-
 // --- check results and the selection that becomes a download request ----------------------------------------
+
+/** What POST /finds takes: the chosen songs of Spotify links (they have no YouTube id yet). */
+export function buildFinds<E extends EntryLike & { selected: boolean }>(
+    items: (SelectableItem<E> & { entries?: E[] })[],
+): FindSelectionItem[] {
+    const out: FindSelectionItem[] = [];
+
+    for (const item of items) {
+        if (item.status !== 'ok' || !item.selected || item.kind !== 'spotify') continue;
+
+        for (const entry of item.entries ?? []) {
+            if (!entry.selected || entry.skip) continue;
+            out.push({
+                artists: entry.artists ?? [],
+                duration: entry.duration ?? undefined,
+                position: entry.position,
+                source_title: item.title,
+                source_type: item.spotify_type ?? undefined,
+                source_url: item.canonical ?? undefined,
+                spotify_id: entry.spotify_id ?? undefined,
+                title: entry.title,
+            });
+        }
+    }
+
+    return out;
+}
 
 /** What POST /download takes: one item per selected video, playlist context on playlist entries. */
 export function buildSelection<E extends EntryLike & { selected: boolean }>(
@@ -118,33 +145,6 @@ export function buildSelection<E extends EntryLike & { selected: boolean }>(
                 position: entry.position,
                 title: entry.title,
                 video_id: entry.id,
-            });
-        }
-    }
-
-    return out;
-}
-
-/** What POST /finds takes: the chosen songs of Spotify links (they have no YouTube id yet). */
-export function buildFinds<E extends EntryLike & { selected: boolean }>(
-    items: (SelectableItem<E> & { entries?: E[] })[],
-): FindSelectionItem[] {
-    const out: FindSelectionItem[] = [];
-
-    for (const item of items) {
-        if (item.status !== 'ok' || !item.selected || item.kind !== 'spotify') continue;
-
-        for (const entry of item.entries ?? []) {
-            if (!entry.selected || entry.skip) continue;
-            out.push({
-                artists: entry.artists ?? [],
-                duration: entry.duration ?? undefined,
-                position: entry.position,
-                source_title: item.title,
-                source_type: item.spotify_type ?? undefined,
-                source_url: item.canonical ?? undefined,
-                spotify_id: entry.spotify_id ?? undefined,
-                title: entry.title,
             });
         }
     }

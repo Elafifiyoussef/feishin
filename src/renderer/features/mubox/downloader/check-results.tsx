@@ -113,9 +113,7 @@ const CheckResultRow = ({ item, onChange, onWholePlaylist }: CheckResultRowProps
                             {item.title || item.playlist_id}
                         </span>
                     </div>
-                    <Meta
-                        parts={[kindLabel, item.uploader, countLabel]}
-                    />
+                    <Meta parts={[kindLabel, item.uploader, countLabel]} />
                     {isSpotify && item.maybe_more && (
                         <div className={styles.meta}>{t('mubox.downloader.spotify.maybeMore')}</div>
                     )}
