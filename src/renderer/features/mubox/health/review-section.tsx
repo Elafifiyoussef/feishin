@@ -124,11 +124,14 @@ const ChangeRow = ({ current, field, label, suggestion }: ChangeRowProps) => (
         <Table.Td className={styles.fieldCell}>{label ?? fieldLabel(field)}</Table.Td>
         <Table.Td>
             <div className={styles.changeLine}>
-                <span
-                    className={styles.current}
-                    title={typeof current === 'string' ? current : undefined}
-                >
-                    {current}
+                <span className={styles.current}>
+                    {typeof current === 'string' ? (
+                        <span className={styles.currentText} title={current}>
+                            {current}
+                        </span>
+                    ) : (
+                        current
+                    )}
                 </span>
                 <LongArrow />
                 {suggestion}
@@ -174,28 +177,25 @@ const FieldRow = ({ entry, field, onPick, pick }: FieldRowProps) => {
             current={formatValue(entry.current, field)}
             field={field}
             suggestion={
-                <>
-                    <div className={styles.pick}>
-                        <Select
-                            aria-label={fieldLabel(field)}
-                            data={data}
-                            onChange={(value) => value && onPick(pickOf(value, entry))}
-                            renderOption={({ option }) => {
-                                const source = byKey.get(option.value);
-                                return (
-                                    <div className={styles.optionLine}>
-                                        <span>{option.label}</span>
-                                        {source && <OptionMeta option={source} />}
-                                    </div>
-                                );
-                            }}
-                            value={pickKey(pick)}
-                        />
-                    </div>
+                <div className={styles.pick}>
+                    <Select
+                        aria-label={fieldLabel(field)}
+                        data={data}
+                        onChange={(value) => value && onPick(pickOf(value, entry))}
+                        renderOption={({ option }) => {
+                            const source = byKey.get(option.value);
+                            return (
+                                <div className={styles.optionLine}>
+                                    <span>{option.label}</span>
+                                    {source && <OptionMeta option={source} />}
+                                </div>
+                            );
+                        }}
+                        value={pickKey(pick)}
+                    />
                     {pick.kind === 'own' && (
                         <TextInput
                             aria-label={t('mubox.cleanup.ownPlaceholder')}
-                            className={styles.own}
                             onChange={(event) =>
                                 onPick({ kind: 'own', value: event.currentTarget.value })
                             }
@@ -203,7 +203,7 @@ const FieldRow = ({ entry, field, onPick, pick }: FieldRowProps) => {
                             value={pick.value}
                         />
                     )}
-                </>
+                </div>
             }
         />
     );

@@ -65,7 +65,7 @@
 .card {
     display: flex;
     flex-direction: column;
-    gap: var(--theme-spacing-lg);
+    gap: var(--theme-spacing-xl);
     padding: var(--theme-spacing-md);
     border: 1px solid var(--theme-colors-border);
     border-radius: var(--theme-radius-md);
@@ -80,8 +80,19 @@
 .card-head {
     display: grid;
     grid-template-columns: 2.5rem minmax(0, 1fr) auto;
-    gap: var(--theme-spacing-md);
+    gap: var(--theme-spacing-sm);
     align-items: center;
+}
+
+/* an icon in place of a cover: centred in a square the size of a cover */
+.head-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    background: var(--theme-colors-surface);
+    border-radius: var(--theme-radius-sm);
 }
 
 .head-text {
@@ -103,21 +114,34 @@
     color: var(--theme-colors-foreground-muted);
 }
 
-/* one line: what the song has now, a long arrow, then the suggestion */
+/* one line: what the song has now, a long arrow, then the suggestion. The columns are shares of the
+   row, so the arrows line up on every row and the row shrinks with the window */
 .change-line {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     gap: var(--theme-spacing-sm);
     align-items: center;
+}
+
+.current {
+    display: flex;
     min-width: 0;
 }
 
-/* the same width on every row so the arrows and lists line up; a longer value ends in "..." */
-.current {
-    flex: 0 0 9rem;
-    width: 9rem;
+/* a value as text, in a box like the list beside it */
+.current-text {
+    width: 100%;
+    min-width: 0;
+    min-height: 2.25rem;
+    padding: 0 var(--theme-spacing-sm);
     overflow: hidden;
+    line-height: 2.25rem;
     text-overflow: ellipsis;
+    color: var(--theme-colors-surface-foreground);
     white-space: nowrap;
+    background: var(--theme-colors-surface);
+    border: 1px solid transparent;
+    border-radius: var(--theme-radius-sm);
 }
 
 .long-arrow {
@@ -126,13 +150,15 @@
 }
 
 .pick {
-    flex: 1 1 10rem;
+    display: flex;
+    gap: var(--theme-spacing-sm);
+    align-items: center;
     min-width: 0;
-}
 
-.own {
-    flex: 1 1 8rem;
-    min-width: 0;
+    & > * {
+        flex: 1 1 0;
+        min-width: 0;
+    }
 }
 
 /* a choice in the list, with where it comes from and how sure it is on the right */
@@ -255,5 +281,23 @@
 
     &:last-child {
         border-bottom: none;
+    }
+}
+
+/* a narrow window: a smaller field column, then the list under the value when there is no room */
+@container (width < 40rem) {
+    .field-cell {
+        width: 6rem;
+        white-space: normal;
+    }
+}
+
+@container (width < 28rem) {
+    .change-line {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .long-arrow {
+        transform: rotate(90deg);
     }
 }

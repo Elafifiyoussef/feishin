@@ -73,7 +73,9 @@ const ArtistCard = ({ item }: { item: ArtistCheckItem }) => {
     return (
         <li className={styles.card}>
             <div className={styles.cardHead}>
-                <Icon color="muted" icon="emptyArtistImage" size="2xl" />
+                <span className={styles.headIcon}>
+                    <Icon color="muted" icon="emptyArtistImage" size="lg" />
+                </span>
                 <div style={{ minWidth: 0 }}>
                     <Text fw={500} truncate>
                         {item.name}
