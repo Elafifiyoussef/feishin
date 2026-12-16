@@ -41,9 +41,9 @@
     flex: 1;
     min-width: 0;
     overflow: hidden;
+    color: var(--theme-colors-foreground-muted);
     text-overflow: ellipsis;
     white-space: nowrap;
-    color: var(--theme-colors-foreground-muted);
 }
 
 .progress-percent {
