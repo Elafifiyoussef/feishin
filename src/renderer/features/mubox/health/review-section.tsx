@@ -19,11 +19,7 @@ import {
 import { getMuboxErrorMessage } from '/@/renderer/features/mubox/api/client';
 import { MuboxCover } from '/@/renderer/features/mubox/components/mubox-cover';
 import { MuboxStateMessage } from '/@/renderer/features/mubox/components/mubox-state-message';
-import {
-    ChangeRow,
-    ChangeTable,
-    CoverThumb,
-} from '/@/renderer/features/mubox/health/change-table';
+import { ChangeRow, ChangeTable, CoverThumb } from '/@/renderer/features/mubox/health/change-table';
 import { fieldLabel, formatValue, sourceLabel } from '/@/renderer/features/mubox/health/format';
 import { SAMPLE_ITEMS } from '/@/renderer/features/mubox/health/review-samples';
 import { Badge } from '/@/shared/components/badge/badge';

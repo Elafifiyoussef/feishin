@@ -305,7 +305,9 @@ const HistoryExtra = ({
                 </Text>
             </div>
             {change.undone ? (
-                <Text isMuted size="xs">{t('mubox.cleanup.history.undone')}</Text>
+                <Text isMuted size="xs">
+                    {t('mubox.cleanup.history.undone')}
+                </Text>
             ) : (
                 <Button disabled={busy} onClick={onUndo} size="compact-xs" variant="subtle">
                     {t('mubox.cleanup.history.undo')}
