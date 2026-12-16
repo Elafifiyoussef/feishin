@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next';
 
 import {
     addCleanupLock,
-    CleanupLock,
     cleanupKeys,
+    CleanupLock,
     cleanupQueries,
     removeCleanupLock,
 } from '/@/renderer/features/mubox/api/cleanup-api';
