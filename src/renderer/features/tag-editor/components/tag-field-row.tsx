@@ -135,7 +135,7 @@ const CustomTagsInput = ({
     };
 
     return (
-        <div className={styles.wrapPills} onClick={handleEdit}>
+        <div onClick={handleEdit}>
             <TagsInput
                 clearable
                 data={data}

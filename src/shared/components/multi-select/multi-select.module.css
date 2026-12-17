@@ -68,10 +68,26 @@
     background: lighten(var(--theme-colors-surface), 5%);
 }
 
+/* each chip sizes to its whole value, so the value stays on one line and the row of chips wraps
+   instead; only a value wider than the whole box breaks onto more lines inside its chip */
 .pill {
+    flex: none;
+    max-width: 100%;
+    height: auto;
+    min-height: var(--pill-height);
     font-size: var(--theme-font-size-sm);
     background: var(--theme-colors-background);
     border-radius: var(--theme-radius-sm);
+
+    /* stylelint-disable-next-line selector-class-pattern -- Mantine's own class for a chip's text */
+    & :global(.mantine-Pill-label) {
+        height: auto;
+        padding-block: 2px;
+        overflow: visible;
+        line-height: 1.4;
+        overflow-wrap: break-word;
+        white-space: normal;
+    }
 }
 
 .pills-list {

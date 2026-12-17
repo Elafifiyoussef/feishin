@@ -1,5 +1,11 @@
+/* each chip sizes to its whole value, so the value stays on one line and the row of chips wraps
+   instead; only a value wider than the whole box breaks onto more lines inside its chip */
 .root {
     box-sizing: border-box;
+    flex: none;
+    max-width: 100%;
+    height: auto;
+    min-height: var(--pill-height);
     user-select: auto;
     background: alpha(var(--theme-colors-background), 0.5);
     border: 1px solid var(--theme-colors-border);
@@ -16,7 +22,13 @@
 }
 
 .label {
+    height: auto;
+    padding-block: 2px;
+    overflow: visible;
     font-family: var(--theme-content-font-family);
+    line-height: 1.4;
+    overflow-wrap: break-word;
+    white-space: normal;
 }
 
 .label.sm {
