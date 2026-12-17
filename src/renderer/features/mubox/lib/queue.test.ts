@@ -4,6 +4,7 @@ import { test } from 'node:test';
 
 import {
     afterClearMark,
+    buildFinds,
     buildSelection,
     entriesToDownload,
     estimateEta,
@@ -231,5 +232,66 @@ test('clear then new download: only the new one is recent, undo (mark 0) brings 
     assert.deepEqual(
         splitActivity(afterClearMark(later, 0)).recent.map((j) => j.id),
         [3, 2, 1],
+    );
+});
+
+test('buildFinds: chosen songs of Spotify links, never in the YouTube selection (ADR-0014)', () => {
+    const spotify = {
+        canonical: 'https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy',
+        entries: [
+            {
+                artists: ['Kenshi Yonezu'],
+                duration: 255,
+                id: null,
+                position: 1,
+                selected: true,
+                spotify_id: 'a'.repeat(22),
+                title: 'Lemon',
+            },
+            {
+                artists: ['X'],
+                id: null,
+                position: 2,
+                selected: false,
+                spotify_id: 'b'.repeat(22),
+                title: 'Off',
+            },
+        ],
+        kind: 'spotify' as const,
+        playlist_id: null,
+        selected: true,
+        spotify_type: 'album',
+        status: 'ok',
+        title: 'STRAY SHEEP',
+        video_id: null,
+    };
+    const video = {
+        kind: 'video' as const,
+        playlist_id: null,
+        selected: true,
+        status: 'ok',
+        title: 'T',
+        video_id: 'dQw4w9WgXcQ',
+    };
+
+    assert.deepEqual(buildFinds([spotify, video]), [
+        {
+            artists: ['Kenshi Yonezu'],
+            duration: 255,
+            position: 1,
+            source_title: 'STRAY SHEEP',
+            source_type: 'album',
+            source_url: 'https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy',
+            spotify_id: 'a'.repeat(22),
+            title: 'Lemon',
+        },
+    ]);
+    assert.deepEqual(buildSelection([spotify, video]), [{ title: 'T', video_id: 'dQw4w9WgXcQ' }]);
+    assert.deepEqual(buildFinds([{ ...spotify, selected: false }]), []);
+    // nothing picked: the whole list, like a YouTube playlist
+    const none = { ...spotify, entries: spotify.entries.map((e) => ({ ...e, selected: false })) };
+    assert.deepEqual(
+        buildFinds([none]).map((f) => f.title),
+        ['Lemon', 'Off'],
     );
 });

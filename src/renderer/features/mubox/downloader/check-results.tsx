@@ -69,42 +69,55 @@ const PlaylistOptions = ({
 }: {
     item: CheckedItem;
     onChange: (next: CheckedItem) => void;
-    part: ReadPart;
+    /** YouTube playlists only */
+    part?: ReadPart;
 }) => {
     const { t } = useTranslation();
     const entries = item.entries ?? [];
+    // a Spotify link is read whole (its page gives no other part), so it only has the order
+    const isSpotify = item.kind === 'spotify';
+    const reverseLabel = isSpotify
+        ? t('mubox.downloader.spotify.reverse')
+        : t('mubox.downloader.results.reverse');
+    const reversedLabel = isSpotify
+        ? t('mubox.downloader.spotify.reversed')
+        : t('mubox.downloader.results.reversed');
 
     return (
         <div className={styles.playlistOptions} data-tour="downloader-playlist-options">
-            <label className={styles.optionField}>
-                <span>{t('mubox.downloader.results.from')}</span>
-                <NumberInput
-                    allowDecimal={false}
-                    min={1}
-                    onChange={(value) => part.setFrom(Math.max(1, Number(value) || 1))}
-                    size="sm"
-                    value={part.from}
-                    variant="filled"
-                    width={80}
-                />
-            </label>
-            <label className={styles.optionField}>
-                <span>{t('mubox.downloader.results.max')}</span>
-                <NumberInput
-                    allowDecimal={false}
-                    max={MAX_LIMIT}
-                    min={1}
-                    onChange={(value) =>
-                        part.setMax(Math.min(MAX_LIMIT, Math.max(1, Number(value) || 1)))
-                    }
-                    size="sm"
-                    value={part.max}
-                    variant="filled"
-                    width={80}
-                />
-            </label>
+            {!isSpotify && part && (
+                <>
+                    <label className={styles.optionField}>
+                        <span>{t('mubox.downloader.results.from')}</span>
+                        <NumberInput
+                            allowDecimal={false}
+                            min={1}
+                            onChange={(value) => part.setFrom(Math.max(1, Number(value) || 1))}
+                            size="sm"
+                            value={part.from}
+                            variant="filled"
+                            width={80}
+                        />
+                    </label>
+                    <label className={styles.optionField}>
+                        <span>{t('mubox.downloader.results.max')}</span>
+                        <NumberInput
+                            allowDecimal={false}
+                            max={MAX_LIMIT}
+                            min={1}
+                            onChange={(value) =>
+                                part.setMax(Math.min(MAX_LIMIT, Math.max(1, Number(value) || 1)))
+                            }
+                            size="sm"
+                            value={part.max}
+                            variant="filled"
+                            width={80}
+                        />
+                    </label>
+                </>
+            )}
             <ActionIcon
-                aria-label={t('mubox.downloader.results.reverse')}
+                aria-label={reverseLabel}
                 aria-pressed={item.reversed}
                 icon={item.reversed ? 'sortDesc' : 'sortAsc'}
                 iconProps={{ size: 'lg' }}
@@ -115,11 +128,7 @@ const PlaylistOptions = ({
                         reversed: !item.reversed,
                     })
                 }
-                tooltip={{
-                    label: item.reversed
-                        ? t('mubox.downloader.results.reversed')
-                        : t('mubox.downloader.results.reverse'),
-                }}
+                tooltip={{ label: item.reversed ? reversedLabel : reverseLabel }}
                 variant={item.reversed ? 'filled' : 'default'}
             />
         </div>
@@ -188,11 +197,11 @@ const EntryList = ({
                     const pickable = canPick(entry);
                     const on = entry.selected && pickable;
                     return (
-                        <li key={`${entry.position}-${entry.id}`}>
+                        <li key={`${entry.position}-${entry.id ?? entry.spotify_id}`}>
                             <div
                                 aria-checked={on}
                                 aria-disabled={!pickable}
-                                aria-label={entry.title || entry.id || ''}
+                                aria-label={entry.title || entry.id || entry.spotify_id || ''}
                                 className={styles.entry}
                                 data-left-out={!pickable}
                                 data-selected={on}
@@ -216,7 +225,8 @@ const EntryList = ({
                                     />
                                 </span>
                                 <span className={styles.entryPosition}>{entry.position}</span>
-                                <YoutubeCover videoId={entry.id} />
+                                {/* a Spotify song has no YouTube video yet, so no cover */}
+                                {item.kind !== 'spotify' && <YoutubeCover videoId={entry.id} />}
                                 <div className={styles.body}>
                                     <div className={styles.title}>
                                         <span className={styles.titleText} title={entry.title}>
@@ -307,6 +317,19 @@ const CheckResultRow = ({
 
     const count = item.count ?? 0;
     const chosen = entriesToDownload(entries).length;
+    const isSpotify = item.kind === 'spotify';
+    const kindLabel = isSpotify
+        ? t(`mubox.downloader.spotify.${item.spotify_type ?? 'playlist'}`)
+        : item.mix
+          ? t('mubox.downloader.results.mix')
+          : t('mubox.downloader.results.playlist');
+    const countLabel = isSpotify
+        ? chosen === count
+            ? t('mubox.downloader.spotify.songs', { count })
+            : t('mubox.downloader.spotify.songsOf', { chosen, count })
+        : chosen === count
+          ? t('mubox.downloader.results.videos', { count })
+          : t('mubox.downloader.results.videosOf', { chosen, count });
     // which part of the list is shown, when it is not simply all of it
     const range = shownRange(entries);
     const partial = Boolean(item.more || (range && range.from > 1));
@@ -339,18 +362,10 @@ const CheckResultRow = ({
                             {item.title || item.playlist_id}
                         </span>
                     </div>
-                    <Meta
-                        parts={[
-                            item.mix
-                                ? t('mubox.downloader.results.mix')
-                                : t('mubox.downloader.results.playlist'),
-                            item.uploader,
-                            chosen === count
-                                ? t('mubox.downloader.results.videos', { count })
-                                : t('mubox.downloader.results.videosOf', { chosen, count }),
-                            rangeText,
-                        ]}
-                    />
+                    <Meta parts={[kindLabel, item.uploader, countLabel, rangeText]} />
+                    {isSpotify && item.maybe_more && (
+                        <div className={styles.meta}>{t('mubox.downloader.spotify.maybeMore')}</div>
+                    )}
                 </div>
                 <div className={styles.actions}>
                     <Button
@@ -359,19 +374,28 @@ const CheckResultRow = ({
                         size="compact-sm"
                         variant="default"
                     >
-                        {item.open
-                            ? t('mubox.downloader.results.hideVideos')
-                            : t('mubox.downloader.results.chooseVideos')}
+                        {isSpotify
+                            ? item.open
+                                ? t('mubox.downloader.spotify.hideSongs')
+                                : t('mubox.downloader.spotify.chooseSongs')
+                            : item.open
+                              ? t('mubox.downloader.results.hideVideos')
+                              : t('mubox.downloader.results.chooseVideos')}
                     </Button>
-                    <ActionIcon
-                        aria-label={t('mubox.downloader.results.reload')}
-                        disabled={actions.isChecking && !reloading}
-                        icon="refresh"
-                        loading={reloading}
-                        onClick={() => actions.onReload(item, { limit: max, start: from })}
-                        size="compact-sm"
-                        tooltip={{ label: t('mubox.downloader.results.reloadHelp', { from, max }) }}
-                    />
+                    {/* Spotify's page gives one fixed list, so there is no other part to read */}
+                    {!isSpotify && (
+                        <ActionIcon
+                            aria-label={t('mubox.downloader.results.reload')}
+                            disabled={actions.isChecking && !reloading}
+                            icon="refresh"
+                            loading={reloading}
+                            onClick={() => actions.onReload(item, { limit: max, start: from })}
+                            size="compact-sm"
+                            tooltip={{
+                                label: t('mubox.downloader.results.reloadHelp', { from, max }),
+                            }}
+                        />
+                    )}
                     <ActionIcon
                         aria-label={t('mubox.downloader.results.remove')}
                         icon="x"
@@ -385,11 +409,11 @@ const CheckResultRow = ({
                 <PlaylistOptions
                     item={item}
                     onChange={onChange}
-                    part={{ from, max, setFrom, setMax }}
+                    part={isSpotify ? undefined : { from, max, setFrom, setMax }}
                 />
             )}
             {item.open && <EntryList item={item} onChange={onChange} />}
-            {item.open && item.more && (
+            {item.open && item.more && !isSpotify && (
                 <div className={styles.loadMore}>
                     <Button
                         disabled={actions.isChecking && !loadingMore}

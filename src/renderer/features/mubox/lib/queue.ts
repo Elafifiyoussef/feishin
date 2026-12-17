@@ -45,6 +45,18 @@ export type Eta =
     | { minutes: number; unit: 'minutes' }
     | { unit: 'under-a-minute' };
 
+/** What POST /finds takes: a song from a Spotify link, to find on YouTube Music first (ADR-0014). */
+export interface FindSelectionItem {
+    artists: string[];
+    duration?: number;
+    position: number;
+    source_title?: string;
+    source_type?: string;
+    source_url?: string;
+    spotify_id?: string;
+    title: string;
+}
+
 export interface SelectableItem<E extends EntryLike> extends CheckedLike<E> {
     /** playlist only: a YouTube Music album link */
     album?: boolean;
@@ -62,23 +74,54 @@ export interface SelectionItem {
 }
 
 interface CheckedLike<E extends EntryLike> {
+    canonical?: null | string;
     entries?: E[];
-    kind: 'invalid' | 'playlist' | 'video';
+    kind: 'invalid' | 'playlist' | 'spotify' | 'video';
     playlist_id: null | string;
+    spotify_type?: null | string;
     status: string;
     title?: string;
     video_id: null | string;
 }
 
 interface EntryLike {
+    artists?: string[];
+    duration?: null | number;
     id: null | string;
     in_library?: boolean;
     position: number;
     skip?: null | string;
+    spotify_id?: null | string;
     title: string;
 }
 
 // --- check results and the selection that becomes a download request ----------------------------------------
+
+/** What POST /finds takes: the chosen songs of Spotify links (they have no YouTube id yet). */
+export function buildFinds<E extends EntryLike & { selected: boolean }>(
+    items: (SelectableItem<E> & { entries?: E[] })[],
+): FindSelectionItem[] {
+    const out: FindSelectionItem[] = [];
+
+    for (const item of items) {
+        if (item.status !== 'ok' || !item.selected || item.kind !== 'spotify') continue;
+
+        for (const entry of entriesToDownload(item.entries ?? [])) {
+            out.push({
+                artists: entry.artists ?? [],
+                duration: entry.duration ?? undefined,
+                position: entry.position,
+                source_title: item.title,
+                source_type: item.spotify_type ?? undefined,
+                source_url: item.canonical ?? undefined,
+                spotify_id: entry.spotify_id ?? undefined,
+                title: entry.title,
+            });
+        }
+    }
+
+    return out;
+}
 
 /** What POST /download takes: one item per selected video, playlist context on playlist entries. */
 export function buildSelection<E extends EntryLike & { selected: boolean }>(
@@ -87,7 +130,7 @@ export function buildSelection<E extends EntryLike & { selected: boolean }>(
     const out: SelectionItem[] = [];
 
     for (const item of items) {
-        if (item.status !== 'ok' || !item.selected) continue;
+        if (item.status !== 'ok' || !item.selected || item.kind === 'spotify') continue;
 
         if (item.kind === 'video') {
             if (item.video_id) out.push({ title: item.title, video_id: item.video_id });
@@ -116,10 +159,13 @@ export function buildSelection<E extends EntryLike & { selected: boolean }>(
 
 /**
  * The songs of a playlist that a download takes: the picked ones, or when none is picked the whole list. A song
- * already in the library, or one that can not be downloaded, never is (delete a song to get it again).
+ * already in the library, or one that can not be downloaded, never is (delete a song to get it again). A song
+ * of a Spotify link has no YouTube id yet, its Spotify id stands in (ADR-0014).
  */
 export function entriesToDownload<E extends EntryLike & { selected: boolean }>(entries: E[]): E[] {
-    const usable = entries.filter((entry) => entry.id && !entry.skip && !entry.in_library);
+    const usable = entries.filter(
+        (entry) => (entry.id || entry.spotify_id) && !entry.skip && !entry.in_library,
+    );
     const picked = usable.filter((entry) => entry.selected);
     return picked.length ? picked : usable;
 }

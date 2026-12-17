@@ -44,13 +44,21 @@ const split = (text: string, finished: boolean, known: ParsedLink[]) => {
     return { chips, personalMixes, rest };
 };
 
-/** What a chip says it is: an album link (OLAK5uy_) is a playlist to mubox, but the person knows it as an album. */
-const kindOf = (chip: ParsedLink) =>
-    chip.kind === 'playlist' && chip.id.startsWith('OLAK5uy_') ? 'album' : chip.kind;
+/**
+ * What a chip says it is: an album link (OLAK5uy_) is a playlist to mubox, but the person knows it as an album.
+ * A Spotify link says which Spotify kind it is (playlist, album or song).
+ */
+const kindOf = (chip: ParsedLink) => {
+    if (chip.kind === 'spotify') {
+        const type = chip.spotifyType ?? 'playlist';
+        return `spotify${type[0].toUpperCase()}${type.slice(1)}`;
+    }
+    return chip.kind === 'playlist' && chip.id.startsWith('OLAK5uy_') ? 'album' : chip.kind;
+};
 
 /**
  * The link box and the Check button. Each link mubox accepts becomes a boxy chip inside the box, with its kind
- * (video, playlist, album or mix) and an x; typing goes on after the last chip, and the chips wrap. Space or
+ * (video, playlist, album, mix or a Spotify kind) and an x; typing goes on after the last chip, and the chips wrap. Space or
  * Enter ends a link, a paste of several links gives several chips, Backspace in an empty box takes the last
  * chip away, Ctrl/Cmd + Enter checks. `value` is still the plain text mubox checks: one link per line, then
  * whatever text is left.

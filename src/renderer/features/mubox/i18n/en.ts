@@ -196,15 +196,18 @@ export const muboxEn = {
                 album: 'Album',
                 mix: 'Mix',
                 playlist: 'Playlist',
+                spotifyAlbum: 'Spotify album',
+                spotifyPlaylist: 'Spotify playlist',
+                spotifyTrack: 'Spotify song',
                 video: 'Video',
             },
-            label: 'YouTube links',
+            label: 'YouTube or Spotify links',
             okAll_one: '{{count}} link ok',
             okAll_other: '{{count}} links ok',
             okSome: '{{ok}} of {{total}} ok',
             personalMix: 'My Mix links cannot be downloaded.',
             placeholder:
-                'Paste or type YouTube or YouTube Music links: videos, playlists, albums or mixes',
+                'Paste or type YouTube or YouTube Music links (videos, playlists, albums or mixes), or Spotify playlist, album or song links',
             removeLink: 'Remove this link',
         },
         eta: {
@@ -216,6 +219,20 @@ export const muboxEn = {
                 underAMinute: '<1m',
             },
             underAMinute: 'under a minute',
+        },
+        finds: {
+            actions: {
+                cancel: 'Cancel',
+                clear: 'Clear',
+                retry: 'Search again',
+            },
+            notFound: 'Not found on YouTube Music',
+            summary: {
+                found: '{{count}} found',
+                notFound: '{{count}} not found',
+                waiting: '{{count}} to find',
+            },
+            title: 'Finding Spotify songs on YouTube Music',
         },
         results: {
             chooseVideos: 'Choose videos',
@@ -250,6 +267,20 @@ export const muboxEn = {
             videosOf: '{{chosen}} of {{count}} videos',
             wholePlaylist: 'Whole playlist instead',
         },
+        spotify: {
+            album: 'Spotify album',
+            chooseSongs: 'Choose songs',
+            hideSongs: 'Hide songs',
+            maybeMore:
+                'Spotify shows only the first 100 songs of a playlist. Split a bigger one in Spotify to get the rest.',
+            playlist: 'Spotify playlist',
+            reverse: 'Last song first',
+            reversed: 'First song first',
+            songs_one: '{{count}} song',
+            songs_other: '{{count}} songs',
+            songsOf: '{{chosen}} of {{count}} songs',
+            track: 'Spotify song',
+        },
         title: 'Downloader',
         toast: {
             alreadyQueued: '{{count}} already queued',
@@ -257,6 +288,8 @@ export const muboxEn = {
             queued: '{{count}} queued',
             skipped: '{{count}} already in library',
             title: 'Download started',
+            toFind_one: '{{count}} Spotify song to find on YouTube Music',
+            toFind_other: '{{count}} Spotify songs to find on YouTube Music',
         },
     },
     editTags: {
