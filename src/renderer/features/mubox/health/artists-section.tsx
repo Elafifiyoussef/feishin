@@ -40,7 +40,7 @@ const Picture = ({ label, url }: { label: string; url: null | string | undefined
     </div>
 );
 
-export const ArtistCard = ({ item, preview }: { item: ArtistCheckItem; preview?: boolean }) => {
+const ArtistCard = ({ item }: { item: ArtistCheckItem }) => {
     const { t } = useTranslation();
     const invalidate = useInvalidateCleanup();
     const [busy, setBusy] = useState(false);
@@ -51,10 +51,6 @@ export const ArtistCard = ({ item, preview }: { item: ArtistCheckItem; preview?:
     const picture = fixed ? item.fixed?.image : suggested?.image;
 
     const act = async (task: () => Promise<unknown>, done: string) => {
-        if (preview) {
-            toast.info({ message: t('mubox.cleanup.card.sampleAction') });
-            return;
-        }
         setBusy(true);
         try {
             await task();

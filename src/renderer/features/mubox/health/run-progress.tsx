@@ -1,3 +1,4 @@
+import clsx from 'clsx';
 import i18n from 'i18next';
 
 import styles from './health.module.css';
@@ -7,6 +8,7 @@ import { formatDate } from '/@/renderer/features/mubox/health/format';
 import { Icon } from '/@/shared/components/icon/icon';
 import { Progress } from '/@/shared/components/progress/progress';
 import { Text } from '/@/shared/components/text/text';
+import { Tooltip } from '/@/shared/components/tooltip/tooltip';
 
 interface RunProgressProps {
     /** The song or artist being looked at now. */
@@ -75,15 +77,50 @@ export const describeRun = (run: CleanupRun): { failed: boolean; text: string } 
     };
 };
 
-/** Under the tabs once a run has ended: how it went, so a run that ends at once still says so. */
-export const LastRun = ({ run }: { run: CleanupRun }) => {
+/** When a run ended, short: the time today, the day and time before. */
+const shortTime = (seconds: null | number) => {
+    if (!seconds) return '';
+    const date = new Date(seconds * 1000);
+    return date.toDateString() === new Date().toDateString()
+        ? date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+        : date.toLocaleString([], {
+              day: 'numeric',
+              hour: 'numeric',
+              minute: '2-digit',
+              month: 'short',
+          });
+};
+
+/** What the last run came to in a few words, for the end of the tab bar. */
+const shortRun = (run: CleanupRun) => {
+    const time = shortTime(run.finished ?? run.started);
+    if (run.state === 'failed') return i18n.t('mubox.cleanup.lastRun.short.failed', { time });
+    if (run.state === 'stopped') {
+        return i18n.t('mubox.cleanup.lastRun.short.stopped', { done: run.done, total: run.total });
+    }
+    if (!run.total) return i18n.t('mubox.cleanup.lastRun.short.nothing', { time });
+    const text = i18n.t('mubox.cleanup.lastRun.short.done', {
+        applied: run.applied,
+        done: run.done,
+        reviewed: run.reviewed,
+        time,
+    });
+    return run.errors
+        ? `${text} · ${i18n.t('mubox.cleanup.lastRun.short.errors', { errors: run.errors })}`
+        : text;
+};
+
+/** At the end of the tab bar once a run has ended: how it went in a few words, the whole story on hover. */
+export const LastRun = ({ className, run }: { className?: string; run: CleanupRun }) => {
     const { failed, text } = describeRun(run);
     return (
-        <div aria-live="polite" className={styles.lastRun}>
-            <Icon color={failed ? 'error' : 'success'} icon={failed ? 'warn' : 'success'} />
-            <Text isMuted={!failed} size="sm">
-                {text}
-            </Text>
-        </div>
+        <Tooltip label={text} maw="28rem">
+            <div aria-live="polite" className={clsx(styles.lastRun, className)}>
+                <Icon color={failed ? 'error' : 'success'} icon={failed ? 'warn' : 'success'} />
+                <Text isMuted={!failed} size="sm">
+                    {shortRun(run)}
+                </Text>
+            </div>
+        </Tooltip>
     );
 };

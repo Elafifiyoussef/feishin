@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import styles from './health.module.css';
 
 import { OpenSongTarget, useOpenSong } from '/@/renderer/features/mubox/hooks/use-open-song';
-import { toast } from '/@/shared/components/toast/toast';
 
 /**
  * A song's name on Library Health opens the song in the library (its album, with the song selected).
@@ -13,12 +12,10 @@ import { toast } from '/@/shared/components/toast/toast';
 export const SongLink = ({
     children,
     names,
-    preview,
     title,
     videoId,
 }: OpenSongTarget & {
     children: ReactNode;
-    preview?: boolean;
     title: string;
 }) => {
     const { t } = useTranslation();
@@ -29,8 +26,7 @@ export const SongLink = ({
             aria-busy={opening === videoId || undefined}
             className={styles.songLink}
             onClick={() => {
-                if (preview) toast.info({ message: t('mubox.cleanup.card.sampleAction') });
-                else void open({ names: [title, ...(names ?? [])], videoId }, title);
+                void open({ names: [title, ...(names ?? [])], videoId }, title);
             }}
             title={t('mubox.cleanup.song.open', { title })}
             type="button"

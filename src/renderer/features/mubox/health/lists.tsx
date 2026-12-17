@@ -85,14 +85,12 @@ const ListState = ({
 const SongLine = ({
     after,
     names,
-    preview,
     sub,
     title,
     videoId,
 }: {
     after?: ReactNode;
     names?: (null | string)[];
-    preview?: boolean;
     sub?: ReactNode;
     title: null | string;
     videoId: string;
@@ -100,7 +98,7 @@ const SongLine = ({
     <li className={styles.row}>
         <MuboxCover videoId={videoId} />
         <div style={{ minWidth: 0 }}>
-            <SongLink names={names} preview={preview} title={title || videoId} videoId={videoId}>
+            <SongLink names={names} title={title || videoId} videoId={videoId}>
                 <span className={listStyles.titleText}>{title || videoId}</span>
             </SongLink>
             {sub && <div className={listStyles.sub}>{sub}</div>}
@@ -108,11 +106,6 @@ const SongLine = ({
         <div className={listStyles.badges}>{after}</div>
     </li>
 );
-
-/** What a list shows instead of its query while it shows sample cards. */
-const SAMPLE_QUERY = { error: null, isError: false, isLoading: false };
-
-const sampleAction = () => toast.info({ message: i18n.t('mubox.cleanup.card.sampleAction') });
 
 // --- duplicates ------------------------------------------------------------------------------------------------------
 
@@ -122,7 +115,7 @@ const formatLength = (seconds: null | number) =>
         : '';
 
 /** One group of copies: its songs, best first, then Not a duplicate and Move the others to trash. */
-const DuplicateCard = ({ group, preview }: { group: DuplicateGroup; preview?: boolean }) => {
+const DuplicateCard = ({ group }: { group: DuplicateGroup }) => {
     const { t } = useTranslation();
     const invalidate = useInvalidateCleanup();
     const [busy, setBusy] = useState(false);
@@ -132,10 +125,6 @@ const DuplicateCard = ({ group, preview }: { group: DuplicateGroup; preview?: bo
         .map((s) => s.video_id);
 
     const notDuplicate = async () => {
-        if (preview) {
-            sampleAction();
-            return;
-        }
         setBusy(true);
         try {
             await setNotDuplicate(ids);
@@ -165,7 +154,6 @@ const DuplicateCard = ({ group, preview }: { group: DuplicateGroup; preview?: bo
                             </>
                         }
                         key={song.video_id}
-                        preview={preview}
                         sub={[
                             song.artist,
                             song.album,
@@ -194,13 +182,11 @@ const DuplicateCard = ({ group, preview }: { group: DuplicateGroup; preview?: bo
                         disabled={busy}
                         leftSection={<Icon icon="delete" />}
                         onClick={() =>
-                            preview
-                                ? sampleAction()
-                                : openBatchDialog({
-                                      actionKey: 'delete',
-                                      onDone: invalidate,
-                                      selectedIds: others,
-                                  })
+                            openBatchDialog({
+                                actionKey: 'delete',
+                                onDone: invalidate,
+                                selectedIds: others,
+                            })
                         }
                         variant="default"
                     >
@@ -212,15 +198,7 @@ const DuplicateCard = ({ group, preview }: { group: DuplicateGroup; preview?: bo
     );
 };
 
-export const DuplicateList = ({
-    groups,
-    preview,
-    query = SAMPLE_QUERY,
-}: {
-    groups: DuplicateGroup[];
-    preview?: boolean;
-    query?: QueryState;
-}) => (
+const DuplicateList = ({ groups, query }: { groups: DuplicateGroup[]; query: QueryState }) => (
     <ListState
         empty={groups.length === 0}
         emptyTitle="mubox.cleanup.duplicates.empty"
@@ -228,11 +206,7 @@ export const DuplicateList = ({
     >
         <div className={styles.page}>
             {groups.map((group) => (
-                <DuplicateCard
-                    group={group}
-                    key={group.songs.map((s) => s.video_id).join()}
-                    preview={preview}
-                />
+                <DuplicateCard group={group} key={group.songs.map((s) => s.video_id).join()} />
             ))}
         </div>
     </ListState>
@@ -245,15 +219,7 @@ export const DuplicatesSection = () => {
 
 // --- missing info ----------------------------------------------------------------------------------------------------
 
-export const MissingList = ({
-    items,
-    preview,
-    query = SAMPLE_QUERY,
-}: {
-    items: MissingItem[];
-    preview?: boolean;
-    query?: QueryState;
-}) => {
+const MissingList = ({ items, query }: { items: MissingItem[]; query: QueryState }) => {
     const { t } = useTranslation();
     return (
         <ListState
@@ -271,7 +237,6 @@ export const MissingList = ({
                                 </Badge>
                             ))}
                             key={item.video_id}
-                            preview={preview}
                             sub={[item.artist, item.album].filter(Boolean).join(' - ')}
                             title={item.title}
                             videoId={item.video_id}
@@ -465,13 +430,12 @@ const confirmUndo = (message: string, onConfirm: () => Promise<void>) => {
 interface HistorySongCardProps {
     busy: boolean;
     onUndo: (target: UndoTarget, message: string) => void;
-    preview?: boolean;
     runId: string;
     song: HistoryRun['songs'][number];
 }
 
 /** A song of a run: what changed on it, each with Undo, and Undo this song in its head. */
-const HistorySongCard = ({ busy, onUndo, preview, runId, song }: HistorySongCardProps) => {
+const HistorySongCard = ({ busy, onUndo, runId, song }: HistorySongCardProps) => {
     const { t } = useTranslation();
     const [open, setOpen] = useState(false);
     return (
@@ -484,7 +448,6 @@ const HistorySongCard = ({ busy, onUndo, preview, runId, song }: HistorySongCard
                             .filter((c) => c.field === 'title')
                             .flatMap((c) => [c.new, c.old])
                             .map((value) => (typeof value === 'string' ? value : null))}
-                        preview={preview}
                         title={song.title || song.video_id}
                         videoId={song.video_id}
                     >
@@ -554,7 +517,7 @@ const HistorySongCard = ({ busy, onUndo, preview, runId, song }: HistorySongCard
     );
 };
 
-const RunItem = ({ preview, run }: { preview?: boolean; run: HistoryRun }) => {
+const RunItem = ({ run }: { run: HistoryRun }) => {
     const { t } = useTranslation();
     const invalidate = useInvalidateCleanup();
     const [busy, setBusy] = useState(false);
@@ -576,7 +539,7 @@ const RunItem = ({ preview, run }: { preview?: boolean; run: HistoryRun }) => {
     };
 
     const undo = (target: UndoTarget, message: string) =>
-        preview ? sampleAction() : confirmUndo(message, () => runUndo(target));
+        confirmUndo(message, () => runUndo(target));
 
     return (
         <Accordion.Item value={run.id}>
@@ -612,7 +575,6 @@ const RunItem = ({ preview, run }: { preview?: boolean; run: HistoryRun }) => {
                             busy={busy}
                             key={song.video_id}
                             onUndo={undo}
-                            preview={preview}
                             runId={run.id}
                             song={song}
                         />
@@ -623,15 +585,7 @@ const RunItem = ({ preview, run }: { preview?: boolean; run: HistoryRun }) => {
     );
 };
 
-export const HistoryList = ({
-    preview,
-    query = SAMPLE_QUERY,
-    runs,
-}: {
-    preview?: boolean;
-    query?: QueryState;
-    runs: HistoryRun[];
-}) => {
+const HistoryList = ({ query, runs }: { query: QueryState; runs: HistoryRun[] }) => {
     const shown = runs.filter((run) => run.songs.length > 0);
     return (
         <ListState
@@ -642,7 +596,7 @@ export const HistoryList = ({
             <div className={styles.page}>
                 <Accordion defaultValue={shown[0]?.id}>
                     {shown.map((run) => (
-                        <RunItem key={run.id} preview={preview} run={run} />
+                        <RunItem key={run.id} run={run} />
                     ))}
                 </Accordion>
             </div>
@@ -657,25 +611,13 @@ export const HistorySection = () => {
 
 // --- locks -----------------------------------------------------------------------------------------------------------
 
-export const LockList = ({
-    locks: all,
-    preview,
-    query = SAMPLE_QUERY,
-}: {
-    locks: CleanupLock[];
-    preview?: boolean;
-    query?: QueryState;
-}) => {
+const LockList = ({ locks: all, query }: { locks: CleanupLock[]; query: QueryState }) => {
     const { t } = useTranslation();
     const invalidate = useInvalidateCleanup();
     const [scope, setScope] = useState('all');
     const locks = all.filter((l) => scope === 'all' || l.scope === scope);
 
     const unlock = async (id: number) => {
-        if (preview) {
-            sampleAction();
-            return;
-        }
         try {
             await removeCleanupLock(id);
             toast.success({ message: t('mubox.cleanup.locks.unlocked') });
@@ -734,7 +676,6 @@ export const LockList = ({
                                 <div style={{ minWidth: 0 }}>
                                     {song && lock.video_id ? (
                                         <SongLink
-                                            preview={preview}
                                             title={name || lock.video_id}
                                             videoId={lock.video_id}
                                         >

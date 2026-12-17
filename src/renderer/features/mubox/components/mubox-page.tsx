@@ -58,7 +58,8 @@ export const MuboxPage = ({
                 {canManage && filterBar}
                 {canManage ? (
                     <>
-                        <ScrollArea>{children}</ScrollArea>
+                        {/* the space under the header and bar, so content fills it and a message can sit in its middle */}
+                        <ScrollArea style={{ flex: 1, minHeight: 0 }}>{children}</ScrollArea>
                         {footer}
                     </>
                 ) : (

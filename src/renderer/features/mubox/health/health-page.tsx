@@ -24,11 +24,6 @@ import {
 } from '/@/renderer/features/mubox/health/lists';
 import { ReviewSection } from '/@/renderer/features/mubox/health/review-section';
 import { describeRun, LastRun, RunProgress } from '/@/renderer/features/mubox/health/run-progress';
-import {
-    HealthSection,
-    SAMPLE_COUNTS,
-    SampleSection,
-} from '/@/renderer/features/mubox/health/sample-sections';
 import { useMuboxAccess } from '/@/renderer/features/mubox/hooks/use-mubox-access';
 import { Button } from '/@/shared/components/button/button';
 import { Icon } from '/@/shared/components/icon/icon';
@@ -39,7 +34,7 @@ import { toast } from '/@/shared/components/toast/toast';
 /** While a run adds cards, the review list (the largest) is read again at most this often. */
 const REVIEW_READ_EVERY_MS = 10_000;
 
-type Section = HealthSection;
+type Section = 'artists' | 'duplicates' | 'history' | 'locked' | 'missing' | 'review';
 
 const SECTIONS: Section[] = ['review', 'duplicates', 'missing', 'artists', 'history', 'locked'];
 
@@ -54,7 +49,6 @@ export const HealthPage = () => {
     const invalidate = useInvalidateCleanup();
     const [section, setSection] = useState<Section>('review');
     const [busy, setBusy] = useState(false);
-    const [samples, setSamples] = useState(false);
     const summary = useQuery({ ...cleanupQueries.summary(), enabled: isAdmin });
     const status = summary.data?.status;
     const run = status?.run;
@@ -161,7 +155,7 @@ export const HealthPage = () => {
                     <div className={styles.bar}>
                         <SegmentedControl
                             data={SECTIONS.map((s) => {
-                                const count = samples ? SAMPLE_COUNTS[s] : counts[s];
+                                const count = counts[s];
                                 const label = t(`mubox.cleanup.sections.${s}`);
                                 return {
                                     label: count !== undefined ? `${label} (${count})` : label,
@@ -172,23 +166,10 @@ export const HealthPage = () => {
                             size="md"
                             value={section}
                         />
-                        <Button
-                            className={styles.barEnd}
-                            leftSection={<Icon icon={samples ? 'visibilityOff' : 'visibility'} />}
-                            onClick={() => setSamples((on) => !on)}
-                            size="compact-sm"
-                            variant="subtle"
-                        >
-                            {samples
-                                ? t('mubox.cleanup.card.samplesHide')
-                                : t('mubox.cleanup.card.samples')}
-                        </Button>
+                        {!running && run && run.state !== 'running' && (
+                            <LastRun className={styles.barEnd} run={run} />
+                        )}
                     </div>
-                    {samples && (
-                        <Text isMuted px="md" py="xs" size="sm">
-                            {t('mubox.cleanup.card.samplesNote')}
-                        </Text>
-                    )}
                     {running && run && (
                         <RunProgress
                             current={
@@ -198,7 +179,6 @@ export const HealthPage = () => {
                             total={run.total}
                         />
                     )}
-                    {!running && run && run.state !== 'running' && <LastRun run={run} />}
                     {paused.map((name) => (
                         <Text isMuted key={name} px="md" py="xs" size="sm">
                             {t('mubox.cleanup.sourcePaused', { source: name })}
@@ -251,13 +231,12 @@ export const HealthPage = () => {
             }
             title={t('mubox.pages.health.title')}
         >
-            {samples && <SampleSection section={section} />}
-            {!samples && section === 'review' && <ReviewSection />}
-            {!samples && section === 'duplicates' && <DuplicatesSection />}
-            {!samples && section === 'missing' && <MissingSection />}
-            {!samples && section === 'artists' && <ArtistsSection />}
-            {!samples && section === 'history' && <HistorySection />}
-            {!samples && section === 'locked' && <LockedSection />}
+            {section === 'review' && <ReviewSection />}
+            {section === 'duplicates' && <DuplicatesSection />}
+            {section === 'missing' && <MissingSection />}
+            {section === 'artists' && <ArtistsSection />}
+            {section === 'history' && <HistorySection />}
+            {section === 'locked' && <LockedSection />}
         </MuboxPage>
     );
 };

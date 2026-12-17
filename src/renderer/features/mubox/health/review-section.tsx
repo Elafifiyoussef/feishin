@@ -133,7 +133,7 @@ const useReviewActions = (items: ReviewItem[] | undefined) => {
     return { actions, hidden, settle };
 };
 
-export const entryKey = (entry: ReviewEntry) =>
+const entryKey = (entry: ReviewEntry) =>
     entry.type === 'group'
         ? `group-${entry.group.items[0].id}`
         : `${entry.item.kind}-${entry.item.id}`;

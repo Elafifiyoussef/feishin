@@ -176,11 +176,6 @@ export const muboxEn = {
             expand: 'Show details',
             guess: 'a guess',
             mixed: 'differs per song',
-            sampleAction: 'This is a sample card, so nothing changed.',
-            samples: 'Show sample cards',
-            samplesHide: 'Hide sample cards',
-            samplesNote:
-                'Sample cards: made-up songs, artists and runs, so you can see how each tab looks without a cleanup run. Their buttons change nothing.',
             score: '{{score}}%',
             songs_one: '{{count}} song',
             songs_other: '{{count}} songs',
@@ -304,6 +299,13 @@ export const muboxEn = {
             failed: 'Last run stopped with an error ({{date}}): {{error}}. The next run carries on.',
             failedNoDetail: 'Last run stopped with an error ({{date}}). The next run carries on.',
             nothing: 'Last run finished {{date}}. There were no new or changed songs to check.',
+            short: {
+                done: 'Last run {{time}} · {{done}} checked · {{applied}} changed · {{reviewed}} to review',
+                errors: '{{errors}} not checked',
+                failed: 'Last run {{time}} failed',
+                nothing: 'Last run {{time}} · nothing new to check',
+                stopped: 'Last run stopped at {{done}} / {{total}}',
+            },
             stopped: 'Last run was stopped at {{done}} / {{total}}. Run now carries on from there.',
         },
         locks: {
