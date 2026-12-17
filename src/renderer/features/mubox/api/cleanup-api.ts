@@ -429,6 +429,8 @@ export const startDailyCleanup = () =>
     muboxFetch<{ started: boolean }>('/cleanup/auto', { method: 'POST' });
 
 export interface AcceptResult {
+    /** The cover that would not download (tried 3 times): its source, the link's host and why. */
+    cover_error?: { error: null | string; host: null | string; source: string };
     /** Fields that could not be written (a cover that would not download); they stay on the card. */
     failed_fields?: string[];
 }
