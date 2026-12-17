@@ -28,9 +28,12 @@ tr:hover .remove-button,
     text-decoration: line-through;
 }
 
-/* a long value in a list wraps onto more lines inside its chip instead of running past the window */
+/* each chip keeps its value on one line, and the row of chips wraps to the next line instead; only a
+   value wider than the whole box breaks onto more lines inside its chip */
 /* stylelint-disable-next-line selector-class-pattern -- Mantine's own class for a chip */
 .wrap-pills :global(.mantine-TagsInput-pill) {
+    flex-shrink: 0;
+    max-width: 100%;
     height: auto;
     min-height: var(--pill-height);
 }
@@ -41,6 +44,6 @@ tr:hover .remove-button,
     padding-block: 2px;
     overflow: visible;
     line-height: 1.4;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
     white-space: normal;
 }
