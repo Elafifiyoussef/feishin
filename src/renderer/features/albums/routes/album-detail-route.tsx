@@ -1,12 +1,14 @@
-import { useSuspenseQuery } from '@tanstack/react-query';
-import { useRef } from 'react';
-import { useParams } from 'react-router';
+import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import { FallbackProps } from 'react-error-boundary';
+import { generatePath, useNavigate, useParams } from 'react-router';
 
 import { useItemImageUrl } from '/@/renderer/components/item-image/item-image';
 import { NativeScrollArea } from '/@/renderer/components/native-scroll-area/native-scroll-area';
 import { albumQueries } from '/@/renderer/features/albums/api/album-api';
 import { AlbumDetailContent } from '/@/renderer/features/albums/components/album-detail-content';
 import { AlbumDetailHeader } from '/@/renderer/features/albums/components/album-detail-header';
+import { currentAlbumOf } from '/@/renderer/features/player/utils/refresh-edited-songs';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import {
     LibraryBackgroundImage,
@@ -14,9 +16,14 @@ import {
 } from '/@/renderer/features/shared/components/library-background-overlay';
 import { LibraryContainer } from '/@/renderer/features/shared/components/library-container';
 import { LibraryHeaderBar } from '/@/renderer/features/shared/components/library-header-bar';
-import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
+import {
+    PageErrorBoundary,
+    PageErrorFallback,
+} from '/@/renderer/features/shared/components/page-error-boundary';
 import { useFastAverageColor } from '/@/renderer/hooks';
+import { AppRoute } from '/@/renderer/router/routes';
 import { useAlbumBackground, useCurrentServerId } from '/@/renderer/store';
+import { Spinner } from '/@/shared/components/spinner/spinner';
 import { LibraryItem } from '/@/shared/types/domain-types';
 
 const ALBUM_DETAIL_BG_FALLBACK = 'var(--theme-colors-foreground-muted)';
@@ -88,9 +95,43 @@ const AlbumDetailRoute = () => {
     );
 };
 
+/**
+ * An album that can't be read may only have a new id: the server gives an album a new one when its
+ * name changes in the tags. A song of the queue that was on it is looked up again, and its album
+ * as it is now opens instead. Otherwise the usual error shows.
+ */
+const AlbumErrorFallback = (props: FallbackProps) => {
+    const { albumId } = useParams() as { albumId: string };
+    const serverId = useCurrentServerId();
+    const queryClient = useQueryClient();
+    const navigate = useNavigate();
+    const { resetErrorBoundary } = props;
+    const [lookedUp, setLookedUp] = useState(false);
+
+    useEffect(() => {
+        let active = true;
+        currentAlbumOf(queryClient, serverId, albumId).then((moved) => {
+            if (!active) return;
+            if (moved && moved !== albumId) {
+                navigate(generatePath(AppRoute.LIBRARY_ALBUMS_DETAIL, { albumId: moved }), {
+                    replace: true,
+                });
+                resetErrorBoundary();
+            } else {
+                setLookedUp(true);
+            }
+        });
+        return () => {
+            active = false;
+        };
+    }, [albumId, navigate, queryClient, resetErrorBoundary, serverId]);
+
+    return lookedUp ? <PageErrorFallback {...props} /> : <Spinner container />;
+};
+
 const AlbumDetailRouteWithBoundary = () => {
     return (
-        <PageErrorBoundary>
+        <PageErrorBoundary FallbackComponent={AlbumErrorFallback}>
             <AlbumDetailRoute />
         </PageErrorBoundary>
     );

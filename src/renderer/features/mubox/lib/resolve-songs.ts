@@ -10,23 +10,30 @@ import { ResolvedSongs, resolveVideoIds } from '/@/renderer/features/mubox/lib/v
  * folder): mubox takes those in on the way. When mubox cannot be asked, the file name is used.
  */
 
-type ResolveResponse = { results: Record<string, { video_id: string }> };
+type ResolveResponse = { results: Record<string, { kind?: string; video_id: string }> };
 type Song = { path?: null | string };
 
 const CHUNK = 500; // the most paths mubox takes in one call
+
+/** mubox's answer for each path it knows: the video id, and whether the file is the main one or a copy. */
+export async function resolvePaths(paths: string[]): Promise<ResolveResponse['results']> {
+    const unique = [...new Set(paths.filter(Boolean))];
+    const found: ResolveResponse['results'] = {};
+    for (let start = 0; start < unique.length; start += CHUNK) {
+        const { results } = await muboxFetch<ResolveResponse>('/tracks/resolve', {
+            body: { paths: unique.slice(start, start + CHUNK) },
+            method: 'POST',
+        });
+        Object.assign(found, results);
+    }
+    return found;
+}
 
 export async function resolveSongs(songs: Song[]): Promise<ResolvedSongs> {
     const paths = [...new Set(songs.map((song) => song.path).filter((p): p is string => !!p))];
     if (!paths.length) return resolveVideoIds(songs);
     try {
-        const found: ResolveResponse['results'] = {};
-        for (let start = 0; start < paths.length; start += CHUNK) {
-            const { results } = await muboxFetch<ResolveResponse>('/tracks/resolve', {
-                body: { paths: paths.slice(start, start + CHUNK) },
-                method: 'POST',
-            });
-            Object.assign(found, results);
-        }
+        const found = await resolvePaths(paths);
         const ids: string[] = [];
         let unresolved = 0;
         for (const song of songs) {

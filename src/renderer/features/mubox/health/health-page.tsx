@@ -23,13 +23,16 @@ import {
     MissingSection,
 } from '/@/renderer/features/mubox/health/lists';
 import { ReviewSection } from '/@/renderer/features/mubox/health/review-section';
+import { describeRun, LastRun, RunProgress } from '/@/renderer/features/mubox/health/run-progress';
 import { useMuboxAccess } from '/@/renderer/features/mubox/hooks/use-mubox-access';
 import { Button } from '/@/shared/components/button/button';
 import { Icon } from '/@/shared/components/icon/icon';
-import { Progress } from '/@/shared/components/progress/progress';
 import { SegmentedControl } from '/@/shared/components/segmented-control/segmented-control';
 import { Text } from '/@/shared/components/text/text';
 import { toast } from '/@/shared/components/toast/toast';
+
+/** While a run adds cards, the review list (the largest) is read again at most this often. */
+const REVIEW_READ_EVERY_MS = 10_000;
 
 type Section = 'artists' | 'duplicates' | 'history' | 'locked' | 'missing' | 'review';
 
@@ -51,12 +54,21 @@ export const HealthPage = () => {
     const run = status?.run;
     const running = !!status?.running;
 
-    // when a run ends, everything on the page may have changed
+    // when a run ends, everything on the page may have changed, and a toast says how it went (also for a
+    // run started here that ended before the page saw it running)
     const wasRunning = useRef(running);
+    const startedHere = useRef<null | string>(null);
     useEffect(() => {
-        if (wasRunning.current && !running) invalidate();
+        const ended = !running && run && run.state !== 'running';
+        if (ended && (wasRunning.current || startedHere.current === run.id)) {
+            invalidate();
+            const { failed, text } = describeRun(run);
+            if (failed) toast.error({ message: text });
+            else toast.success({ message: text });
+            startedHere.current = null;
+        }
         wasRunning.current = running;
-    }, [running, invalidate]);
+    }, [running, run, invalidate]);
 
     const act = async (task: () => Promise<unknown>, done?: string) => {
         setBusy(true);
@@ -70,6 +82,11 @@ export const HealthPage = () => {
             setBusy(false);
         }
     };
+
+    const startRun = (all: boolean) =>
+        act(async () => {
+            startedHere.current = (await startCleanupRun(all)).id;
+        }, t('mubox.cleanup.runStarted'));
 
     const acceptAll = () =>
         act(async () => {
@@ -92,9 +109,9 @@ export const HealthPage = () => {
         summary.data?.locked,
         summary.data?.artists,
     ].join('/');
+    const lastReviewRead = useRef(0);
     useEffect(() => {
         for (const key of [
-            cleanupKeys.review(),
             cleanupKeys.duplicates(),
             cleanupKeys.missing(),
             cleanupKeys.locks(),
@@ -103,7 +120,18 @@ export const HealthPage = () => {
         ]) {
             queryClient.invalidateQueries({ queryKey: key });
         }
-    }, [countsKey, queryClient]);
+        const readReview = () => {
+            lastReviewRead.current = Date.now();
+            queryClient.invalidateQueries({ queryKey: cleanupKeys.review() });
+        };
+        const wait = running ? lastReviewRead.current + REVIEW_READ_EVERY_MS - Date.now() : 0;
+        if (wait <= 0) {
+            readReview();
+            return undefined;
+        }
+        const timer = setTimeout(readReview, wait);
+        return () => clearTimeout(timer);
+    }, [countsKey, queryClient, running]);
 
     const paused = Object.entries(summary.data?.sources ?? {})
         .filter(([, s]) => s.paused)
@@ -126,43 +154,30 @@ export const HealthPage = () => {
                 <>
                     <div className={styles.bar}>
                         <SegmentedControl
-                            data={SECTIONS.map((s) => ({
-                                label:
-                                    counts[s] !== undefined
-                                        ? `${t(`mubox.cleanup.sections.${s}`)} (${counts[s]})`
-                                        : t(`mubox.cleanup.sections.${s}`),
-                                value: s,
-                            }))}
+                            data={SECTIONS.map((s) => {
+                                const count = counts[s];
+                                const label = t(`mubox.cleanup.sections.${s}`);
+                                return {
+                                    label: count !== undefined ? `${label} (${count})` : label,
+                                    value: s,
+                                };
+                            })}
                             onChange={(value) => setSection(value as Section)}
-                            size="xs"
+                            size="md"
                             value={section}
                         />
-                        {summary.data && (
-                            <span className={styles.barSummary}>
-                                {t('mubox.cleanup.summary', {
-                                    albums: summary.data.albums,
-                                    duplicates: summary.data.duplicates,
-                                    missing: summary.data.missing,
-                                    review: summary.data.review,
-                                })}
-                            </span>
+                        {!running && run && run.state !== 'running' && (
+                            <LastRun className={styles.barEnd} run={run} />
                         )}
                     </div>
                     {running && run && (
-                        <div className={styles.progress}>
-                            <Progress value={run.total ? (100 * run.done) / run.total : 0} />
-                            <Text isMuted size="sm">
-                                {t('mubox.cleanup.progress', { done: run.done, total: run.total })}
-                                {run.current
-                                    ? ` - ${t('mubox.cleanup.progressCurrent', { song: run.current })}`
-                                    : ''}
-                            </Text>
-                        </div>
-                    )}
-                    {!running && run?.state === 'failed' && (
-                        <Text isMuted px="md" py="xs" size="sm">
-                            {t('mubox.cleanup.runFailed')}
-                        </Text>
+                        <RunProgress
+                            current={
+                                run.current ?? (run.total ? null : t('mubox.cleanup.runStarting'))
+                            }
+                            done={run.done}
+                            total={run.total}
+                        />
                     )}
                     {paused.map((name) => (
                         <Text isMuted key={name} px="md" py="xs" size="sm">
@@ -185,7 +200,7 @@ export const HealthPage = () => {
                             {t('mubox.cleanup.acceptAll')}
                         </Button>
                     )}
-                    {running ? (
+                    {running && (
                         <Button
                             disabled={busy}
                             leftSection={<Icon icon="mediaStop" />}
@@ -194,28 +209,24 @@ export const HealthPage = () => {
                         >
                             {t('mubox.cleanup.stop')}
                         </Button>
-                    ) : (
-                        <>
-                            <Button
-                                disabled={busy || !summary.data}
-                                onClick={() =>
-                                    act(() => startCleanupRun(true), t('mubox.cleanup.runStarted'))
-                                }
-                                tooltip={{ label: t('mubox.cleanup.runAllHelp') }}
-                                variant="default"
-                            >
-                                {t('mubox.cleanup.runAll')}
-                            </Button>
-                            <Button
-                                disabled={busy || !summary.data}
-                                leftSection={<Icon icon="refresh" />}
-                                onClick={() => act(startCleanupRun, t('mubox.cleanup.runStarted'))}
-                                variant="filled"
-                            >
-                                {t('mubox.cleanup.run')}
-                            </Button>
-                        </>
                     )}
+                    <Button
+                        disabled={busy || running || !summary.data}
+                        onClick={() => startRun(true)}
+                        tooltip={{ label: t('mubox.cleanup.runAllHelp') }}
+                        variant="default"
+                    >
+                        {t('mubox.cleanup.runAll')}
+                    </Button>
+                    <Button
+                        disabled={busy || running || !summary.data}
+                        leftSection={<Icon icon="refresh" />}
+                        loading={running}
+                        onClick={() => startRun(false)}
+                        variant="filled"
+                    >
+                        {t('mubox.cleanup.run')}
+                    </Button>
                 </div>
             }
             title={t('mubox.pages.health.title')}

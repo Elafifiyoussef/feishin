@@ -5,6 +5,11 @@ import { useEffect, useSyncExternalStore } from 'react';
 
 import { queryKeys } from '/@/renderer/api/query-keys';
 import { eventEmitter } from '/@/renderer/events/event-emitter';
+import {
+    forgetEditedSongs,
+    markSongsEdited,
+    refreshEditedQueueSongs,
+} from '/@/renderer/features/player/utils/refresh-edited-songs';
 import { sharedQueries } from '/@/renderer/features/shared/api/shared-api';
 import { useCurrentServerId } from '/@/renderer/store';
 
@@ -13,6 +18,12 @@ const SCAN_WATCH_TIMEOUT_MS = 30_000;
 
 let isWatchingScan = false;
 let hasSeenScanStart = false;
+/** When the watch began, and the last scan the server reported first: a scan too short to be seen
+ * running still shows as a newer last scan. */
+let watchStartedAt = 0;
+let firstLastScan: null | string | undefined;
+/** Until when the watch waits for a scan to start; a later ask never makes it shorter. */
+let watchDeadline = 0;
 let watchTimeoutId: null | ReturnType<typeof setTimeout> = null;
 const watchListeners = new Set<() => void>();
 
@@ -47,18 +58,40 @@ const stopWatchingScan = () => {
     clearWatchTimeout();
     hasSeenScanStart = false;
     setIsWatchingScan(false);
+    forgetEditedSongs();
 };
 
-export const startScanWatch = () => {
-    clearWatchTimeout();
-    hasSeenScanStart = false;
+/**
+ * Watches for the server's next scan, and reads the library again once it is done. `timeoutMs`:
+ * how long a scan may take to start (the mubox backend waits a quiet minute after tag edits).
+ */
+export const startScanWatch = (timeoutMs = SCAN_WATCH_TIMEOUT_MS) => {
+    if (!isWatchingScan) {
+        hasSeenScanStart = false;
+        watchStartedAt = Date.now();
+        firstLastScan = undefined;
+        watchDeadline = 0;
+    }
     setIsWatchingScan(true);
+    const deadline = Date.now() + timeoutMs;
+    if (deadline <= watchDeadline) return;
+    watchDeadline = deadline;
+    clearWatchTimeout();
     watchTimeoutId = setTimeout(() => {
         watchTimeoutId = null;
         if (isWatchingScan && !hasSeenScanStart) {
             stopWatchingScan();
         }
-    }, SCAN_WATCH_TIMEOUT_MS);
+    }, timeoutMs);
+};
+
+/** The scan ended since the watch began: seen running, or the last scan is a newer one. */
+const scanEnded = (lastScan: string | undefined) => {
+    if (hasSeenScanStart) return true;
+    if (firstLastScan === undefined) firstLastScan = lastScan ?? null;
+    else if ((lastScan ?? null) !== firstLastScan) return true;
+    const at = lastScan ? Date.parse(lastScan) : NaN;
+    return !Number.isNaN(at) && at >= watchStartedAt;
 };
 
 const invalidateLibraryQueriesAfterScan = (queryClient: QueryClient, serverId: string) => {
@@ -80,17 +113,21 @@ const invalidateLibraryQueriesAfterScan = (queryClient: QueryClient, serverId: s
 };
 
 const finishScanWatch = (queryClient: QueryClient, serverId: string) => {
-    if (!hasSeenScanStart) {
+    // every place that shows the scan status runs this; the first one does the work
+    if (!isWatchingScan) {
         return;
     }
 
     clearWatchTimeout();
     hasSeenScanStart = false;
     setIsWatchingScan(false);
-    invalidateLibraryQueriesAfterScan(queryClient, serverId);
+    invalidateLibraryQueriesAfterScan(queryClient, serverId).then(() =>
+        refreshEditedQueueSongs(queryClient, serverId),
+    );
 };
 
-eventEmitter.on('TAG_EDITED', () => {
+eventEmitter.on('TAG_EDITED', (payload) => {
+    markSongsEdited({ ids: payload.id });
     startScanWatch();
 });
 
@@ -118,17 +155,30 @@ export const useScanStatus = () => {
             return;
         }
 
+        // an answer from before this watch began says nothing about its scan
+        if (query.dataUpdatedAt < watchStartedAt) {
+            return;
+        }
+
         if (query.data.scanning) {
             hasSeenScanStart = true;
             clearWatchTimeout();
             return;
         }
 
-        // Keep polling until the scan has actually started, then stop when it finishes.
-        if (hasSeenScanStart && !query.data.scanning) {
+        // Keep polling until the scan has actually started (or a newer one ended), then stop.
+        if (scanEnded(query.data.lastScan)) {
             finishScanWatch(queryClient, serverId);
         }
-    }, [isWatching, query.data, query.isFetched, query.isFetching, queryClient, serverId]);
+    }, [
+        isWatching,
+        query.data,
+        query.dataUpdatedAt,
+        query.isFetched,
+        query.isFetching,
+        queryClient,
+        serverId,
+    ]);
 
     return {
         ...query,

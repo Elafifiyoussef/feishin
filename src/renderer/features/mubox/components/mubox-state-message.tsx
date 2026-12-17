@@ -12,10 +12,13 @@ interface MuboxStateMessageProps {
     title: string;
 }
 
-/** Centered icon + title + one action, the shared empty/error/no-access pattern of the mubox pages. */
+/**
+ * Centered icon + title + one action, the shared empty/error/no-access pattern of the mubox pages. It
+ * fills the space left (the page, or what is left of a section under its bar) and sits in its middle.
+ */
 export const MuboxStateMessage = ({ action, description, icon, title }: MuboxStateMessageProps) => {
     return (
-        <Center h="100%" p="xl" w="100%">
+        <Center flex={1} h="100%" p="xl" w="100%">
             <Stack align="center" gap="md" maw="28rem" ta="center">
                 <Icon color="muted" icon={icon} size="4xl" />
                 <Text size="lg" weight={600}>

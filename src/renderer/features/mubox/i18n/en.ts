@@ -106,6 +106,22 @@ export const muboxEn = {
         acceptAllDone_one: 'Applied the sure fixes to {{count}} song.',
         acceptAllDone_other: 'Applied the sure fixes to {{count}} songs.',
         acceptAllNone: 'No suggestion is sure enough to apply without a look.',
+        acoustid: {
+            bad_key:
+                'AcoustID refused the key, so it did not look at this song. Check the key in Settings.',
+            error: 'AcoustID did not answer: {{detail}}',
+            matched: 'AcoustID matched its sound ({{score}}%).',
+            no_fpcalc:
+                'AcoustID did not run: fpcalc is missing, so the song could not be fingerprinted.',
+            no_key: 'AcoustID did not run: no key is set in Settings.',
+            no_recording:
+                'AcoustID knows this sound, but it is not linked to any song on MusicBrainz.',
+            notRecorded: 'This card does not say what AcoustID answered. Recheck to find out.',
+            off: 'AcoustID is turned off in Settings.',
+            unknown: "AcoustID doesn't know this song's sound.",
+            unreadable: "AcoustID did not run: the song's file could not be read.",
+            weak: 'AcoustID found a match too weak to use ({{score}}%).',
+        },
         album: {
             apply: 'Apply to the others',
             applyHelp:
@@ -132,7 +148,6 @@ export const muboxEn = {
         },
         apply: 'Apply',
         artists: {
-            biography: 'Biography from Wikipedia ({{lang}})',
             check: 'Check artists',
             empty: 'No artist picture looks wrong',
             emptyHelp:
@@ -157,21 +172,23 @@ export const muboxEn = {
                 'Navidrome took the Deezer artist {{name}} ({{fans}} fans), who only shares the name.',
         },
         card: {
-            from: '{{source}}, {{score}} out of 100',
+            collapse: 'Hide details',
+            expand: 'Show details',
             guess: 'a guess',
             mixed: 'differs per song',
-            sampleAction: 'This is a sample card, so nothing changed.',
-            samples: 'Show sample cards',
-            samplesHide: 'Hide sample cards',
-            samplesNote:
-                'Made-up songs showing every kind of card and every field a card can suggest. Their buttons change nothing.',
+            score: '{{score}}%',
             songs_one: '{{count}} song',
             songs_other: '{{count}} songs',
             songsLabel: 'Songs',
         },
         cover: {
             current: 'Now',
+            downloadFailed: "The cover couldn't be downloaded, so it stays on its card.",
+            failed: "Couldn't load",
+            link: 'Use an image link',
+            linkPlaceholder: 'https://',
             none: 'No cover',
+            retry: 'Retry',
             size: '{{width}} x {{height}}',
             suggested: 'Suggested',
             suggestedSize: 'up to {{size}} px',
@@ -188,6 +205,10 @@ export const muboxEn = {
             best: 'Best copy',
             copies: 'Same recording',
             empty: 'No duplicates found.',
+            notDuplicate: 'Not a duplicate',
+            notDuplicateDone: 'These songs won’t be listed as duplicates again.',
+            notDuplicateHelp:
+                'Keeps all of them and stops listing them together. If another copy comes in later, they show up again.',
             possible: 'Maybe the same song (one says remaster)',
             trashOthers: 'Move the others to trash...',
         },
@@ -219,10 +240,51 @@ export const muboxEn = {
             track: 'Track',
             year: 'Year',
         },
+        filter: {
+            acceptShown: 'Accept all shown',
+            albums: 'Albums',
+            all: 'All',
+            artists: 'Artists',
+            covers: 'Covers',
+            done_one: 'Applied the changes shown on {{count}} card.',
+            done_other: 'Applied the changes shown on {{count}} cards.',
+            failed_one: '{{count}} of {{total}} cards could not be applied and stayed in the list.',
+            failed_other:
+                '{{count}} of {{total}} cards could not be applied and stayed in the list.',
+            genres: 'Genres',
+            ids: 'IDs',
+            invisible: 'Invisible fixes',
+            other: 'Other',
+            titles: 'Titles',
+        },
+        group: {
+            apply_one: 'Apply to {{count}} song',
+            apply_other: 'Apply to the {{count}} songs',
+            help_one: 'The changes below go to its {{count}} song at once.',
+            help_other:
+                "These {{count}} songs get the same changes below, so one choice covers them all. Each song's own changes follow.",
+            reject: 'Turn down for all',
+        },
         guess: 'guess',
         history: {
+            confirm: {
+                cancel: 'Cancel',
+                field: '{{field}} on {{title}} goes back to what it was before.',
+                note: 'Fields changed again since the cleanup are left as they are now.',
+                run_one: 'The {{count}} change from this run goes back to what it was before.',
+                run_other: 'All {{count}} changes from this run go back to what they were before.',
+                song_one: 'The {{count}} change on {{title}} goes back to what it was before.',
+                song_other: 'The {{count}} changes on {{title}} go back to what they were before.',
+                title: 'Undo changes?',
+            },
             downloads: '{{date}}: {{count}} changes from downloads',
             empty: 'No changes yet.',
+            invisible: {
+                padded: 'a space added at an end',
+                spaces: 'only the spaces changed',
+                trimmed: 'spaces at the ends removed',
+                width: 'full-width {{pairs}}',
+            },
             run: '{{date}}: {{count}} changes',
             source: 'from {{source}}',
             undo: 'Undo',
@@ -231,6 +293,21 @@ export const muboxEn = {
             undoSong: 'Undo this song',
         },
         keep: 'Keep',
+        lastRun: {
+            done: 'Last run finished {{date}}. Songs checked: {{done}}, changes made: {{applied}}, new cards to review: {{reviewed}}.',
+            errors: '{{errors}} could not be checked and will be tried again.',
+            failed: 'Last run stopped with an error ({{date}}): {{error}}. The next run carries on.',
+            failedNoDetail: 'Last run stopped with an error ({{date}}). The next run carries on.',
+            nothing: 'Last run finished {{date}}. There were no new or changed songs to check.',
+            short: {
+                done: 'Last run {{time}} · {{done}} checked · {{applied}} changed · {{reviewed}} to review',
+                errors: '{{errors}} not checked',
+                failed: 'Last run {{time}} failed',
+                nothing: 'Last run {{time}} · nothing new to check',
+                stopped: 'Last run stopped at {{done}} / {{total}}',
+            },
+            stopped: 'Last run was stopped at {{done}} / {{total}}. Run now carries on from there.',
+        },
         locks: {
             empty: 'Nothing is locked.',
             reason: {
@@ -259,15 +336,19 @@ export const muboxEn = {
         noValue: 'empty',
         own: 'Type my own',
         ownPlaceholder: 'Your value',
-        progress: '{{done}} of {{total}} songs',
-        progressCurrent: 'Now: {{song}}',
+        recheck: {
+            clean: 'Looked again. Nothing is left to change on this song.',
+            done_one: 'Looked again. {{count}} new card waits for you.',
+            done_other: 'Looked again. {{count}} new cards wait for you.',
+            label: 'Recheck',
+        },
         reject: 'Turn down',
         run: 'Run now',
         runAll: 'Check every song again',
         runAllHelp:
             'Looks at every song again, also the ones already checked, so they get what the cleanup does now.',
-        runFailed: 'The last run stopped with an error. The next run carries on.',
         runStarted: 'Cleanup started. You can keep listening.',
+        runStarting: 'Getting ready',
         searchFor: 'Search for {{name}}',
         searchOtherNames: 'Also known as',
         sections: {
@@ -327,6 +408,11 @@ export const muboxEn = {
                 'Where the cleanup looks. QQ Music and NetEase help with Chinese songs but are unofficial.',
             title: 'Library cleanup',
         },
+        song: {
+            notInLibrary:
+                '“{{title}}” isn’t in your library yet. Navidrome may still be adding it, so try again in a moment.',
+            open: 'Open “{{title}}” in your library',
+        },
         sourceNames: {
             acoustid: 'AcoustID',
             coverart: 'Cover Art Archive',
@@ -343,8 +429,6 @@ export const muboxEn = {
         },
         sourcePaused: '{{source}} did not answer and was skipped this run.',
         stop: 'Stop',
-        summary:
-            '{{review}} to review, {{albums}} albums, {{duplicates}} duplicates, {{missing}} missing info',
         undo: {
             blocked_one: '{{count}} change could not be undone: a newer change came after it.',
             blocked_other: '{{count}} changes could not be undone: newer changes came after them.',

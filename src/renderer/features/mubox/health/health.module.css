@@ -3,6 +3,9 @@
     flex-direction: column;
     gap: var(--theme-spacing-md);
     width: 100%;
+
+    /* a tab fills the space under the bar, so its empty message sits in the middle of the page */
+    min-height: 100%;
     padding: var(--theme-spacing-md);
     container-type: inline-size;
 }
@@ -16,16 +19,45 @@
     border-bottom: 1px solid var(--theme-colors-border);
 }
 
-.bar-summary {
-    font-size: var(--theme-font-size-sm);
-    color: var(--theme-colors-foreground-muted);
+/* at the right end of the bar, after the tabs */
+.bar-end {
+    margin-left: auto;
 }
 
 .progress {
     display: flex;
     flex-direction: column;
-    gap: var(--theme-spacing-xs);
-    padding: var(--theme-spacing-sm) var(--theme-spacing-md);
+    gap: var(--theme-spacing-sm);
+    padding: var(--theme-spacing-md);
+}
+
+/* above the bar: "3 / 9" and what it is on now at the left, the percentage at the right */
+.progress-head {
+    display: flex;
+    gap: var(--theme-spacing-sm);
+    align-items: baseline;
+    min-width: 0;
+    font-size: var(--theme-font-size-sm);
+}
+
+.progress-count {
+    flex: none;
+    font-weight: 500;
+}
+
+.progress-label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--theme-colors-foreground-muted);
+    white-space: nowrap;
+}
+
+.progress-percent {
+    flex: none;
+    margin-left: auto;
+    font-weight: 500;
 }
 
 .card-list {
@@ -41,9 +73,9 @@
 .card {
     display: flex;
     flex-direction: column;
-    gap: var(--theme-spacing-lg);
+    gap: var(--theme-spacing-xl);
     padding: var(--theme-spacing-md);
-    background: var(--theme-colors-surface);
+    border: 1px solid var(--theme-colors-border);
     border-radius: var(--theme-radius-md);
 }
 
@@ -56,12 +88,39 @@
 .card-head {
     display: grid;
     grid-template-columns: 2.5rem minmax(0, 1fr) auto;
-    gap: var(--theme-spacing-md);
+    gap: var(--theme-spacing-sm);
     align-items: center;
+}
+
+/* an icon in place of a cover: centred in a square the size of a cover */
+.head-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    background: var(--theme-colors-surface);
+    border-radius: var(--theme-radius-sm);
 }
 
 .head-text {
     min-width: 0;
+}
+
+/* the end of a card's head: a badge or a button, then the arrow that hides the card's details */
+.head-end {
+    display: flex;
+    gap: var(--theme-spacing-sm);
+    align-items: center;
+}
+
+/* above the review cards: the kinds of change, and Accept all shown when one is picked */
+.filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--theme-spacing-sm);
+    align-items: center;
+    justify-content: space-between;
 }
 
 /* the changes: plain rows split by thin lines, like the hotkeys table in Settings */
@@ -79,20 +138,42 @@
     color: var(--theme-colors-foreground-muted);
 }
 
-/* one line: what the song has now, a long arrow, then the suggestion */
+/* one line: what the song has now, a long arrow, then the suggestion. The columns are shares of the
+   row, so the arrows line up on every row and the row shrinks with the window */
 .change-line {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     gap: var(--theme-spacing-sm);
     align-items: center;
-    min-width: 0;
 }
 
 .current {
-    flex: 0 1 auto;
-    max-width: 40%;
+    display: flex;
+    min-width: 0;
+}
+
+/* a value as text, in a box like the list beside it */
+.current-text {
+    display: flex;
+    gap: var(--theme-spacing-sm);
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    min-height: 2.25rem;
+    padding: 0 var(--theme-spacing-sm);
+    overflow: hidden;
+    line-height: 2.25rem;
+    color: var(--theme-colors-surface-foreground);
+    white-space: nowrap;
+    background: var(--theme-colors-surface);
+    border: 1px solid transparent;
+    border-radius: var(--theme-radius-sm);
+}
+
+.value-text {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
 .long-arrow {
@@ -101,19 +182,42 @@
 }
 
 .pick {
-    flex: 1 1 10rem;
+    display: flex;
+    gap: var(--theme-spacing-sm);
+    align-items: center;
     min-width: 0;
+
+    & > * {
+        flex: 1 1 0;
+        min-width: 0;
+    }
 }
 
-.own {
-    flex: 1 1 8rem;
-    min-width: 0;
-}
-
-.new-value {
-    overflow: hidden;
-    text-overflow: ellipsis;
+/* the picked cover before its list, at the list's height; "Couldn't load" and Retry when it fails */
+.pick > .cover-preview {
+    display: flex;
+    flex: none;
+    gap: var(--theme-spacing-sm);
+    align-items: center;
     white-space: nowrap;
+}
+
+.preview-box {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    overflow: hidden;
+    background: var(--theme-colors-surface);
+    border-radius: var(--theme-radius-sm);
+
+    & img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
 }
 
 /* a choice in the list, with where it comes from and how sure it is on the right */
@@ -148,6 +252,18 @@
     }
 }
 
+/* the same box as a cover, for a song with no cover */
+.thumb-empty {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    background: var(--theme-colors-surface);
+    border-radius: var(--theme-radius-sm);
+}
+
 .thumb-text {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -159,19 +275,37 @@
     gap: var(--theme-spacing-sm);
 }
 
-.cover-box {
+/* an artist card's pictures: Navidrome's and the suggested one, in boxes of the same size */
+.pictures {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--theme-spacing-md);
+    align-items: center;
+}
+
+.picture {
     display: flex;
     flex-direction: column;
     gap: var(--theme-spacing-xs);
     align-items: center;
     font-size: var(--theme-font-size-sm);
     color: var(--theme-colors-foreground-muted);
+}
+
+.picture-box {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 8rem;
+    height: 8rem;
+    overflow: hidden;
+    background: var(--theme-colors-surface);
+    border-radius: var(--theme-radius-sm);
 
     & img {
-        width: 8rem;
-        height: 8rem;
+        width: 100%;
+        height: 100%;
         object-fit: cover;
-        border-radius: var(--theme-radius-sm);
     }
 }
 
@@ -182,13 +316,16 @@
     justify-content: flex-end;
 }
 
-.change-row {
-    display: grid;
-    grid-template-columns: minmax(6rem, 10rem) minmax(0, 1fr) auto;
-    gap: var(--theme-spacing-md);
+.result {
+    display: flex;
+    gap: var(--theme-spacing-sm);
     align-items: center;
-    padding: var(--theme-spacing-xs) 0;
-    font-size: var(--theme-font-size-sm);
+    min-width: 0;
+
+    & > :first-child {
+        flex: 1 1 0;
+        min-width: 0;
+    }
 }
 
 .undone {
@@ -207,4 +344,60 @@
     &:last-child {
         border-bottom: none;
     }
+}
+
+/* a narrow window: a smaller field column, then the list under the value when there is no room */
+@container (width < 40rem) {
+    .field-cell {
+        width: 6rem;
+        white-space: normal;
+    }
+}
+
+@container (width < 28rem) {
+    .change-line {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .long-arrow {
+        transform: rotate(90deg);
+    }
+}
+
+/* a song name that opens the song in the library: a button that reads like the text it replaces */
+.song-link {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    background: none;
+    border: none;
+
+    &:hover {
+        text-decoration: underline;
+    }
+
+    &:focus-visible {
+        outline: 1px solid var(--theme-colors-primary-filled);
+        outline-offset: 2px;
+    }
+
+    & > span {
+        display: block;
+    }
+
+    &[aria-busy='true'] {
+        cursor: progress;
+    }
+}
+
+/* how the last run ended, under the tabs: an icon and one line, the spacing of the lines beside it */
+.last-run {
+    display: flex;
+    gap: var(--theme-spacing-sm);
+    align-items: center;
 }

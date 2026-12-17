@@ -15,18 +15,27 @@ import {
 } from '/@/renderer/features/mubox/api/cleanup-api';
 import { getMuboxErrorMessage } from '/@/renderer/features/mubox/api/client';
 import { MuboxStateMessage } from '/@/renderer/features/mubox/components/mubox-state-message';
+import { CollapseButton } from '/@/renderer/features/mubox/health/change-table';
 import { sourceLabel } from '/@/renderer/features/mubox/health/format';
+import { LongArrow } from '/@/renderer/features/mubox/health/long-arrow';
+import { RunProgress } from '/@/renderer/features/mubox/health/run-progress';
 import { Badge } from '/@/shared/components/badge/badge';
 import { Button } from '/@/shared/components/button/button';
 import { Icon } from '/@/shared/components/icon/icon';
-import { Progress } from '/@/shared/components/progress/progress';
 import { Spinner } from '/@/shared/components/spinner/spinner';
 import { Text } from '/@/shared/components/text/text';
 import { toast } from '/@/shared/components/toast/toast';
 
+/** A picture in a box of the same size whether it has one or not, with what it is under it. */
 const Picture = ({ label, url }: { label: string; url: null | string | undefined }) => (
-    <div className={styles.coverBox}>
-        {url ? <img alt="" src={url} /> : <Icon color="muted" icon="emptyArtistImage" size="4xl" />}
+    <div className={styles.picture}>
+        <div className={styles.pictureBox}>
+            {url ? (
+                <img alt="" src={url} />
+            ) : (
+                <Icon color="muted" icon="emptyArtistImage" size="2xl" />
+            )}
+        </div>
         <span>{label}</span>
     </div>
 );
@@ -35,9 +44,10 @@ const ArtistCard = ({ item }: { item: ArtistCheckItem }) => {
     const { t } = useTranslation();
     const invalidate = useInvalidateCleanup();
     const [busy, setBusy] = useState(false);
+    // a card you already decided on starts closed; one still waiting for you starts open
+    const [open, setOpen] = useState(item.state !== 'fixed');
     const { current, navidrome, right, suggested } = item.data;
     const fixed = item.state === 'fixed';
-    const bio = fixed ? item.fixed?.biography : suggested?.biography;
     const picture = fixed ? item.fixed?.image : suggested?.image;
 
     const act = async (task: () => Promise<unknown>, done: string) => {
@@ -66,7 +76,9 @@ const ArtistCard = ({ item }: { item: ArtistCheckItem }) => {
     return (
         <li className={styles.card}>
             <div className={styles.cardHead}>
-                <Icon color="muted" icon="emptyArtistImage" size="2xl" />
+                <span className={styles.headIcon}>
+                    <Icon color="muted" icon="emptyArtistImage" size="lg" />
+                </span>
                 <div style={{ minWidth: 0 }}>
                     <Text fw={500} truncate>
                         {item.name}
@@ -76,74 +88,73 @@ const ArtistCard = ({ item }: { item: ArtistCheckItem }) => {
                         {reason}
                     </Text>
                 </div>
-                <Badge variant="outline">{t(`mubox.cleanup.artists.state.${item.state}`)}</Badge>
+                <div className={styles.headEnd}>
+                    <Badge variant="outline">
+                        {t(`mubox.cleanup.artists.state.${item.state}`)}
+                    </Badge>
+                    <CollapseButton onToggle={() => setOpen((o) => !o)} open={open} />
+                </div>
             </div>
 
-            <div className={styles.covers}>
-                <Picture
-                    label={t('mubox.cleanup.artists.navidromeShows')}
-                    url={fixed ? null : current.image}
-                />
-                {picture && (
+            {open && (
+                <div className={styles.pictures}>
                     <Picture
-                        label={
-                            fixed
-                                ? t('mubox.cleanup.artists.used')
-                                : `${t('mubox.cleanup.cover.suggested')} (${sourceLabel(suggested?.image_source ?? 'deezer')})`
-                        }
-                        url={picture}
+                        label={t('mubox.cleanup.artists.navidromeShows')}
+                        url={fixed ? null : current.image}
                     />
-                )}
-            </div>
-
-            {bio?.text && (
-                <div>
-                    <Text isMuted size="sm">
-                        {t('mubox.cleanup.artists.biography', { lang: bio.lang ?? 'en' })}
-                    </Text>
-                    <Text lineClamp={4} size="sm">
-                        {bio.text}
-                    </Text>
+                    {picture && <LongArrow />}
+                    {picture && (
+                        <Picture
+                            label={
+                                fixed
+                                    ? t('mubox.cleanup.artists.used')
+                                    : `${t('mubox.cleanup.cover.suggested')} (${sourceLabel(suggested?.image_source ?? 'deezer')})`
+                            }
+                            url={picture}
+                        />
+                    )}
                 </div>
             )}
 
-            <div className={styles.actions}>
-                {fixed ? (
-                    <Button
-                        disabled={busy}
-                        onClick={() =>
-                            act(() => undoArtist(item.id), t('mubox.cleanup.artists.undone'))
-                        }
-                        variant="default"
-                    >
-                        {t('mubox.cleanup.artists.undo')}
-                    </Button>
-                ) : (
-                    <>
+            {open && (
+                <div className={styles.actions}>
+                    {fixed ? (
                         <Button
                             disabled={busy}
                             onClick={() =>
-                                act(() => keepArtist(item.id), t('mubox.cleanup.artists.kept'))
+                                act(() => undoArtist(item.id), t('mubox.cleanup.artists.undone'))
                             }
                             variant="default"
                         >
-                            {t('mubox.cleanup.artists.keep')}
+                            {t('mubox.cleanup.artists.undo')}
                         </Button>
-                        <Button
-                            disabled={busy || (!picture && !bio?.text)}
-                            onClick={() =>
-                                act(
-                                    () => fixArtist(item.id, { biography: true, image: true }),
-                                    t('mubox.cleanup.artists.fixed'),
-                                )
-                            }
-                            variant="filled"
-                        >
-                            {t('mubox.cleanup.artists.use')}
-                        </Button>
-                    </>
-                )}
-            </div>
+                    ) : (
+                        <>
+                            <Button
+                                disabled={busy}
+                                onClick={() =>
+                                    act(() => keepArtist(item.id), t('mubox.cleanup.artists.kept'))
+                                }
+                                variant="default"
+                            >
+                                {t('mubox.cleanup.artists.keep')}
+                            </Button>
+                            <Button
+                                disabled={busy || (!picture && !suggested?.biography?.text)}
+                                onClick={() =>
+                                    act(
+                                        () => fixArtist(item.id, { biography: true, image: true }),
+                                        t('mubox.cleanup.artists.fixed'),
+                                    )
+                                }
+                                variant="filled"
+                            >
+                                {t('mubox.cleanup.artists.use')}
+                            </Button>
+                        </>
+                    )}
+                </div>
+            )}
         </li>
     );
 };
@@ -196,20 +207,11 @@ export const ArtistsSection = () => {
                 </Button>
             </div>
             {status?.running && (
-                <div>
-                    <Progress
-                        value={status.total ? (100 * (status.done ?? 0)) / status.total : 0}
-                    />
-                    <Text isMuted size="sm">
-                        {t('mubox.cleanup.progress', {
-                            done: status.done ?? 0,
-                            total: status.total ?? 0,
-                        })}
-                        {status.current
-                            ? ` - ${t('mubox.cleanup.progressCurrent', { song: status.current })}`
-                            : ''}
-                    </Text>
-                </div>
+                <RunProgress
+                    current={status.current}
+                    done={status.done ?? 0}
+                    total={status.total ?? 0}
+                />
             )}
             {!status?.running && status?.error && (
                 <Text isMuted size="sm">

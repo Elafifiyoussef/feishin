@@ -1,4 +1,4 @@
-import { ErrorBoundary } from 'react-error-boundary';
+import { ErrorBoundary, FallbackProps } from 'react-error-boundary';
 import { useTranslation } from 'react-i18next';
 
 import { ServerSelector } from '/@/renderer/features/sidebar/components/server-selector';
@@ -17,7 +17,7 @@ interface PageErrorFallbackProps {
     resetErrorBoundary: () => void;
 }
 
-const PageErrorFallback = ({ error, resetErrorBoundary }: PageErrorFallbackProps) => {
+export const PageErrorFallback = ({ error, resetErrorBoundary }: PageErrorFallbackProps) => {
     const { t } = useTranslation();
 
     const handleRefresh = () => {
@@ -78,12 +78,14 @@ const PageErrorFallback = ({ error, resetErrorBoundary }: PageErrorFallbackProps
 
 interface PageErrorBoundaryProps {
     children: React.ReactNode;
+    /** A page's own fallback, which may try to recover before it shows PageErrorFallback. */
+    FallbackComponent?: React.ComponentType<FallbackProps>;
 }
 
-export const PageErrorBoundary = ({ children }: PageErrorBoundaryProps) => {
+export const PageErrorBoundary = ({ children, FallbackComponent }: PageErrorBoundaryProps) => {
     return (
         <ErrorBoundary
-            FallbackComponent={PageErrorFallback}
+            FallbackComponent={FallbackComponent ?? PageErrorFallback}
             onError={(error, errorInfo) => {
                 if (process.env.NODE_ENV === 'development') {
                     console.error('Page error boundary caught an error:', error, errorInfo);

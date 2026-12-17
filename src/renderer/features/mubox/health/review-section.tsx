@@ -1,533 +1,225 @@
 import { useQuery } from '@tanstack/react-query';
-import { ReactNode, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import styles from './health.module.css';
 
 import {
     acceptAlbumReview,
+    AcceptResult,
     acceptReview,
-    AlbumReviewItem,
-    CleanupCover,
-    CleanupOption,
     cleanupQueries,
-    rejectReview,
-    ReviewChoice,
-    SongReviewItem,
+    ReviewItem,
     useInvalidateCleanup,
 } from '/@/renderer/features/mubox/api/cleanup-api';
 import { getMuboxErrorMessage } from '/@/renderer/features/mubox/api/client';
-import { MuboxCover } from '/@/renderer/features/mubox/components/mubox-cover';
 import { MuboxStateMessage } from '/@/renderer/features/mubox/components/mubox-state-message';
-import { fieldLabel, formatValue, sourceLabel } from '/@/renderer/features/mubox/health/format';
-import { SAMPLE_ITEMS } from '/@/renderer/features/mubox/health/review-samples';
-import { useMuboxCoverSrc } from '/@/renderer/features/mubox/hooks/use-mubox-cover';
-import { Badge } from '/@/shared/components/badge/badge';
+import { editedByCard, watchEditedSongs } from '/@/renderer/features/mubox/health/after-edit';
+import {
+    AlbumCard,
+    AlbumGroupCard,
+    ReviewActions,
+    ReviewContext,
+    SongCard,
+} from '/@/renderer/features/mubox/health/review-cards';
+import {
+    ChangeKind,
+    countKinds,
+    KINDS,
+    reviewEntries,
+    ReviewEntry,
+    visibleFields,
+} from '/@/renderer/features/mubox/health/review-kinds';
+import { RunProgress } from '/@/renderer/features/mubox/health/run-progress';
+import { useVisibleCards } from '/@/renderer/features/mubox/health/use-visible-cards';
 import { Button } from '/@/shared/components/button/button';
-import { Icon } from '/@/shared/components/icon/icon';
-import { Select } from '/@/shared/components/select/select';
+import { SegmentedControl } from '/@/shared/components/segmented-control/segmented-control';
 import { Spinner } from '/@/shared/components/spinner/spinner';
-import { Table } from '/@/shared/components/table/table';
-import { TextInput } from '/@/shared/components/text-input/text-input';
-import { Text } from '/@/shared/components/text/text';
 import { toast } from '/@/shared/components/toast/toast';
 
-/** The order fields are listed in: what people read first, the ids last. */
-const ORDER = [
-    'title',
-    'artist',
-    'artists',
-    'album',
-    'albumartist',
-    'track',
-    'disc',
-    'date',
-    'genre',
-    'artist_sort',
-    'albumartist_sort',
-    'comp',
-    'isrc',
-    'acoustid_id',
-    'mb_trackid',
-    'mb_artistid',
-    'mb_albumid',
-    'mb_releasegroupid',
-    'mb_albumartistid',
-];
+type Hidden = Record<number, string[] | true>;
 
-const byOrder = (a: string, b: string) => {
-    const ia = ORDER.indexOf(a);
-    const ib = ORDER.indexOf(b);
-    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
-};
+/** The cards as the page shows them: what was settled here is gone before the backend answers. */
+const withoutHidden = (items: ReviewItem[], hidden: Hidden): ReviewItem[] =>
+    items.flatMap((item) => {
+        const gone = hidden[item.id];
+        if (!gone) return [item];
+        if (gone === true || item.kind !== 'song') return [];
+        const fields = Object.fromEntries(
+            Object.entries(item.data.fields).filter(([field]) => !gone.includes(field)),
+        );
+        if (Object.keys(fields).length === 0) return [];
+        return [{ ...item, data: { ...item.data, fields } }];
+    });
 
-type Pick = { index: number; kind: 'option' } | { kind: 'keep' } | { kind: 'own'; value: string };
-
-type SongField = SongReviewItem['data']['fields'][string];
-
-const pickKey = (pick: Pick) => (pick.kind === 'option' ? `option:${pick.index}` : pick.kind);
-
-const pickOf = (value: string, entry: SongField): Pick => {
-    if (value === 'keep') return { kind: 'keep' };
-    if (value === 'own') {
-        return { kind: 'own', value: entry.current === null ? '' : formatValue(entry.current) };
-    }
-    return { index: Number(value.split(':')[1]), kind: 'option' };
-};
-
-/** "MusicBrainz, 60 out of 100, a guess": where a suggestion comes from and how sure it is. */
-const useOptionMeta = () => {
-    const { t } = useTranslation();
-    return (option: CleanupOption) => {
-        const from = t('mubox.cleanup.card.from', {
-            score: option.score,
-            source: sourceLabel(option.source),
-        });
-        return option.guess ? `${from}, ${t('mubox.cleanup.card.guess')}` : from;
-    };
-};
-
-/** What the card's buttons do. A sample card's buttons change nothing. */
-const useActions = (preview: boolean | undefined) => {
+/** The cards' buttons: each card leaves at once and its request queues behind the others. */
+const useReviewActions = (items: ReviewItem[] | undefined) => {
     const { t } = useTranslation();
     const invalidate = useInvalidateCleanup();
-    const [busy, setBusy] = useState(false);
+    const invalidateRef = useRef(invalidate);
+    invalidateRef.current = invalidate;
+    const queue = useRef<Promise<unknown>>(Promise.resolve());
+    const pending = useRef(0);
+    const [hidden, setHidden] = useState<Hidden>({});
+    const [kept] = useState(() => new Map<string, unknown>());
+    const itemsRef = useRef(items);
+    itemsRef.current = items;
 
-    const act = async (task: () => Promise<unknown>) => {
-        if (preview) {
-            toast.info({ message: t('mubox.cleanup.card.sampleAction') });
-            return;
-        }
-        setBusy(true);
-        try {
-            await task();
-            invalidate();
-        } catch (error) {
-            toast.error({ message: getMuboxErrorMessage(error) });
-            setBusy(false);
-        }
-    };
+    const hide = useCallback((id: number, fields: null | string[]) => {
+        setHidden((h) => {
+            const was = h[id];
+            if (was === true || !fields) return { ...h, [id]: true };
+            return { ...h, [id]: [...new Set([...(was ?? []), ...fields])] };
+        });
+    }, []);
 
-    return { act, busy };
+    const show = useCallback((id: number, fields: null | string[]) => {
+        setHidden((h) => {
+            const was = h[id];
+            if (!was) return h;
+            const next = { ...h };
+            const left = was === true || !fields ? [] : was.filter((f) => !fields.includes(f));
+            if (left.length > 0) next[id] = left;
+            else delete next[id];
+            return next;
+        });
+    }, []);
+
+    const enqueue = useCallback(<T,>(task: () => Promise<T>): Promise<T> => {
+        pending.current += 1;
+        const next = queue.current.then(task);
+        queue.current = next
+            .catch(() => undefined)
+            .finally(() => {
+                pending.current -= 1;
+                if (pending.current === 0) invalidateRef.current();
+            });
+        return next;
+    }, []);
+
+    const settle = useCallback(
+        (id: number, fields: null | string[], task: () => Promise<unknown>) => {
+            hide(id, fields);
+            return enqueue(task).then(
+                (result) => {
+                    const item = itemsRef.current?.find((i) => i.id === id);
+                    if (item) watchEditedSongs(editedByCard(item));
+                    const failed = (result as AcceptResult | undefined)?.failed_fields;
+                    if (failed?.length) {
+                        show(id, failed);
+                        toast.warn({ message: t('mubox.cleanup.cover.downloadFailed') });
+                    }
+                    return true;
+                },
+                (error) => {
+                    show(id, fields);
+                    toast.error({ message: getMuboxErrorMessage(error) });
+                    return false;
+                },
+            );
+        },
+        [enqueue, hide, show, t],
+    );
+
+    const actions = useMemo<ReviewActions>(
+        () => ({
+            enqueue,
+            hide,
+            kept,
+            settle: (id, fields, task) => void settle(id, fields, task),
+        }),
+        [enqueue, hide, kept, settle],
+    );
+    return { actions, hidden, settle };
 };
 
-/** A long, thin arrow between what the song has now and what it would get. */
-const LongArrow = () => (
-    <svg
-        aria-hidden
-        className={styles.longArrow}
-        fill="none"
-        height="12"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth="1.5"
-        viewBox="0 0 48 12"
-        width="48"
-    >
-        <path d="M1 6h45M40 1l6 5-6 5" />
-    </svg>
-);
+const entryKey = (entry: ReviewEntry) =>
+    entry.type === 'group'
+        ? `group-${entry.group.items[0].id}`
+        : `${entry.item.kind}-${entry.item.id}`;
 
-interface ChangeRowProps {
-    current: ReactNode;
-    field: string;
-    label?: string;
-    suggestion: ReactNode;
-}
-
-/** One change on one line: the field, then what the song has now, an arrow and the suggestion. */
-const ChangeRow = ({ current, field, label, suggestion }: ChangeRowProps) => (
-    <Table.Tr>
-        <Table.Td className={styles.fieldCell}>{label ?? fieldLabel(field)}</Table.Td>
-        <Table.Td>
-            <div className={styles.changeLine}>
-                <span
-                    className={styles.current}
-                    title={typeof current === 'string' ? current : undefined}
-                >
-                    {current}
-                </span>
-                <LongArrow />
-                {suggestion}
-            </div>
-        </Table.Td>
-    </Table.Tr>
-);
-
-/** The rows of a card, in the same plain table as the hotkeys in Settings. */
-const ChangeTable = ({ children }: { children: ReactNode }) => (
-    <Table className={styles.changes} highlightOnHover={false} withColumnBorders withRowBorders>
-        <Table.Tbody>{children}</Table.Tbody>
-    </Table>
-);
-
-interface FieldRowProps {
-    entry: SongField;
-    field: string;
-    onPick: (pick: Pick) => void;
-    pick: Pick;
-}
+/** The list draws only the cards near the view; the rest are empty space of their height. */
+const CardList = ({ entries, kind }: { entries: ReviewEntry[]; kind: ChangeKind | null }) => {
+    const keys = useMemo(() => entries.map(entryKey), [entries]);
+    const { after, before, end, listRef, start } = useVisibleCards(keys);
+    return (
+        <ul
+            className={styles.cardList}
+            ref={listRef}
+            style={{ paddingBottom: after, paddingTop: before }}
+        >
+            {entries
+                .slice(start, end)
+                .map((entry) =>
+                    entry.type === 'group' ? (
+                        <AlbumGroupCard group={entry.group} key={entryKey(entry)} kind={kind} />
+                    ) : entry.item.kind === 'album' ? (
+                        <AlbumCard item={entry.item} key={entryKey(entry)} />
+                    ) : (
+                        <SongCard item={entry.item} key={entryKey(entry)} kind={kind} />
+                    ),
+                )}
+        </ul>
+    );
+};
 
 /**
- * A song field. Its suggestion is a list that holds every suggestion with where it comes from and
- * how sure it is, then Keep and Type my own. Type my own adds a box beside the list.
+ * Review cards: what each source suggests next to what the song has now; pick, type your own or
+ * keep. A filter shows one kind of change at a time, the songs of an album that get the same
+ * change share a card, and the cards come in as the list scrolls.
  */
-const FieldRow = ({ entry, field, onPick, pick }: FieldRowProps) => {
-    const { t } = useTranslation();
-    const optionMeta = useOptionMeta();
-    const byKey = new Map<string, CleanupOption>(
-        entry.options.map((option, index) => [`option:${index}`, option]),
-    );
-    const data = [
-        ...entry.options.map((option, index) => ({
-            label: formatValue(option.value, field),
-            value: `option:${index}`,
-        })),
-        { label: t('mubox.cleanup.keep'), value: 'keep' },
-        { label: t('mubox.cleanup.own'), value: 'own' },
-    ];
-
-    return (
-        <ChangeRow
-            current={formatValue(entry.current, field)}
-            field={field}
-            suggestion={
-                <>
-                    <div className={styles.pick}>
-                        <Select
-                            aria-label={fieldLabel(field)}
-                            data={data}
-                            onChange={(value) => value && onPick(pickOf(value, entry))}
-                            renderOption={({ option }) => {
-                                const source = byKey.get(option.value);
-                                return (
-                                    <div className={styles.optionLine}>
-                                        <span>{option.label}</span>
-                                        {source && (
-                                            <span className={styles.optionMeta}>
-                                                {optionMeta(source)}
-                                            </span>
-                                        )}
-                                    </div>
-                                );
-                            }}
-                            value={pickKey(pick)}
-                        />
-                    </div>
-                    {pick.kind === 'own' && (
-                        <TextInput
-                            aria-label={t('mubox.cleanup.ownPlaceholder')}
-                            className={styles.own}
-                            onChange={(event) =>
-                                onPick({ kind: 'own', value: event.currentTarget.value })
-                            }
-                            placeholder={t('mubox.cleanup.ownPlaceholder')}
-                            value={pick.value}
-                        />
-                    )}
-                </>
-            }
-        />
-    );
-};
-
-const CurrentThumb = ({ cover, videoId }: { cover: CleanupCover | null; videoId: string }) => {
-    const { t } = useTranslation();
-    const { failed, src } = useMuboxCoverSrc(videoId);
-    return (
-        <span className={styles.thumb}>
-            {cover && !failed && src ? (
-                <img alt="" src={src} />
-            ) : (
-                <Icon color="muted" icon="emptySongImage" size="2xl" />
-            )}
-            <span className={styles.thumbText}>
-                {cover?.width
-                    ? t('mubox.cleanup.cover.size', { height: cover.height, width: cover.width })
-                    : t('mubox.cleanup.cover.none')}
-            </span>
-        </span>
-    );
-};
-
-/** The cover, as a row like the others: the cover now, an arrow, the suggested one. */
-const CoverRow = ({ entry, videoId }: { entry: SongField; videoId: string }) => {
-    const { t } = useTranslation();
-    const optionMeta = useOptionMeta();
-    const option = entry.options[0];
-    const value = option?.value as null | { size?: number; url: string };
-    if (!option || !value?.url) return null;
-    const size = value.size
-        ? t('mubox.cleanup.cover.suggestedSize', { size: value.size })
-        : t('mubox.cleanup.cover.suggested');
-    return (
-        <ChangeRow
-            current={
-                <CurrentThumb cover={entry.current as CleanupCover | null} videoId={videoId} />
-            }
-            field="cover"
-            suggestion={
-                <span className={styles.thumb}>
-                    <img alt="" src={value.url} />
-                    <span className={styles.thumbText}>{size}</span>
-                    <span className={styles.optionMeta}>{optionMeta(option)}</span>
-                </span>
-            }
-        />
-    );
-};
-
-const NOTES = ['single', 'has genre', 'artist genre'] as const;
-
-/**
- * A song card, in three groups with the same space between them: the song (cover, title, artist
- * and why it waits), the changes (a row each: now, an arrow, the suggestion), and the buttons.
- */
-const SongCard = ({ item, preview }: { item: SongReviewItem; preview?: boolean }) => {
-    const { t } = useTranslation();
-    const { act, busy } = useActions(preview);
-    const all = item.data.fields;
-    const fields = Object.keys(all)
-        .filter((f) => f !== 'cover')
-        .sort(byOrder);
-    const [picks, setPicks] = useState<Record<string, Pick>>(() =>
-        Object.fromEntries(Object.keys(all).map((f) => [f, { index: 0, kind: 'option' } as Pick])),
-    );
-
-    const apply = () => {
-        const choice: ReviewChoice = {};
-        for (const [field, pick] of Object.entries(picks)) {
-            if (pick.kind === 'keep') choice[field] = { skip: true };
-            else if (pick.kind === 'own') choice[field] = { value: pick.value };
-            else choice[field] = { option: pick.index };
-        }
-        return act(() => acceptReview(item.id, choice));
-    };
-
-    const via = item.data.match?.via;
-    const notes = NOTES.filter((why) => Object.values(all).some((f) => f.why === why));
-
-    return (
-        <li className={styles.card}>
-            <section className={styles.group}>
-                <div className={styles.cardHead}>
-                    <MuboxCover videoId={item.video_id} />
-                    <div className={styles.headText}>
-                        <Text fw={500} truncate>
-                            {item.song.title || item.video_id}
-                        </Text>
-                        <Text isMuted size="sm" truncate>
-                            {[item.song.artist, item.song.album].filter(Boolean).join(' - ')}
-                        </Text>
-                    </div>
-                    {via && (
-                        <Badge variant="outline">
-                            {t(`mubox.cleanup.why.${via}`)} {item.data.match?.score}
-                        </Badge>
-                    )}
-                </div>
-                {notes.map((why) => (
-                    <Text isMuted key={why} size="sm">
-                        {t(`mubox.cleanup.whyNote.${why.replace(' ', '_')}`)}
-                    </Text>
-                ))}
-            </section>
-
-            <section className={styles.group}>
-                <ChangeTable>
-                    {all.cover && <CoverRow entry={all.cover} videoId={item.video_id} />}
-                    {fields.map((field) => (
-                        <FieldRow
-                            entry={all[field]}
-                            field={field}
-                            key={field}
-                            onPick={(pick) => setPicks((p) => ({ ...p, [field]: pick }))}
-                            pick={picks[field]}
-                        />
-                    ))}
-                </ChangeTable>
-            </section>
-
-            <div className={styles.actions}>
-                <Button
-                    disabled={busy}
-                    leftSection={<Icon icon="lock" />}
-                    onClick={() => act(() => rejectReview(item.id, true))}
-                    variant="subtle"
-                >
-                    {t('mubox.cleanup.neverTouch')}
-                </Button>
-                <Button
-                    disabled={busy}
-                    onClick={() => act(() => rejectReview(item.id))}
-                    variant="default"
-                >
-                    {t('mubox.cleanup.reject')}
-                </Button>
-                <Button loading={busy} onClick={apply} variant="filled">
-                    {t('mubox.cleanup.apply')}
-                </Button>
-            </div>
-        </li>
-    );
-};
-
-/** The album fields a new release brings beside its name: one value, or "differs per song". */
-const albumExtras = (values: AlbumReviewItem['data']['values'], mixed: string) => {
-    const out: Record<string, string> = {};
-    for (const perSong of Object.values(values ?? {})) {
-        for (const [field, value] of Object.entries(perSong)) {
-            if (field === 'album' || field === 'album_source') continue;
-            const text = formatValue(value, field);
-            out[field] = out[field] === undefined || out[field] === text ? text : mixed;
-        }
-    }
-    return out;
-};
-
-/** An album card, in the same three groups as a song card. */
-const AlbumCard = ({ item, preview }: { item: AlbumReviewItem; preview?: boolean }) => {
-    const { t } = useTranslation();
-    const { act, busy } = useActions(preview);
-    const { blocked, current, proposed, songs, split, values } = item.data;
-    const moving = Math.max(songs.length - blocked.length - split.length, 0);
-    const mixed = t('mubox.cleanup.card.mixed');
-    const extras = albumExtras(values, mixed);
-
-    return (
-        <li className={styles.card}>
-            <section className={styles.group}>
-                <div className={styles.cardHead}>
-                    <MuboxCover videoId={item.video_id} />
-                    <div className={styles.headText}>
-                        <Text fw={500}>
-                            {t('mubox.cleanup.album.title', { current: current ?? '', proposed })}
-                        </Text>
-                    </div>
-                    <Badge variant="outline">{item.data.score}</Badge>
-                </div>
-                {blocked.length > 0 && (
-                    <Text isMuted size="sm">
-                        {t('mubox.cleanup.album.blocked', {
-                            count: blocked.length,
-                            current: current ?? '',
-                        })}
-                    </Text>
-                )}
-                {split.length > 0 && (
-                    <Text isMuted size="sm">
-                        {t('mubox.cleanup.album.split', { count: split.length })}
-                    </Text>
-                )}
-                <Text isMuted size="sm">
-                    {t('mubox.cleanup.album.applyHelp')}
-                </Text>
-            </section>
-
-            <section className={styles.group}>
-                <ChangeTable>
-                    <ChangeRow
-                        current={current ?? t('mubox.cleanup.noValue')}
-                        field="album"
-                        suggestion={<span className={styles.newValue}>{proposed}</span>}
-                    />
-                    {Object.keys(extras)
-                        .sort(byOrder)
-                        .map((field) => (
-                            <ChangeRow
-                                current={mixed}
-                                field={field}
-                                key={field}
-                                suggestion={
-                                    <span className={styles.newValue}>{extras[field]}</span>
-                                }
-                            />
-                        ))}
-                    <ChangeRow
-                        current={t('mubox.cleanup.card.songs', { count: songs.length })}
-                        field="songs"
-                        label={t('mubox.cleanup.card.songsLabel')}
-                        suggestion={
-                            <span className={styles.newValue}>
-                                {t('mubox.cleanup.card.songs', { count: moving })}
-                            </span>
-                        }
-                    />
-                </ChangeTable>
-            </section>
-
-            <div className={styles.actions}>
-                <Button
-                    disabled={busy}
-                    onClick={() => act(() => acceptAlbumReview(item.id, 'keep'))}
-                    variant="default"
-                >
-                    {t('mubox.cleanup.album.keep')}
-                </Button>
-                {blocked.length > 0 && (
-                    <Button
-                        disabled={busy}
-                        leftSection={<Icon icon="lockOpen" />}
-                        onClick={() => act(() => acceptAlbumReview(item.id, 'unlock'))}
-                        variant="default"
-                    >
-                        {t('mubox.cleanup.album.unlock')}
-                    </Button>
-                )}
-                <Button
-                    loading={busy}
-                    onClick={() => act(() => acceptAlbumReview(item.id, 'apply'))}
-                    variant="filled"
-                >
-                    {t('mubox.cleanup.album.apply')}
-                </Button>
-            </div>
-        </li>
-    );
-};
-
-/** Sample cards with made-up songs, so every kind of card and field can be seen without a run. */
-const SampleCards = () => {
-    const { t } = useTranslation();
-    const [open, setOpen] = useState(false);
-    return (
-        <div className={styles.samples}>
-            <div>
-                <Button
-                    leftSection={<Icon icon={open ? 'arrowUpS' : 'arrowDownS'} />}
-                    onClick={() => setOpen((o) => !o)}
-                    size="compact-sm"
-                    variant="subtle"
-                >
-                    {open ? t('mubox.cleanup.card.samplesHide') : t('mubox.cleanup.card.samples')}
-                </Button>
-            </div>
-            {open && (
-                <>
-                    <Text isMuted size="sm">
-                        {t('mubox.cleanup.card.samplesNote')}
-                    </Text>
-                    <ul className={styles.cardList}>
-                        {SAMPLE_ITEMS.map((item) =>
-                            item.kind === 'album' ? (
-                                <AlbumCard item={item} key={item.id} preview />
-                            ) : (
-                                <SongCard item={item} key={item.id} preview />
-                            ),
-                        )}
-                    </ul>
-                </>
-            )}
-        </div>
-    );
-};
-
-/** Review cards: what each source suggests next to what the song has now; pick, type your own or keep. */
 export const ReviewSection = () => {
     const { t } = useTranslation();
     const query = useQuery(cleanupQueries.review());
-    const items = query.data?.items ?? [];
+    const { actions, hidden, settle } = useReviewActions(query.data?.items);
+    const [kind, setKind] = useState<ChangeKind | null>(null);
+    const [progress, setProgress] = useState<null | { done: number; total: number }>(null);
+
+    const items = useMemo(
+        () => withoutHidden(query.data?.items ?? [], hidden),
+        [query.data, hidden],
+    );
+    const counts = useMemo(() => countKinds(items), [items]);
+    const entries = useMemo(() => reviewEntries(items, kind), [items, kind]);
+
+    // a kind with no card left goes back to every card
+    useEffect(() => {
+        if (kind && !counts[kind]) setKind(null);
+    }, [counts, kind]);
+
+    const pickKind = (value: string) => {
+        setKind(value === 'all' ? null : (value as ChangeKind));
+    };
+
+    /** Every card the filter shows takes its first suggestion for the fields shown, one after another. */
+    const acceptShown = async () => {
+        const targets = items.filter((item) =>
+            item.kind === 'album' ? kind === 'albums' : visibleFields(item, kind).length > 0,
+        );
+        const total = targets.length;
+        let done = 0;
+        let failed = 0;
+        setProgress({ done, total });
+        await Promise.all(
+            targets.map(async (item) => {
+                const ok =
+                    item.kind === 'album'
+                        ? await settle(item.id, null, () => acceptAlbumReview(item.id, 'apply'))
+                        : await settle(item.id, visibleFields(item, kind), () =>
+                              acceptReview(item.id, undefined, visibleFields(item, kind)),
+                          );
+                done += 1;
+                if (!ok) failed += 1;
+                setProgress({ done, total });
+            }),
+        );
+        setProgress(null);
+        toast.info({
+            message: failed
+                ? t('mubox.cleanup.filter.failed', { count: failed, total })
+                : t('mubox.cleanup.filter.done', { count: total }),
+        });
+    };
 
     if (query.isLoading) return <Spinner container />;
     if (query.isError) {
@@ -539,26 +231,46 @@ export const ReviewSection = () => {
             />
         );
     }
+
+    const kinds = KINDS.filter((k) => counts[k]);
     return (
-        <div className={styles.page}>
-            {items.length === 0 ? (
-                <MuboxStateMessage
-                    description={t('mubox.cleanup.empty.reviewHelp')}
-                    icon="success"
-                    title={t('mubox.cleanup.empty.review')}
-                />
-            ) : (
-                <ul className={styles.cardList}>
-                    {items.map((item) =>
-                        item.kind === 'album' ? (
-                            <AlbumCard item={item} key={item.id} />
-                        ) : (
-                            <SongCard item={item} key={item.id} />
-                        ),
-                    )}
-                </ul>
-            )}
-            <SampleCards />
-        </div>
+        <ReviewContext.Provider value={actions}>
+            <div className={styles.page}>
+                {kinds.length > 0 && (
+                    <div className={styles.filterBar}>
+                        <SegmentedControl
+                            data={[
+                                {
+                                    label: `${t('mubox.cleanup.filter.all')} (${items.length})`,
+                                    value: 'all',
+                                },
+                                ...kinds.map((k) => ({
+                                    label: `${t(`mubox.cleanup.filter.${k}`)} (${counts[k]})`,
+                                    value: k,
+                                })),
+                            ]}
+                            onChange={pickKind}
+                            size="md"
+                            value={kind ?? 'all'}
+                        />
+                        {kind && (
+                            <Button disabled={!!progress} onClick={acceptShown} variant="filled">
+                                {t('mubox.cleanup.filter.acceptShown')}
+                            </Button>
+                        )}
+                    </div>
+                )}
+                {progress && <RunProgress done={progress.done} total={progress.total} />}
+                {entries.length === 0 ? (
+                    <MuboxStateMessage
+                        description={t('mubox.cleanup.empty.reviewHelp')}
+                        icon="success"
+                        title={t('mubox.cleanup.empty.review')}
+                    />
+                ) : (
+                    <CardList entries={entries} kind={kind} />
+                )}
+            </div>
+        </ReviewContext.Provider>
     );
 };
