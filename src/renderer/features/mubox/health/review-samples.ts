@@ -1,4 +1,8 @@
-import type { CleanupOption, SongReviewItem } from '/@/renderer/features/mubox/api/cleanup-api';
+import type {
+    AlbumReviewItem,
+    CleanupOption,
+    SongReviewItem,
+} from '/@/renderer/features/mubox/api/cleanup-api';
 
 /**
  * Made-up songs for Library Health's "Show sample cards": two albums whose songs share changes, so
@@ -150,6 +154,45 @@ const bokuraMada = song(
     SMILE,
 );
 
+// --- songs on their own, so the filter has a card for every kind of change ---------------------------
+
+const yoruNiKakeru = song(
+    -8,
+    { album: null, artist: 'Yoasobi', title: 'Yoru ni Kakeru ' },
+    {
+        artist: {
+            current: 'Yoasobi',
+            options: [option('YOASOBI', 'musicbrainz', 88)],
+            why: 'score',
+        },
+        // a space at the end: the change can't be seen, so it counts as an invisible fix
+        title: {
+            current: 'Yoru ni Kakeru ',
+            options: [option('Yoru ni Kakeru', 'musicbrainz', 88)],
+            why: 'score',
+        },
+    },
+    'THE BOOK',
+);
+
+const firstLove = song(
+    -9,
+    { album: 'First Love', artist: 'Hikaru Utada', title: 'First Love' },
+    {
+        album_source: {
+            current: 'title',
+            options: [option('album', 'musicbrainz', 84)],
+            why: 'score',
+        },
+        mb_trackid: {
+            current: null,
+            options: [option('2f7a1c3e-0b5d-4d7e-9c3a-5e1b8f4a6d21', 'musicbrainz', 84)],
+            why: 'score',
+        },
+    },
+    'First Love',
+);
+
 export const SAMPLE_ITEMS: SongReviewItem[] = [
     lemon,
     kanden,
@@ -158,4 +201,29 @@ export const SAMPLE_ITEMS: SongReviewItem[] = [
     kaikaiKitan,
     lastDance,
     bokuraMada,
+    yoruNiKakeru,
+    firstLove,
 ];
+
+/** An album card: a folder whose songs move to the real album together. */
+export const SAMPLE_ALBUM: AlbumReviewItem = {
+    created: 0,
+    data: {
+        blocked: [],
+        current: 'Gunjou',
+        folder: 'YOASOBI',
+        proposed: 'THE BOOK',
+        score: 82,
+        songs: ['Gunjou', 'Yasashii Suisei', 'Kaibutsu'],
+        split: ['Kaibutsu'],
+        values: {
+            'sample-21': { album: 'THE BOOK', date: '2021-01-06' },
+            'sample-22': { album: 'THE BOOK', date: '2021-01-06' },
+        },
+    },
+    id: -10,
+    kind: 'album',
+    run_id: null,
+    song: { album: 'Gunjou', artist: 'YOASOBI', title: 'Gunjou' },
+    video_id: 'sample-21',
+};
