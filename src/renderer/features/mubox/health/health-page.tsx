@@ -28,7 +28,6 @@ import { useMuboxAccess } from '/@/renderer/features/mubox/hooks/use-mubox-acces
 import { Button } from '/@/shared/components/button/button';
 import { Icon } from '/@/shared/components/icon/icon';
 import { SegmentedControl } from '/@/shared/components/segmented-control/segmented-control';
-import { Text } from '/@/shared/components/text/text';
 import { toast } from '/@/shared/components/toast/toast';
 
 /** While a run adds cards, the review list (the largest) is read again at most this often. */
@@ -53,9 +52,11 @@ export const HealthPage = () => {
     const status = summary.data?.status;
     const run = status?.run;
     const running = !!status?.running;
+    const sources = summary.data?.sources;
 
     // when a run ends, everything on the page may have changed, and a toast says how it went (also for a
-    // run started here that ended before the page saw it running)
+    // run started here that ended before the page saw it running), with one more for each source that did
+    // not answer and was skipped
     const wasRunning = useRef(running);
     const startedHere = useRef<null | string>(null);
     useEffect(() => {
@@ -65,10 +66,17 @@ export const HealthPage = () => {
             const { failed, text } = describeRun(run);
             if (failed) toast.error({ message: text });
             else toast.success({ message: text });
+            for (const [name, source] of Object.entries(sources ?? {})) {
+                if (source.paused) {
+                    toast.info({
+                        message: t('mubox.cleanup.sourcePaused', { source: sourceLabel(name) }),
+                    });
+                }
+            }
             startedHere.current = null;
         }
         wasRunning.current = running;
-    }, [running, run, invalidate]);
+    }, [running, run, invalidate, sources, t]);
 
     const act = async (task: () => Promise<unknown>, done?: string) => {
         setBusy(true);
@@ -133,10 +141,6 @@ export const HealthPage = () => {
         return () => clearTimeout(timer);
     }, [countsKey, queryClient, running]);
 
-    const paused = Object.entries(summary.data?.sources ?? {})
-        .filter(([, s]) => s.paused)
-        .map(([name]) => sourceLabel(name));
-
     const counts: Record<Section, number | undefined> = {
         artists: summary.data?.artists,
         duplicates: summary.data?.duplicates,
@@ -179,11 +183,6 @@ export const HealthPage = () => {
                             total={run.total}
                         />
                     )}
-                    {paused.map((name) => (
-                        <Text isMuted key={name} px="md" py="xs" size="sm">
-                            {t('mubox.cleanup.sourcePaused', { source: name })}
-                        </Text>
-                    ))}
                 </>
             }
             headerActions={
