@@ -30,14 +30,11 @@ import {
     ReviewEntry,
     visibleFields,
 } from '/@/renderer/features/mubox/health/review-kinds';
-import { SAMPLE_ITEMS } from '/@/renderer/features/mubox/health/review-samples';
 import { RunProgress } from '/@/renderer/features/mubox/health/run-progress';
 import { useVisibleCards } from '/@/renderer/features/mubox/health/use-visible-cards';
 import { Button } from '/@/shared/components/button/button';
-import { Icon } from '/@/shared/components/icon/icon';
 import { SegmentedControl } from '/@/shared/components/segmented-control/segmented-control';
 import { Spinner } from '/@/shared/components/spinner/spinner';
-import { Text } from '/@/shared/components/text/text';
 import { toast } from '/@/shared/components/toast/toast';
 
 type Hidden = Record<number, string[] | true>;
@@ -136,7 +133,7 @@ const useReviewActions = (items: ReviewItem[] | undefined) => {
     return { actions, hidden, settle };
 };
 
-const entryKey = (entry: ReviewEntry) =>
+export const entryKey = (entry: ReviewEntry) =>
     entry.type === 'group'
         ? `group-${entry.group.items[0].id}`
         : `${entry.item.kind}-${entry.item.id}`;
@@ -163,50 +160,6 @@ const CardList = ({ entries, kind }: { entries: ReviewEntry[]; kind: ChangeKind 
                     ),
                 )}
         </ul>
-    );
-};
-
-/** The sample songs as the list groups them: one card per album, with each song's own rows. */
-const SAMPLE_ENTRIES = reviewEntries(SAMPLE_ITEMS, null);
-
-/** Sample album group cards with made-up songs, so grouping can be seen without a run. */
-const SampleCards = () => {
-    const { t } = useTranslation();
-    const [open, setOpen] = useState(false);
-    return (
-        <div className={styles.samples}>
-            <div>
-                <Button
-                    leftSection={<Icon icon={open ? 'arrowUpS' : 'arrowDownS'} />}
-                    onClick={() => setOpen((o) => !o)}
-                    size="compact-sm"
-                    variant="subtle"
-                >
-                    {open ? t('mubox.cleanup.card.samplesHide') : t('mubox.cleanup.card.samples')}
-                </Button>
-            </div>
-            {open && (
-                <>
-                    <Text isMuted size="sm">
-                        {t('mubox.cleanup.card.samplesNote')}
-                    </Text>
-                    <ul className={styles.cardList}>
-                        {SAMPLE_ENTRIES.map((entry) =>
-                            entry.type === 'group' ? (
-                                <AlbumGroupCard
-                                    group={entry.group}
-                                    key={entryKey(entry)}
-                                    kind={null}
-                                    preview
-                                />
-                            ) : entry.item.kind === 'song' ? (
-                                <SongCard item={entry.item} key={entryKey(entry)} preview />
-                            ) : null,
-                        )}
-                    </ul>
-                </>
-            )}
-        </div>
     );
 };
 
@@ -317,7 +270,6 @@ export const ReviewSection = () => {
                 ) : (
                     <CardList entries={entries} kind={kind} />
                 )}
-                <SampleCards />
             </div>
         </ReviewContext.Provider>
     );

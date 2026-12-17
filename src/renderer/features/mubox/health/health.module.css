@@ -16,6 +16,11 @@
     border-bottom: 1px solid var(--theme-colors-border);
 }
 
+/* at the right end of the bar, after the tabs */
+.bar-end {
+    margin-left: auto;
+}
+
 .progress {
     display: flex;
     flex-direction: column;
@@ -354,4 +359,43 @@
     .long-arrow {
         transform: rotate(90deg);
     }
+}
+
+/* a song name that opens the song in the library: a button that reads like the text it replaces */
+.song-link {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    background: none;
+    border: none;
+
+    &:hover {
+        text-decoration: underline;
+    }
+
+    &:focus-visible {
+        outline: 1px solid var(--theme-colors-primary-filled);
+        outline-offset: 2px;
+    }
+
+    & > span {
+        display: block;
+    }
+
+    &[aria-busy='true'] {
+        cursor: progress;
+    }
+}
+
+/* how the last run ended, under the tabs: an icon and one line, the spacing of the lines beside it */
+.last-run {
+    display: flex;
+    gap: var(--theme-spacing-sm);
+    align-items: center;
+    padding: var(--theme-spacing-xs) var(--theme-spacing-md);
 }

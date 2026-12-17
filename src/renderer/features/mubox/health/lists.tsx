@@ -9,10 +9,14 @@ import styles from './health.module.css';
 
 import {
     CleanupCover,
+    CleanupLock,
     cleanupQueries,
+    DuplicateGroup,
     HistoryChange,
     HistoryRun,
+    MissingItem,
     removeCleanupLock,
+    setNotDuplicate,
     undoCleanup,
     UndoResult,
     useInvalidateCleanup,
@@ -35,6 +39,7 @@ import {
     invisibleChange,
     sourceLabel,
 } from '/@/renderer/features/mubox/health/format';
+import { SongLink } from '/@/renderer/features/mubox/health/song-link';
 import { Accordion } from '/@/shared/components/accordion/accordion';
 import { Badge } from '/@/shared/components/badge/badge';
 import { Button } from '/@/shared/components/button/button';
@@ -45,6 +50,8 @@ import { Spinner } from '/@/shared/components/spinner/spinner';
 import { Stack } from '/@/shared/components/stack/stack';
 import { Text } from '/@/shared/components/text/text';
 import { toast } from '/@/shared/components/toast/toast';
+
+type QueryState = { error: unknown; isError: boolean; isLoading: boolean };
 
 /** Loading, error and empty states, the same on every list. */
 const ListState = ({
@@ -58,7 +65,7 @@ const ListState = ({
     empty: boolean;
     emptyIcon?: 'lockOpen' | 'success';
     emptyTitle: string;
-    query: { error: unknown; isError: boolean; isLoading: boolean };
+    query: QueryState;
 }) => {
     const { t } = useTranslation();
     if (query.isLoading) return <Spinner container />;
@@ -77,11 +84,15 @@ const ListState = ({
 
 const SongLine = ({
     after,
+    names,
+    preview,
     sub,
     title,
     videoId,
 }: {
     after?: ReactNode;
+    names?: (null | string)[];
+    preview?: boolean;
     sub?: ReactNode;
     title: null | string;
     videoId: string;
@@ -89,12 +100,19 @@ const SongLine = ({
     <li className={styles.row}>
         <MuboxCover videoId={videoId} />
         <div style={{ minWidth: 0 }}>
-            <div className={listStyles.titleText}>{title || videoId}</div>
+            <SongLink names={names} preview={preview} title={title || videoId} videoId={videoId}>
+                <span className={listStyles.titleText}>{title || videoId}</span>
+            </SongLink>
             {sub && <div className={listStyles.sub}>{sub}</div>}
         </div>
         <div className={listStyles.badges}>{after}</div>
     </li>
 );
+
+/** What a list shows instead of its query while it shows sample cards. */
+const SAMPLE_QUERY = { error: null, isError: false, isLoading: false };
+
+const sampleAction = () => toast.info({ message: i18n.t('mubox.cleanup.card.sampleAction') });
 
 // --- duplicates ------------------------------------------------------------------------------------------------------
 
@@ -103,91 +121,140 @@ const formatLength = (seconds: null | number) =>
         ? `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`
         : '';
 
-export const DuplicatesSection = () => {
+/** One group of copies: its songs, best first, then Not a duplicate and Move the others to trash. */
+const DuplicateCard = ({ group, preview }: { group: DuplicateGroup; preview?: boolean }) => {
     const { t } = useTranslation();
-    const query = useQuery(cleanupQueries.duplicates());
     const invalidate = useInvalidateCleanup();
-    const groups = query.data?.groups ?? [];
+    const [busy, setBusy] = useState(false);
+    const ids = group.songs.map((s) => s.video_id);
+    const others = group.songs
+        .filter((s) => s.video_id !== group.keep && !s.locked)
+        .map((s) => s.video_id);
+
+    const notDuplicate = async () => {
+        if (preview) {
+            sampleAction();
+            return;
+        }
+        setBusy(true);
+        try {
+            await setNotDuplicate(ids);
+            toast.success({ message: t('mubox.cleanup.duplicates.notDuplicateDone') });
+            invalidate();
+        } catch (error) {
+            toast.error({ message: getMuboxErrorMessage(error) });
+        } finally {
+            setBusy(false);
+        }
+    };
 
     return (
-        <ListState
-            empty={groups.length === 0}
-            emptyTitle="mubox.cleanup.duplicates.empty"
-            query={query}
-        >
-            <div className={styles.page}>
-                {groups.map((group) => {
-                    const others = group.songs
-                        .filter((s) => s.video_id !== group.keep && !s.locked)
-                        .map((s) => s.video_id);
-                    return (
-                        <div
-                            className={styles.card}
-                            key={group.songs.map((s) => s.video_id).join()}
-                        >
-                            <Text isMuted size="sm">
-                                {t(`mubox.cleanup.duplicates.${group.kind}`)}
-                            </Text>
-                            <ul className={listStyles.list}>
-                                {group.songs.map((song) => (
-                                    <SongLine
-                                        after={
-                                            <>
-                                                {song.video_id === group.keep && (
-                                                    <Badge>
-                                                        {t('mubox.cleanup.duplicates.best')}
-                                                    </Badge>
-                                                )}
-                                                {song.locked && <Icon color="muted" icon="lock" />}
-                                            </>
-                                        }
-                                        key={song.video_id}
-                                        sub={[
-                                            song.artist,
-                                            song.album,
-                                            song.codec,
-                                            song.bitrate ? `${song.bitrate} kbps` : null,
-                                            formatLength(song.duration),
-                                        ]
-                                            .filter(Boolean)
-                                            .join(' - ')}
-                                        title={song.title}
-                                        videoId={song.video_id}
-                                    />
-                                ))}
-                            </ul>
-                            {others.length > 0 && (
-                                <div className={styles.actions}>
-                                    <Button
-                                        leftSection={<Icon icon="delete" />}
-                                        onClick={() =>
-                                            openBatchDialog({
-                                                actionKey: 'delete',
-                                                onDone: invalidate,
-                                                selectedIds: others,
-                                            })
-                                        }
-                                        variant="default"
-                                    >
-                                        {t('mubox.cleanup.duplicates.trashOthers')}
-                                    </Button>
-                                </div>
-                            )}
-                        </div>
-                    );
-                })}
+        <div className={styles.card}>
+            <Text isMuted size="sm">
+                {t(`mubox.cleanup.duplicates.${group.kind}`)}
+            </Text>
+            <ul className={listStyles.list}>
+                {group.songs.map((song) => (
+                    <SongLine
+                        after={
+                            <>
+                                {song.video_id === group.keep && (
+                                    <Badge>{t('mubox.cleanup.duplicates.best')}</Badge>
+                                )}
+                                {song.locked && <Icon color="muted" icon="lock" />}
+                            </>
+                        }
+                        key={song.video_id}
+                        preview={preview}
+                        sub={[
+                            song.artist,
+                            song.album,
+                            song.codec,
+                            song.bitrate ? `${song.bitrate} kbps` : null,
+                            formatLength(song.duration),
+                        ]
+                            .filter(Boolean)
+                            .join(' - ')}
+                        title={song.title}
+                        videoId={song.video_id}
+                    />
+                ))}
+            </ul>
+            <div className={styles.actions}>
+                <Button
+                    disabled={busy}
+                    onClick={notDuplicate}
+                    tooltip={{ label: t('mubox.cleanup.duplicates.notDuplicateHelp') }}
+                    variant="default"
+                >
+                    {t('mubox.cleanup.duplicates.notDuplicate')}
+                </Button>
+                {others.length > 0 && (
+                    <Button
+                        disabled={busy}
+                        leftSection={<Icon icon="delete" />}
+                        onClick={() =>
+                            preview
+                                ? sampleAction()
+                                : openBatchDialog({
+                                      actionKey: 'delete',
+                                      onDone: invalidate,
+                                      selectedIds: others,
+                                  })
+                        }
+                        variant="default"
+                    >
+                        {t('mubox.cleanup.duplicates.trashOthers')}
+                    </Button>
+                )}
             </div>
-        </ListState>
+        </div>
     );
+};
+
+export const DuplicateList = ({
+    groups,
+    preview,
+    query = SAMPLE_QUERY,
+}: {
+    groups: DuplicateGroup[];
+    preview?: boolean;
+    query?: QueryState;
+}) => (
+    <ListState
+        empty={groups.length === 0}
+        emptyTitle="mubox.cleanup.duplicates.empty"
+        query={query}
+    >
+        <div className={styles.page}>
+            {groups.map((group) => (
+                <DuplicateCard
+                    group={group}
+                    key={group.songs.map((s) => s.video_id).join()}
+                    preview={preview}
+                />
+            ))}
+        </div>
+    </ListState>
+);
+
+export const DuplicatesSection = () => {
+    const query = useQuery(cleanupQueries.duplicates());
+    return <DuplicateList groups={query.data?.groups ?? []} query={query} />;
 };
 
 // --- missing info ----------------------------------------------------------------------------------------------------
 
-export const MissingSection = () => {
+export const MissingList = ({
+    items,
+    preview,
+    query = SAMPLE_QUERY,
+}: {
+    items: MissingItem[];
+    preview?: boolean;
+    query?: QueryState;
+}) => {
     const { t } = useTranslation();
-    const query = useQuery(cleanupQueries.missing());
-    const items = query.data?.items ?? [];
-
     return (
         <ListState
             empty={items.length === 0}
@@ -204,6 +271,7 @@ export const MissingSection = () => {
                                 </Badge>
                             ))}
                             key={item.video_id}
+                            preview={preview}
                             sub={[item.artist, item.album].filter(Boolean).join(' - ')}
                             title={item.title}
                             videoId={item.video_id}
@@ -213,6 +281,11 @@ export const MissingSection = () => {
             </div>
         </ListState>
     );
+};
+
+export const MissingSection = () => {
+    const query = useQuery(cleanupQueries.missing());
+    return <MissingList items={query.data?.items ?? []} query={query} />;
 };
 
 // --- history and undo ------------------------------------------------------------------------------------------------
@@ -392,12 +465,13 @@ const confirmUndo = (message: string, onConfirm: () => Promise<void>) => {
 interface HistorySongCardProps {
     busy: boolean;
     onUndo: (target: UndoTarget, message: string) => void;
+    preview?: boolean;
     runId: string;
     song: HistoryRun['songs'][number];
 }
 
 /** A song of a run: what changed on it, each with Undo, and Undo this song in its head. */
-const HistorySongCard = ({ busy, onUndo, runId, song }: HistorySongCardProps) => {
+const HistorySongCard = ({ busy, onUndo, preview, runId, song }: HistorySongCardProps) => {
     const { t } = useTranslation();
     const [open, setOpen] = useState(false);
     return (
@@ -405,9 +479,19 @@ const HistorySongCard = ({ busy, onUndo, runId, song }: HistorySongCardProps) =>
             <div className={styles.cardHead}>
                 <MuboxCover videoId={song.video_id} />
                 <div style={{ minWidth: 0 }}>
-                    <Text fw={500} truncate>
-                        {song.title || song.video_id}
-                    </Text>
+                    <SongLink
+                        names={song.changes
+                            .filter((c) => c.field === 'title')
+                            .flatMap((c) => [c.new, c.old])
+                            .map((value) => (typeof value === 'string' ? value : null))}
+                        preview={preview}
+                        title={song.title || song.video_id}
+                        videoId={song.video_id}
+                    >
+                        <Text component="span" fw={500} truncate>
+                            {song.title || song.video_id}
+                        </Text>
+                    </SongLink>
                     <Text isMuted size="sm" truncate>
                         {song.artist}
                     </Text>
@@ -470,7 +554,7 @@ const HistorySongCard = ({ busy, onUndo, runId, song }: HistorySongCardProps) =>
     );
 };
 
-const RunItem = ({ run }: { run: HistoryRun }) => {
+const RunItem = ({ preview, run }: { preview?: boolean; run: HistoryRun }) => {
     const { t } = useTranslation();
     const invalidate = useInvalidateCleanup();
     const [busy, setBusy] = useState(false);
@@ -492,7 +576,7 @@ const RunItem = ({ run }: { run: HistoryRun }) => {
     };
 
     const undo = (target: UndoTarget, message: string) =>
-        confirmUndo(message, () => runUndo(target));
+        preview ? sampleAction() : confirmUndo(message, () => runUndo(target));
 
     return (
         <Accordion.Item value={run.id}>
@@ -528,6 +612,7 @@ const RunItem = ({ run }: { run: HistoryRun }) => {
                             busy={busy}
                             key={song.video_id}
                             onUndo={undo}
+                            preview={preview}
                             runId={run.id}
                             song={song}
                         />
@@ -538,16 +623,26 @@ const RunItem = ({ run }: { run: HistoryRun }) => {
     );
 };
 
-export const HistorySection = () => {
-    const query = useQuery(cleanupQueries.history());
-    const runs = (query.data?.runs ?? []).filter((run) => run.songs.length > 0);
-
+export const HistoryList = ({
+    preview,
+    query = SAMPLE_QUERY,
+    runs,
+}: {
+    preview?: boolean;
+    query?: QueryState;
+    runs: HistoryRun[];
+}) => {
+    const shown = runs.filter((run) => run.songs.length > 0);
     return (
-        <ListState empty={runs.length === 0} emptyTitle="mubox.cleanup.history.empty" query={query}>
+        <ListState
+            empty={shown.length === 0}
+            emptyTitle="mubox.cleanup.history.empty"
+            query={query}
+        >
             <div className={styles.page}>
-                <Accordion defaultValue={runs[0]?.id}>
-                    {runs.map((run) => (
-                        <RunItem key={run.id} run={run} />
+                <Accordion defaultValue={shown[0]?.id}>
+                    {shown.map((run) => (
+                        <RunItem key={run.id} preview={preview} run={run} />
                     ))}
                 </Accordion>
             </div>
@@ -555,16 +650,32 @@ export const HistorySection = () => {
     );
 };
 
+export const HistorySection = () => {
+    const query = useQuery(cleanupQueries.history());
+    return <HistoryList query={query} runs={query.data?.runs ?? []} />;
+};
+
 // --- locks -----------------------------------------------------------------------------------------------------------
 
-export const LockedSection = () => {
+export const LockList = ({
+    locks: all,
+    preview,
+    query = SAMPLE_QUERY,
+}: {
+    locks: CleanupLock[];
+    preview?: boolean;
+    query?: QueryState;
+}) => {
     const { t } = useTranslation();
-    const query = useQuery(cleanupQueries.locks());
     const invalidate = useInvalidateCleanup();
     const [scope, setScope] = useState('all');
-    const locks = (query.data?.locks ?? []).filter((l) => scope === 'all' || l.scope === scope);
+    const locks = all.filter((l) => scope === 'all' || l.scope === scope);
 
     const unlock = async (id: number) => {
+        if (preview) {
+            sampleAction();
+            return;
+        }
         try {
             await removeCleanupLock(id);
             toast.success({ message: t('mubox.cleanup.locks.unlocked') });
@@ -597,10 +708,10 @@ export const LockedSection = () => {
             >
                 <ul className={listStyles.list}>
                     {locks.map((lock) => {
-                        const name =
-                            lock.scope === 'album' || lock.scope === 'artist'
-                                ? lock.display || lock.name
-                                : lock.song?.title || lock.video_id;
+                        const song = lock.scope === 'song' || lock.scope === 'field';
+                        const name = song
+                            ? lock.song?.title || lock.video_id
+                            : lock.display || lock.name;
                         const sub = [
                             t(`mubox.cleanup.locks.scope.${lock.scope}`) +
                                 (lock.field ? `: ${fieldLabel(lock.field)}` : ''),
@@ -621,7 +732,17 @@ export const LockedSection = () => {
                                     />
                                 )}
                                 <div style={{ minWidth: 0 }}>
-                                    <div className={listStyles.titleText}>{name}</div>
+                                    {song && lock.video_id ? (
+                                        <SongLink
+                                            preview={preview}
+                                            title={name || lock.video_id}
+                                            videoId={lock.video_id}
+                                        >
+                                            <span className={listStyles.titleText}>{name}</span>
+                                        </SongLink>
+                                    ) : (
+                                        <div className={listStyles.titleText}>{name}</div>
+                                    )}
                                     <div className={listStyles.sub}>{sub}</div>
                                 </div>
                                 <Button
@@ -639,4 +760,9 @@ export const LockedSection = () => {
             </ListState>
         </div>
     );
+};
+
+export const LockedSection = () => {
+    const query = useQuery(cleanupQueries.locks());
+    return <LockList locks={query.data?.locks ?? []} query={query} />;
 };

@@ -180,7 +180,7 @@ export const muboxEn = {
             samples: 'Show sample cards',
             samplesHide: 'Hide sample cards',
             samplesNote:
-                "Made-up songs from two albums, grouped the way real ones are: what the album shares on top, each song's own changes below. Their buttons change nothing.",
+                'Sample cards: made-up songs, artists and runs, so you can see how each tab looks without a cleanup run. Their buttons change nothing.',
             score: '{{score}}%',
             songs_one: '{{count}} song',
             songs_other: '{{count}} songs',
@@ -210,6 +210,10 @@ export const muboxEn = {
             best: 'Best copy',
             copies: 'Same recording',
             empty: 'No duplicates found.',
+            notDuplicate: 'Not a duplicate',
+            notDuplicateDone: 'These songs won’t be listed as duplicates again.',
+            notDuplicateHelp:
+                'Keeps all of them and stops listing them together. If another copy comes in later, they show up again.',
             possible: 'Maybe the same song (one says remaster)',
             trashOthers: 'Move the others to trash...',
         },
@@ -294,6 +298,14 @@ export const muboxEn = {
             undoSong: 'Undo this song',
         },
         keep: 'Keep',
+        lastRun: {
+            done: 'Last run finished {{date}}. Songs checked: {{done}}, changes made: {{applied}}, new cards to review: {{reviewed}}.',
+            errors: '{{errors}} could not be checked and will be tried again.',
+            failed: 'Last run stopped with an error ({{date}}): {{error}}. The next run carries on.',
+            failedNoDetail: 'Last run stopped with an error ({{date}}). The next run carries on.',
+            nothing: 'Last run finished {{date}}. There were no new or changed songs to check.',
+            stopped: 'Last run was stopped at {{done}} / {{total}}. Run now carries on from there.',
+        },
         locks: {
             empty: 'Nothing is locked.',
             reason: {
@@ -333,8 +345,8 @@ export const muboxEn = {
         runAll: 'Check every song again',
         runAllHelp:
             'Looks at every song again, also the ones already checked, so they get what the cleanup does now.',
-        runFailed: 'The last run stopped with an error. The next run carries on.',
         runStarted: 'Cleanup started. You can keep listening.',
+        runStarting: 'Getting ready',
         searchFor: 'Search for {{name}}',
         searchOtherNames: 'Also known as',
         sections: {
@@ -393,6 +405,11 @@ export const muboxEn = {
             sourcesDescription:
                 'Where the cleanup looks. QQ Music and NetEase help with Chinese songs but are unofficial.',
             title: 'Library cleanup',
+        },
+        song: {
+            notInLibrary:
+                '“{{title}}” isn’t in your library yet. Navidrome may still be adding it, so try again in a moment.',
+            open: 'Open “{{title}}” in your library',
         },
         sourceNames: {
             acoustid: 'AcoustID',

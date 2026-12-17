@@ -397,8 +397,9 @@ export const useInvalidateCleanup = () => {
 };
 
 /** `all`: look at every song again, also the ones already checked. */
+/** The run that started (or carries on). */
 export const startCleanupRun = (all = false) =>
-    muboxFetch<unknown>(all ? '/cleanup/run?all=true' : '/cleanup/run', { method: 'POST' });
+    muboxFetch<CleanupRun>(all ? '/cleanup/run?all=true' : '/cleanup/run', { method: 'POST' });
 
 export const checkArtists = () => muboxFetch('/cleanup/artists/check', { method: 'POST' });
 
@@ -412,6 +413,13 @@ export const keepArtist = (id: string) => muboxFetch(artistPath(id, 'keep'), { m
 
 export const undoArtist = (id: string) =>
     muboxFetch<ArtistCheckItem>(artistPath(id, 'undo'), { method: 'POST' });
+
+/** "Not a duplicate": these songs stop being listed together (undo lists them again). */
+export const setNotDuplicate = (videoIds: string[], undo = false) =>
+    muboxFetch<{ ok: boolean }>('/cleanup/duplicates/not-duplicate', {
+        body: { undo, video_ids: videoIds },
+        method: 'POST',
+    });
 
 export const stopCleanupRun = () =>
     muboxFetch<{ stopping: boolean }>('/cleanup/stop', { method: 'POST' });

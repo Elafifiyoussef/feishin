@@ -37,6 +37,7 @@ import {
     ChangeKind,
     visibleFields,
 } from '/@/renderer/features/mubox/health/review-kinds';
+import { SongLink } from '/@/renderer/features/mubox/health/song-link';
 import { Badge } from '/@/shared/components/badge/badge';
 import { Button } from '/@/shared/components/button/button';
 import { Icon } from '/@/shared/components/icon/icon';
@@ -478,9 +479,18 @@ export const SongCard = memo(({ exclude, item, kind = null, preview }: SongCardP
                 <div className={styles.cardHead}>
                     <MuboxCover videoId={item.video_id} />
                     <div className={styles.headText}>
-                        <Text fw={500} truncate>
-                            {item.song.title || item.video_id}
-                        </Text>
+                        <SongLink
+                            names={(item.data.fields.title?.options ?? []).map((o) =>
+                                typeof o.value === 'string' ? o.value : null,
+                            )}
+                            preview={preview}
+                            title={item.song.title || item.video_id}
+                            videoId={item.video_id}
+                        >
+                            <Text component="span" fw={500} truncate>
+                                {item.song.title || item.video_id}
+                            </Text>
+                        </SongLink>
                         <Text isMuted size="sm" truncate>
                             {[item.song.artist, item.song.album].filter(Boolean).join(' - ')}
                         </Text>

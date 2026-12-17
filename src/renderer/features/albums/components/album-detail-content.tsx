@@ -18,9 +18,10 @@ import { useItemListColumnResize } from '/@/renderer/components/item-list/helper
 import { SONG_TABLE_COLUMNS } from '/@/renderer/components/item-list/item-table-list/default-columns';
 import { ItemTableList } from '/@/renderer/components/item-list/item-table-list/item-table-list';
 import { ItemTableListColumn } from '/@/renderer/components/item-list/item-table-list/item-table-list-column';
-import { ItemControls } from '/@/renderer/components/item-list/types';
+import { ItemControls, ItemListHandle } from '/@/renderer/components/item-list/types';
 import { albumQueries } from '/@/renderer/features/albums/api/album-api';
 import { AlbumInfiniteCarousel } from '/@/renderer/features/albums/components/album-infinite-carousel';
+import { useHighlightSong } from '/@/renderer/features/mubox/hooks/use-highlight-song';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import {
     ListConfigMenu,
@@ -777,6 +778,10 @@ const AlbumDetailSongsTable = ({ songs }: AlbumDetailSongsTableProps) => {
         );
     }, [songs, debouncedSearchTerm, sortBy, sortOrder]);
 
+    // mubox: a song opened from the Downloader is selected and shown
+    const listRef = useRef<ItemListHandle>(null);
+    useHighlightSong(listRef, filteredSongs);
+
     const { handleColumnReordered } = useItemListColumnReorder({
         itemListKey: ItemListKey.ALBUM_DETAIL,
     });
@@ -976,6 +981,7 @@ const AlbumDetailSongsTable = ({ songs }: AlbumDetailSongsTableProps) => {
                 onColumnReordered={handleColumnReordered}
                 onColumnResized={handleColumnResized}
                 overrideControls={overrideControls}
+                ref={listRef}
                 size={tableConfig.size}
             />
         </Stack>
