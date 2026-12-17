@@ -8,15 +8,18 @@ import listStyles from '../library/library.module.css';
 import styles from './health.module.css';
 
 import {
+    AlbumSplit,
     CleanupCover,
     CleanupLock,
     cleanupQueries,
     DuplicateGroup,
     HistoryChange,
     HistoryRun,
+    joinAlbum,
     MissingItem,
     removeCleanupLock,
     setNotDuplicate,
+    setNotSameAlbum,
     undoCleanup,
     UndoResult,
     useInvalidateCleanup,
@@ -200,9 +203,116 @@ const DuplicateCard = ({ group }: { group: DuplicateGroup }) => {
     );
 };
 
-const DuplicateList = ({ groups, query }: { groups: DuplicateGroup[]; query: QueryState }) => (
+/** A MusicBrainz id is long: its start is enough to see that two differ. */
+const shortValue = (field: string, value: AlbumSplit['songs'][number]['values'][string]) =>
+    field.startsWith('mb_') && typeof value === 'string' && value.length > 8
+        ? `${value.slice(0, 8)}…`
+        : formatValue(value, field);
+
+/** An album Navidrome shows more than once: its songs by part, what differs, then Join and Not the same album. */
+const AlbumSplitCard = ({ split }: { split: AlbumSplit }) => {
+    const { t } = useTranslation();
+    const invalidate = useInvalidateCleanup();
+    const [busy, setBusy] = useState(false);
+    const ids = split.songs.map((s) => s.video_id);
+    const album = split.album || t('mubox.cleanup.noValue');
+
+    const act = async (action: () => Promise<void>) => {
+        setBusy(true);
+        try {
+            await action();
+            invalidate();
+        } catch (error) {
+            toast.error({ message: getMuboxErrorMessage(error) });
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const join = () =>
+        act(async () => {
+            const result = await joinAlbum(ids);
+            if (result.locked.length > 0) {
+                toast.warn({
+                    message: t('mubox.cleanup.albums.joinedLocked', {
+                        album,
+                        count: result.locked.length,
+                    }),
+                });
+            } else {
+                toast.success({ message: t('mubox.cleanup.albums.joined', { album }) });
+            }
+        });
+
+    const notSame = () =>
+        act(async () => {
+            await setNotSameAlbum(ids);
+            toast.success({ message: t('mubox.cleanup.albums.notSameDone') });
+        });
+
+    return (
+        <div className={styles.card}>
+            <Text isMuted size="sm">
+                {t('mubox.cleanup.albums.split', { album, count: split.parts })}
+                {!split.safe && ` ${t('mubox.cleanup.albums.unsure')}`}
+            </Text>
+            <ul className={listStyles.list}>
+                {split.songs.map((song) => (
+                    <SongLine
+                        after={
+                            <>
+                                <Badge>{t('mubox.cleanup.albums.part', { part: song.part })}</Badge>
+                                {song.locked && <Icon color="muted" icon="lock" />}
+                            </>
+                        }
+                        key={song.video_id}
+                        sub={[
+                            song.artist,
+                            ...split.differ.map(
+                                (field) =>
+                                    `${fieldLabel(field)}: ${shortValue(field, song.values[field])}`,
+                            ),
+                        ]
+                            .filter(Boolean)
+                            .join(' - ')}
+                        title={song.title}
+                        videoId={song.video_id}
+                    />
+                ))}
+            </ul>
+            <div className={styles.actions}>
+                <Button
+                    disabled={busy}
+                    onClick={join}
+                    tooltip={{ label: t('mubox.cleanup.albums.joinHelp') }}
+                    variant="default"
+                >
+                    {t('mubox.cleanup.albums.join')}
+                </Button>
+                <Button
+                    disabled={busy}
+                    onClick={notSame}
+                    tooltip={{ label: t('mubox.cleanup.albums.notSameHelp') }}
+                    variant="default"
+                >
+                    {t('mubox.cleanup.albums.notSame')}
+                </Button>
+            </div>
+        </div>
+    );
+};
+
+const DuplicateList = ({
+    albums,
+    groups,
+    query,
+}: {
+    albums: AlbumSplit[];
+    groups: DuplicateGroup[];
+    query: QueryState;
+}) => (
     <ListState
-        empty={groups.length === 0}
+        empty={groups.length === 0 && albums.length === 0}
         emptyTitle="mubox.cleanup.duplicates.empty"
         query={query}
     >
@@ -210,13 +320,22 @@ const DuplicateList = ({ groups, query }: { groups: DuplicateGroup[]; query: Que
             {groups.map((group) => (
                 <DuplicateCard group={group} key={group.songs.map((s) => s.video_id).join()} />
             ))}
+            {albums.map((split) => (
+                <AlbumSplitCard key={split.songs.map((s) => s.video_id).join()} split={split} />
+            ))}
         </div>
     </ListState>
 );
 
 export const DuplicatesSection = () => {
     const query = useQuery(cleanupQueries.duplicates());
-    return <DuplicateList groups={query.data?.groups ?? []} query={query} />;
+    return (
+        <DuplicateList
+            albums={query.data?.albums ?? []}
+            groups={query.data?.groups ?? []}
+            query={query}
+        />
+    );
 };
 
 // --- missing info ----------------------------------------------------------------------------------------------------
@@ -550,7 +669,9 @@ const RunItem = ({ run, songs }: { run: HistoryRun; songs: HistoryRun['songs'] }
                 {t(
                     run.trigger === 'download'
                         ? 'mubox.cleanup.history.downloads'
-                        : 'mubox.cleanup.history.run',
+                        : run.trigger === 'join'
+                          ? 'mubox.cleanup.history.join'
+                          : 'mubox.cleanup.history.run',
                     { count, date: formatDate(run.started) },
                 )}
             </Accordion.Control>

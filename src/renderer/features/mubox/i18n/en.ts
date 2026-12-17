@@ -134,6 +134,24 @@ export const muboxEn = {
             title: 'Rename the album "{{current}}" to "{{proposed}}"?',
             unlock: 'Unlock and check again',
         },
+        albums: {
+            join: 'Join into one album',
+            joined: '{{album}} is one album again. Navidrome shows it after its next scan, and you can undo it in History.',
+            joinedLocked_one:
+                '{{album}} was joined, but {{count}} locked song was left as it is, so it may still show apart.',
+            joinedLocked_other:
+                '{{album}} was joined, but {{count}} locked songs were left as they are, so they may still show apart.',
+            joinHelp:
+                'Gives every song the same album name, album artist, MusicBrainz release and year, so Navidrome shows one album. You can undo it in History.',
+            notSame: 'Not the same album',
+            notSameDone: 'These songs won’t be listed as one album again.',
+            notSameHelp:
+                'Keeps the albums apart and stops listing them together. If another song of the album comes in later, they show up again.',
+            part: 'Album {{part}}',
+            split_one: '{{album}} shows as {{count}} album',
+            split_other: '{{album}} shows as {{count}} albums',
+            unsure: 'The songs have different years or releases, so check that they are one album before joining.',
+        },
         albumSources: {
             album: 'Official album',
             compilation: 'Compilation',
@@ -238,6 +256,7 @@ export const muboxEn = {
             mb_artistid: 'MusicBrainz artist',
             mb_releasegroupid: 'MusicBrainz release group',
             mb_trackid: 'MusicBrainz recording',
+            releasedate: 'Release date',
             title: 'Title',
             track: 'Track',
             year: 'Year',
@@ -287,6 +306,7 @@ export const muboxEn = {
                 trimmed: 'spaces at the ends removed',
                 width: 'full-width {{pairs}}',
             },
+            join: '{{date}}: {{count}} changes from joining an album',
             noMatch: 'No changes match "{{search}}".',
             run: '{{date}}: {{count}} changes',
             search: 'Song, artist or field',
@@ -419,6 +439,7 @@ export const muboxEn = {
         },
         sourceNames: {
             acoustid: 'AcoustID',
+            album: 'the album’s other songs',
             coverart: 'Cover Art Archive',
             deezer: 'Deezer',
             discogs: 'Discogs',

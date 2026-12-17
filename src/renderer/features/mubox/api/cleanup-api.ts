@@ -34,6 +34,28 @@ export interface AlbumReviewItem {
     video_id: string;
 }
 
+/** An album Navidrome shows as more than one: the same name and album artist, split by its tags. */
+export interface AlbumSplit {
+    album: null | string;
+    albumartist: null | string;
+    /** The fields that differ between its parts. */
+    differ: string[];
+    parts: number;
+    /** The songs agree on the year and the release group, so a run joins them on its own. */
+    safe: boolean;
+    songs: AlbumSplitSong[];
+}
+
+export interface AlbumSplitSong {
+    artist: null | string;
+    locked: boolean;
+    /** Which of the album's parts Navidrome puts it in, from 1. */
+    part: number;
+    title: null | string;
+    values: Record<string, CleanupValue>;
+    video_id: string;
+}
+
 export interface ArtistBiography {
     lang?: string;
     text: string;
@@ -328,7 +350,10 @@ export const cleanupQueries = {
     duplicates: () =>
         queryOptions({
             queryFn: ({ signal }) =>
-                muboxFetch<{ groups: DuplicateGroup[] }>('/cleanup/duplicates', { signal }),
+                muboxFetch<{ albums?: AlbumSplit[]; groups: DuplicateGroup[] }>(
+                    '/cleanup/duplicates',
+                    { signal },
+                ),
             queryKey: cleanupKeys.duplicates(),
             retry: false,
         }),
@@ -424,6 +449,20 @@ export const undoArtist = (id: string) =>
 /** "Not a duplicate": these songs stop being listed together (undo lists them again). */
 export const setNotDuplicate = (videoIds: string[], undo = false) =>
     muboxFetch<{ ok: boolean }>('/cleanup/duplicates/not-duplicate', {
+        body: { undo, video_ids: videoIds },
+        method: 'POST',
+    });
+
+/** Join: the songs get the same album, album artist, MusicBrainz release and date (one History entry). */
+export const joinAlbum = (videoIds: string[]) =>
+    muboxFetch<{ locked: string[]; run_id: string; songs: number }>('/cleanup/albums/join', {
+        body: { video_ids: videoIds },
+        method: 'POST',
+    });
+
+/** "Not the same album": these songs stop being listed as one album shown twice (undo lists them again). */
+export const setNotSameAlbum = (videoIds: string[], undo = false) =>
+    muboxFetch<{ ok: boolean }>('/cleanup/albums/not-same', {
         body: { undo, video_ids: videoIds },
         method: 'POST',
     });
