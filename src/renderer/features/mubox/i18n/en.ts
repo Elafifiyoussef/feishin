@@ -202,6 +202,7 @@ export const muboxEn = {
             okAll_one: '{{count}} link ok',
             okAll_other: '{{count}} links ok',
             okSome: '{{ok}} of {{total}} ok',
+            personalMix: 'My Mix links cannot be downloaded.',
             placeholder:
                 'Paste or type YouTube or YouTube Music links: videos, playlists, albums or mixes',
             removeLink: 'Remove this link',

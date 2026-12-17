@@ -5,7 +5,7 @@ import { test } from 'node:test';
 // @ts-expect-error Node's test runner needs the explicit .ts extension; the app tsconfig does not allow it
 import * as links from './links.ts';
 
-const { parseLink } = links;
+const { isPersonalMix, parseLink } = links;
 
 test('videos in every link shape', () => {
     for (const raw of [
@@ -130,5 +130,25 @@ test('a video inside a mix is the mix, read from that video', () => {
             kind: 'mix',
             url: `https://www.youtube.com/playlist?list=${other}&v=dQw4w9WgXcQ`,
         });
+    }
+});
+
+test('a personal mix is told apart, whatever the link shape', () => {
+    for (const raw of [
+        'https://www.youtube.com/watch?v=Q2n-G_SMAEw&list=RDMMQ2n-G_SMAEw&start_radio=1',
+        'https://www.youtube.com/playlist?list=RDMM',
+        'https://music.youtube.com/playlist?list=RDTMAK5uy_mbMKa8dmOr8Fz8ZbsCt6pWRCFl0cIDu5c',
+        'youtu.be/dQw4w9WgXcQ?list=RDMMdQw4w9WgXcQ',
+    ]) {
+        assert.equal(isPersonalMix(raw), true, raw);
+    }
+    for (const raw of [
+        'https://www.youtube.com/watch?v=jC5zXvDmN-s&list=RDdQw4w9WgXcQ&start_radio=1',
+        'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+        'https://music.youtube.com/playlist?list=RDCLAK5uy_kmPRjHDECIcuVwnKsx2Ng7fyNgFKWNJFs',
+        'https://vimeo.com/123?list=RDMM',
+        'hello',
+    ]) {
+        assert.equal(isPersonalMix(raw), false, raw);
     }
 });

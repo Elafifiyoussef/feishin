@@ -58,8 +58,8 @@ const playlist = (raw: null | string | undefined, seed?: string): null | ParsedL
     return { id, kind: 'playlist', url };
 };
 
-/** The video or playlist in one pasted word, or null when mubox would not accept it. */
-export function parseLink(raw: string): null | ParsedLink {
+/** A pasted word as a YouTube URL, or null when it is not one. */
+const youtubeUrl = (raw: string): null | URL => {
     const text = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(raw.trim())
         ? raw.trim()
         : `https://${raw.trim()}`;
@@ -72,6 +72,19 @@ export function parseLink(raw: string): null | ParsedLink {
     if (!['http:', 'https:'].includes(url.protocol) || !HOSTS.has(url.hostname.toLowerCase())) {
         return null;
     }
+    return url;
+};
+
+/** A link to a personal mix (My Mix), which YouTube only builds for the signed-in account. */
+export const isPersonalMix = (raw: string) => {
+    const list = youtubeUrl(raw)?.searchParams.get('list');
+    return !!list && PERSONAL_MIXES.some((prefix) => list.startsWith(prefix));
+};
+
+/** The video or playlist in one pasted word, or null when mubox would not accept it. */
+export function parseLink(raw: string): null | ParsedLink {
+    const url = youtubeUrl(raw);
+    if (!url) return null;
     const segments = url.pathname.split('/').filter(Boolean);
     // a trailing slash pasted after the query ends up inside the last value
     const v = url.searchParams.get('v')?.replace(/\/+$/, '');

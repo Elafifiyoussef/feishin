@@ -3,11 +3,12 @@ import { useTranslation } from 'react-i18next';
 
 import styles from './downloader.module.css';
 
-import { ParsedLink, parseLink } from '/@/renderer/features/mubox/lib/links';
+import { isPersonalMix, ParsedLink, parseLink } from '/@/renderer/features/mubox/lib/links';
 import { Button } from '/@/shared/components/button/button';
 import { Group } from '/@/shared/components/group/group';
 import { Icon } from '/@/shared/components/icon/icon';
 import { Pill } from '/@/shared/components/pill/pill';
+import { toast } from '/@/shared/components/toast/toast';
 
 interface LinkComposerProps {
     /** the local app: "Add files..." copies audio files from this PC into the library */
@@ -20,6 +21,7 @@ interface LinkComposerProps {
 }
 
 const NEW_LINE = '\n';
+const PERSONAL_MIX_TOAST = 'personal-mix-toast';
 
 /**
  * Every finished word: a link mubox accepts becomes a chip, anything else stays text. While typing, the
@@ -30,6 +32,7 @@ const split = (text: string, finished: boolean, known: ParsedLink[]) => {
     const last = finished || /\s$/.test(text) ? '' : (words.pop() ?? '');
     const chips = [...known];
     const left: string[] = [];
+    const personalMixes = words.filter(isPersonalMix);
     for (const word of words.filter(Boolean)) {
         const link = parseLink(word);
         if (!link) left.push(word);
@@ -38,7 +41,7 @@ const split = (text: string, finished: boolean, known: ParsedLink[]) => {
     }
     // a word that is no link stays in the box, followed by a space when more is being typed after it
     const rest = [...left, last].filter(Boolean).join(' ') + (left.length && !last ? ' ' : '');
-    return { chips, rest };
+    return { chips, personalMixes, rest };
 };
 
 /** What a chip says it is: an album link (OLAK5uy_) is a playlist to mubox, but the person knows it as an album. */
@@ -65,12 +68,15 @@ export const LinkComposer = ({
     const [rest, setRest] = useState('');
     const pasted = useRef(false);
     const input = useRef<HTMLInputElement>(null);
+    // My Mix links already warned about, so a link left in the box warns once
+    const warned = useRef(new Set<string>());
 
     // the page empties the box after Download
     useEffect(() => {
         if (value === '') {
             setChips([]);
             setRest('');
+            warned.current.clear();
         }
     }, [value]);
 
@@ -85,6 +91,16 @@ export const LinkComposer = ({
     const handleChange = (text: string, finished = false) => {
         const next = split(text, finished || pasted.current, chips);
         pasted.current = false;
+        // a My Mix link is built for the signed-in account: only its video (if any) becomes a chip
+        const fresh = next.personalMixes.filter((link) => !warned.current.has(link));
+        if (fresh.length) {
+            fresh.forEach((link) => warned.current.add(link));
+            toast.hide(PERSONAL_MIX_TOAST);
+            toast.warn({
+                id: PERSONAL_MIX_TOAST,
+                message: t('mubox.downloader.check.personalMix'),
+            });
+        }
         update(next.chips, next.rest);
     };
 
