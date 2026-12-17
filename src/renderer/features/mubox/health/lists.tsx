@@ -1,7 +1,7 @@
 import { closeModal, openModal } from '@mantine/modals';
 import { useQuery } from '@tanstack/react-query';
 import i18n from 'i18next';
-import { ReactNode, useState } from 'react';
+import { ReactNode, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import listStyles from '../library/library.module.css';
@@ -40,6 +40,8 @@ import {
     sourceLabel,
 } from '/@/renderer/features/mubox/health/format';
 import { SongLink } from '/@/renderer/features/mubox/health/song-link';
+import { searchHistory } from '/@/renderer/features/mubox/lib/history-search';
+import { SearchInput } from '/@/renderer/features/shared/components/search-input';
 import { Accordion } from '/@/shared/components/accordion/accordion';
 import { Badge } from '/@/shared/components/badge/badge';
 import { Button } from '/@/shared/components/button/button';
@@ -517,7 +519,8 @@ const HistorySongCard = ({ busy, onUndo, runId, song }: HistorySongCardProps) =>
     );
 };
 
-const RunItem = ({ run }: { run: HistoryRun }) => {
+/** A run in History: all of it is undone together, while the search may show only some of its songs. */
+const RunItem = ({ run, songs }: { run: HistoryRun; songs: HistoryRun['songs'] }) => {
     const { t } = useTranslation();
     const invalidate = useInvalidateCleanup();
     const [busy, setBusy] = useState(false);
@@ -570,7 +573,7 @@ const RunItem = ({ run }: { run: HistoryRun }) => {
                             </Button>
                         </div>
                     )}
-                    {run.songs.map((song) => (
+                    {songs.map((song) => (
                         <HistorySongCard
                             busy={busy}
                             key={song.video_id}
@@ -585,28 +588,44 @@ const RunItem = ({ run }: { run: HistoryRun }) => {
     );
 };
 
-const HistoryList = ({ query, runs }: { query: QueryState; runs: HistoryRun[] }) => {
-    const shown = runs.filter((run) => run.songs.length > 0);
+export const HistorySection = () => {
+    const { t } = useTranslation();
+    const [search, setSearch] = useState('');
+    // the latest runs to look through; a search looks through every run still kept
+    const query = useQuery(cleanupQueries.history(search.trim() !== ''));
+    const runs = useMemo(() => query.data?.runs ?? [], [query.data]);
+    const shown = useMemo(() => searchHistory(runs, search, fieldLabel), [runs, search]);
+
     return (
         <ListState
-            empty={shown.length === 0}
+            empty={runs.length === 0 && !search}
             emptyTitle="mubox.cleanup.history.empty"
             query={query}
         >
             <div className={styles.page}>
-                <Accordion defaultValue={shown[0]?.id}>
-                    {shown.map((run) => (
-                        <RunItem key={run.id} run={run} />
-                    ))}
-                </Accordion>
+                <div className={styles.actions}>
+                    <SearchInput
+                        onChange={(e) => setSearch(e.target.value)}
+                        placeholder={t('mubox.cleanup.history.search')}
+                        value={search}
+                    />
+                </div>
+                {shown.length === 0 ? (
+                    <MuboxStateMessage
+                        icon="search"
+                        title={t('mubox.cleanup.history.noMatch', { search: search.trim() })}
+                    />
+                ) : (
+                    // a new search opens its first run
+                    <Accordion defaultValue={shown[0]?.run.id} key={search.trim()}>
+                        {shown.map(({ run, songs }) => (
+                            <RunItem key={run.id} run={run} songs={songs} />
+                        ))}
+                    </Accordion>
+                )}
             </div>
         </ListState>
     );
-};
-
-export const HistorySection = () => {
-    const query = useQuery(cleanupQueries.history());
-    return <HistoryList query={query} runs={query.data?.runs ?? []} />;
 };
 
 // --- locks -----------------------------------------------------------------------------------------------------------

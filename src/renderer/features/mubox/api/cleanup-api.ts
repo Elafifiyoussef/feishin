@@ -1,4 +1,4 @@
-import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { muboxFetch, muboxFetchBlob } from '/@/renderer/features/mubox/api/client';
 import { muboxKeys } from '/@/renderer/features/mubox/api/mubox-api';
@@ -293,7 +293,10 @@ export const cleanupKeys = {
     artistBiography: (id: string) => [...cleanupKeys.all(), 'artist-biography', id] as const,
     artists: () => [...cleanupKeys.all(), 'artists'] as const,
     duplicates: () => [...cleanupKeys.all(), 'duplicates'] as const,
-    history: () => [...cleanupKeys.all(), 'history'] as const,
+    history: (all = false) =>
+        all
+            ? ([...cleanupKeys.all(), 'history', 'all'] as const)
+            : ([...cleanupKeys.all(), 'history'] as const),
     listening: () => [...muboxKeys.all, 'listening'] as const,
     locks: () => [...cleanupKeys.all(), 'locks'] as const,
     missing: () => [...cleanupKeys.all(), 'missing'] as const,
@@ -329,11 +332,15 @@ export const cleanupQueries = {
             queryKey: cleanupKeys.duplicates(),
             retry: false,
         }),
-    history: () =>
+    /** The latest runs that changed something; `all`: every one of them (kept 90 days), for the search. */
+    history: (all = false) =>
         queryOptions({
+            placeholderData: keepPreviousData,
             queryFn: ({ signal }) =>
-                muboxFetch<{ runs: HistoryRun[] }>('/cleanup/history', { signal }),
-            queryKey: cleanupKeys.history(),
+                muboxFetch<{ runs: HistoryRun[] }>(`/cleanup/history${all ? '?all=true' : ''}`, {
+                    signal,
+                }),
+            queryKey: cleanupKeys.history(all),
             retry: false,
         }),
     listening: () =>
