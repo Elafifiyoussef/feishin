@@ -184,6 +184,8 @@ export const muboxEn = {
         cover: {
             current: 'Now',
             downloadFailed: "The cover couldn't be downloaded, so it stays on its card.",
+            downloadFailedFrom:
+                "The cover from {{source}} couldn't be downloaded, so it stays on its card.",
             failed: "Couldn't load",
             link: 'Use an image link',
             linkPlaceholder: 'https://',

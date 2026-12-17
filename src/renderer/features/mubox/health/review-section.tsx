@@ -15,6 +15,7 @@ import {
 import { getMuboxErrorMessage } from '/@/renderer/features/mubox/api/client';
 import { MuboxStateMessage } from '/@/renderer/features/mubox/components/mubox-state-message';
 import { editedByCard, watchEditedSongs } from '/@/renderer/features/mubox/health/after-edit';
+import { sourceLabel } from '/@/renderer/features/mubox/health/format';
 import {
     AlbumCard,
     AlbumGroupCard,
@@ -104,10 +105,19 @@ const useReviewActions = (items: ReviewItem[] | undefined) => {
                 (result) => {
                     const item = itemsRef.current?.find((i) => i.id === id);
                     if (item) watchEditedSongs(editedByCard(item));
-                    const failed = (result as AcceptResult | undefined)?.failed_fields;
+                    const accepted = result as AcceptResult | undefined;
+                    const failed = accepted?.failed_fields;
                     if (failed?.length) {
                         show(id, failed);
-                        toast.warn({ message: t('mubox.cleanup.cover.downloadFailed') });
+                        // a typed link is named by its site, a source by its name
+                        const cover = accepted?.cover_error;
+                        const source =
+                            cover?.source === 'you' ? cover.host : sourceLabel(cover?.source);
+                        toast.warn({
+                            message: source
+                                ? t('mubox.cleanup.cover.downloadFailedFrom', { source })
+                                : t('mubox.cleanup.cover.downloadFailed'),
+                        });
                     }
                     return true;
                 },
