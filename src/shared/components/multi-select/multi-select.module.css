@@ -88,6 +88,14 @@
         overflow-wrap: break-word;
         white-space: normal;
     }
+
+    /* the × gets its own fixed width: unsized, its icon (70% of it) counts as 300px wide when the chip
+       measures its content, and the chip turned into a long bar */
+    /* stylelint-disable-next-line selector-class-pattern -- Mantine's own class for a chip's remove button */
+    & :global(.mantine-Pill-remove) {
+        flex: none;
+        width: 2em;
+    }
 }
 
 .pills-list {

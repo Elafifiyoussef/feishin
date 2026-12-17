@@ -51,7 +51,11 @@
     font-size: var(--theme-font-size-xs);
 }
 
+/* a fixed width: unsized, its icon (70% of it) counts as 300px wide when the chip measures its content,
+   and the chip turned into a long bar */
 .remove {
+    flex: none;
+    width: 2em;
     transition: color 0.1s ease-in-out;
 
     &:hover {
