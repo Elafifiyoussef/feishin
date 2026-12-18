@@ -24,6 +24,7 @@ import { LinkComposer } from '/@/renderer/features/mubox/downloader/link-compose
 import { CheckedItem, toCheckedItem } from '/@/renderer/features/mubox/downloader/types';
 import { useAddFiles } from '/@/renderer/features/mubox/downloader/use-add-files';
 import { useEta } from '/@/renderer/features/mubox/downloader/use-eta';
+import { parseLink } from '/@/renderer/features/mubox/lib/links';
 import { appendEntries, reverseEntries } from '/@/renderer/features/mubox/lib/playlist-options';
 import {
     batchCounts,
@@ -41,7 +42,7 @@ import { toast } from '/@/shared/components/toast/toast';
 type CheckMode =
     | { item: CheckedItem; kind: 'append' }
     | { item: CheckedItem; kind: 'replace' }
-    | { kind: 'new' };
+    | { kind: 'new'; quiet?: boolean };
 
 /** The same row: the very item, or the same playlist (the row may have changed while it was read). */
 const sameRow = (a: CheckedItem, b: CheckedItem) =>
@@ -115,8 +116,12 @@ export const DownloaderPage = () => {
 
     const runCheck = useCallback(
         (input: string, mode: CheckMode = { kind: 'new' }, playlist?: CheckPlaylistOptions) => {
-            setStatus(t('mubox.downloader.check.checking'));
-            setChecking(true);
+            // text with no link in it is only told why (a toast): the box stays where it is, no spinner
+            const quiet = mode.kind === 'new' && !!mode.quiet;
+            if (!quiet) {
+                setStatus(t('mubox.downloader.check.checking'));
+                setChecking(true);
+            }
             setBusy(
                 mode.kind === 'new'
                     ? null
@@ -238,7 +243,10 @@ export const DownloaderPage = () => {
 
     const handleCheck = () => {
         if (!text.trim()) return;
-        runCheck(text.trim());
+        // the box moves up only for a search with at least one link mubox can read
+        const hasLink = text.split(/\s+/).some((word) => parseLink(word) !== null);
+        runCheck(text.trim(), { kind: 'new', quiet: !hasLink });
+        if (!hasLink) return;
         // the box goes to the top as one line; a click grows it again
         setExpanded(false);
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur();

@@ -3,6 +3,7 @@ import {
     infiniteQueryOptions,
     queryOptions,
     useMutation,
+    useQuery,
     useQueryClient,
 } from '@tanstack/react-query';
 
@@ -165,7 +166,7 @@ export const muboxQueries = {
 
     /**
      * GET /finds: Spotify songs being found on YouTube Music (ADR-0014). Polls every 3 s while any is
-     * waiting, like the jobs.
+     * waiting, like the jobs, and while the queue is paused.
      */
     finds: () =>
         queryOptions({
@@ -174,14 +175,14 @@ export const muboxQueries = {
             refetchInterval: (query) => {
                 const counts = query.state.data?.counts;
                 const active = (counts?.queued ?? 0) + (counts?.running ?? 0);
-                return active > 0 ? ACTIVE_POLL_MS : false;
+                return active > 0 || query.state.data?.pause?.paused ? ACTIVE_POLL_MS : false;
             },
             retry: false,
         }),
 
     /**
-     * GET /jobs. Polls every 3 s while anything is waiting or running, and stops when the queue is
-     * idle (a download or retry refetches it).
+     * GET /jobs. Polls every 3 s while anything is waiting or running or the queue is paused, and stops
+     * when the queue is idle (a download or retry refetches it).
      */
     jobs: () =>
         queryOptions({
@@ -190,7 +191,7 @@ export const muboxQueries = {
             refetchInterval: (query) => {
                 const counts = query.state.data?.counts;
                 const active = (counts?.queued ?? 0) + (counts?.running ?? 0);
-                return active > 0 ? ACTIVE_POLL_MS : false;
+                return active > 0 || query.state.data?.pause.paused ? ACTIVE_POLL_MS : false;
             },
             retry: false,
         }),
@@ -238,8 +239,24 @@ export const useResumeQueue = () => {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: () => muboxFetch<{ pause: PauseState }>('/jobs/resume', { method: 'POST' }),
-        onSettled: () => queryClient.invalidateQueries({ queryKey: muboxKeys.jobs() }),
+        onSettled: () =>
+            Promise.all([
+                queryClient.invalidateQueries({ queryKey: muboxKeys.jobs() }),
+                queryClient.invalidateQueries({ queryKey: muboxKeys.finds() }),
+            ]),
     });
+};
+
+/**
+ * The queue's pause (YouTube asked mubox to wait), from whichever list mubox answered last. Both carry it: the
+ * downloads list is not read while only Spotify songs are being looked up, and a lookup can start the pause.
+ */
+export const useQueuePause = (): PauseState | undefined => {
+    const jobs = useQuery(muboxQueries.jobs());
+    const finds = useQuery(muboxQueries.finds());
+    const fromFinds = finds.data?.pause;
+    if (fromFinds && finds.dataUpdatedAt >= jobs.dataUpdatedAt) return fromFinds;
+    return jobs.data?.pause ?? fromFinds;
 };
 
 /** Cancel one waiting Spotify song, or search again for one that was not found (like a job's buttons). */

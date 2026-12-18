@@ -1,20 +1,19 @@
-import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import styles from './downloader.module.css';
 
 import { getMuboxErrorMessage } from '/@/renderer/features/mubox/api/client';
-import { muboxQueries, useResumeQueue } from '/@/renderer/features/mubox/api/mubox-api';
+import { useQueuePause, useResumeQueue } from '/@/renderer/features/mubox/api/mubox-api';
 import { useMuboxAccess } from '/@/renderer/features/mubox/hooks/use-mubox-access';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 import { Group } from '/@/shared/components/group/group';
 import { toast } from '/@/shared/components/toast/toast';
 import { Tooltip } from '/@/shared/components/tooltip/tooltip';
 
-const WIDTH = 84;
-const HEIGHT = 32;
-const STROKE = 3;
+const WIDTH = 68;
+const HEIGHT = 28;
+const STROKE = 2.5;
 
 /** The pill's outline, starting at its top middle and going clockwise, so the ring empties back to the top. */
 const outline = () => {
@@ -47,14 +46,14 @@ const clock = (seconds: number) => {
  */
 export const RateLimitPill = () => {
     const { t } = useTranslation();
-    const { data } = useQuery(muboxQueries.jobs());
     const resume = useResumeQueue();
     // lifting the pause is admin only in mubox; everyone else just sees when it ends
     const { isAdmin } = useMuboxAccess();
     // read in the effect, not while rendering: 0 until the first tick
     const [now, setNow] = useState(0);
 
-    const pause = data?.pause;
+    // from the downloads or the lookups list, whichever is newer: a pause shows whatever else is going on
+    const pause = useQueuePause();
     const until = pause?.paused ? (pause.paused_until ?? 0) : 0;
 
     useEffect(() => {

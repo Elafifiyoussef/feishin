@@ -213,7 +213,6 @@ export const muboxEn = {
             editHint: 'Double-click to edit',
             editLink: 'Edit this link',
             failedMany: '{{count}} links could not be checked',
-            hint: 'Enter adds a link, Ctrl + Enter finds the songs',
             invalidLink: 'Not a link mubox can check. Double-click to edit it.',
             kind: {
                 album: 'Album',

@@ -10,7 +10,8 @@ import {
     useDownloaderStore,
 } from '/@/renderer/features/mubox/downloader/downloader-state.store';
 import { isPersonalMix, ParsedLink, parseLink } from '/@/renderer/features/mubox/lib/links';
-import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
+import { Button } from '/@/shared/components/button/button';
+import { Icon } from '/@/shared/components/icon/icon';
 import { Pill } from '/@/shared/components/pill/pill';
 import { toast } from '/@/shared/components/toast/toast';
 
@@ -68,7 +69,7 @@ const kindOf = (chip: LinkChip) => {
 };
 
 /**
- * The link box, with Add files (the local app) and Find songs inside it. Each link mubox accepts becomes a boxy chip inside the box, with its kind
+ * The link box, with Add files (the local app) and Find songs inside it at its bottom right. Each link mubox accepts becomes a boxy chip inside the box, with its kind
  * (video, playlist, album, mix or a Spotify kind) and an x; typing goes on after the last chip, and the chips wrap. Space or
  * Enter ends a link, a paste of several links gives several chips, Backspace in an empty box takes the last
  * chip away, Ctrl/Cmd + Enter checks. A double-click on a chip turns it back into text in its place: Enter or
@@ -249,36 +250,37 @@ export const LinkComposer = ({ addFiles, isChecking, onCheck, status }: LinkComp
                         value={rest}
                     />
                 </div>
-                {/* the buttons sit in the box, centered under the links: one block with it */}
+                {/* the buttons sit in the box, at its bottom right: one block with it */}
                 <div className={styles.composerButtons}>
                     {addFiles && (
-                        <ActionIcon
+                        <Button
                             aria-label={t('mubox.addFiles.hint')}
-                            icon="paperclip"
-                            iconProps={{ size: 'lg' }}
                             loading={addFiles.isAdding}
                             onClick={addFiles.onAdd}
-                            size="lg"
                             tooltip={{ label: t('mubox.addFiles.hint') }}
                             variant="default"
-                        />
+                        >
+                            <Icon icon="paperclip" />
+                        </Button>
                     )}
-                    <ActionIcon
+                    <Button
                         aria-label={t('mubox.downloader.check.button')}
                         disabled={!value.trim()}
-                        icon="search"
-                        iconProps={{ size: 'lg' }}
                         loading={isChecking}
                         onClick={onCheck}
-                        size="lg"
                         tooltip={{ label: t('mubox.downloader.check.button') }}
                         variant="filled"
-                    />
+                    >
+                        <Icon icon="search" />
+                    </Button>
                 </div>
             </div>
-            <span aria-live="polite" className={styles.hint}>
-                {status || t('mubox.downloader.check.hint')}
-            </span>
+            {/* only a status (searching, how many links were ok): no hint line under the box */}
+            {status && (
+                <span aria-live="polite" className={styles.hint}>
+                    {status}
+                </span>
+            )}
         </section>
     );
 };

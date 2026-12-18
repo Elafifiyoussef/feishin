@@ -161,6 +161,8 @@ export interface FindsAddResponse {
 export interface FindsResponse {
     counts: Partial<Record<FindState, number>>;
     finds: Find[];
+    /** the queue's pause: a block met while looking songs up pauses it too (older mubox: absent) */
+    pause?: PauseState;
 }
 
 export type FindState =

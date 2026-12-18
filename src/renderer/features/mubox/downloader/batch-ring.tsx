@@ -20,7 +20,7 @@ const PARTS = ['done', 'toCheck', 'failed', 'waiting'] as const;
 /**
  * Beside the Downloader's title: one ring for the songs of the current batch, split by where they stand. Green
  * is downloaded, amber waits for the user's pick, red failed and gray is still waiting. The counts are in its
- * tooltip. Nothing in the batch: no ring.
+ * tooltip. Nothing on its way or waiting for a pick: no ring.
  */
 export const BatchRing = () => {
     const { t } = useTranslation();
@@ -33,7 +33,8 @@ export const BatchRing = () => {
         [finds, jobs, since],
     );
     const total = PARTS.reduce((n, part) => n + counts[part], 0);
-    if (total === 0) return null;
+    // shown while songs are on their way or wait for a pick; once done, it goes (failed ones are listed in Failed)
+    if (counts.waiting + counts.toCheck === 0) return null;
 
     const shown = PARTS.filter((part) => counts[part] > 0);
     const gap = shown.length > 1 ? GAP : 0;

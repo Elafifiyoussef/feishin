@@ -58,6 +58,7 @@
 
         .composer-buttons {
             max-height: 0;
+            overflow: hidden;
             pointer-events: none;
             opacity: 0;
         }
@@ -341,9 +342,8 @@
 .composer-buttons {
     display: flex;
     gap: var(--theme-spacing-sm);
-    justify-content: center;
-    max-height: 3rem;
-    overflow: hidden;
+    justify-content: flex-end;
+    max-height: 4rem;
     cursor: default;
     transition:
         max-height var(--dock-time) var(--dock-ease),
@@ -416,8 +416,8 @@
 
 .rate-pill-time {
     position: absolute;
-    font-size: var(--theme-font-size-sm);
-    font-weight: 600;
+    font-size: var(--theme-font-size-xs);
+    font-weight: 500;
     font-variant-numeric: tabular-nums;
     color: var(--theme-colors-foreground);
 }
