@@ -4,9 +4,6 @@
  * No imports on purpose: it is unit tested with Node's built-in runner (see activity-items.test.ts).
  */
 
-/** Where an item stands: on its way, failed, waiting for the user's pick, or downloaded. */
-export type ItemStatus = 'check' | 'done' | 'failed' | 'progress';
-
 export interface ActivityItem<J, F> {
     artist: null | string;
     created: number;
@@ -25,7 +22,22 @@ export interface ActivityItem<J, F> {
     videoId: null | string;
 }
 
+/** Where an item stands: on its way, failed, waiting for the user's pick, or downloaded. */
+export type ItemStatus = 'check' | 'done' | 'failed' | 'progress';
+
 export type SortKey = 'artist' | 'name' | 'newest' | 'oldest' | 'source' | 'status';
+
+interface FindLike {
+    artists: null | string;
+    created: number;
+    duration: null | number;
+    id: number;
+    source_title: null | string;
+    state: string;
+    title: string;
+    updated: number;
+    video_id: null | string;
+}
 
 interface JobLike {
     created: number;
@@ -38,18 +50,6 @@ interface JobLike {
     uploader?: null | string;
     video_id: string;
     video_title?: null | string;
-}
-
-interface FindLike {
-    artists: null | string;
-    created: number;
-    duration: null | number;
-    id: number;
-    source_title: null | string;
-    state: string;
-    title: string;
-    updated: number;
-    video_id: null | string;
 }
 
 const JOB_STATUS: Record<string, ItemStatus | undefined> = {
@@ -68,6 +68,23 @@ const FIND_STATUS: Record<string, ItemStatus | undefined> = {
     queued: 'progress',
     running: 'progress',
 };
+
+const STATUS_ORDER: Record<ItemStatus, number> = { check: 0, done: 3, failed: 1, progress: 2 };
+
+const NETWORK = [
+    'getaddrinfo failed',
+    'failed to resolve',
+    'name or service not known',
+    'temporary failure in name resolution',
+    'connection reset',
+    'connection refused',
+    'connection aborted',
+    'timed out',
+    'network is unreachable',
+    'max retries exceeded',
+];
+
+export const MAX_ERROR = 200;
 
 /** A skipped download is listed only when it added the song as a copy to another album. */
 const isCopy = (job: JobLike) => job.state === 'skipped' && (job.error ?? '').includes('as a copy');
@@ -106,6 +123,8 @@ const fromFind = <J, F extends FindLike>(find: F): ActivityItem<J, F> | null => 
     };
 };
 
+const text = (value: null | string) => (value ?? '').toLocaleLowerCase();
+
 /** Everything still open: on its way, failed or waiting for a pick. A downloaded song is in recentItems. */
 export function activityItems<J extends JobLike, F extends FindLike>(
     jobs: J[],
@@ -115,43 +134,6 @@ export function activityItems<J extends JobLike, F extends FindLike>(
         ...jobs.map((job) => fromJob<J, F>(job)),
         ...finds.map((find) => fromFind<J, F>(find)),
     ].filter((item): item is ActivityItem<J, F> => item !== null && item.status !== 'done');
-}
-
-/** The downloaded songs (and copies), finished after the Clear all mark. */
-export function recentItems<J extends JobLike>(jobs: J[], mark = 0): ActivityItem<J, never>[] {
-    return jobs
-        .map((job) => fromJob<J, never>(job))
-        .filter(
-            (item): item is ActivityItem<J, never> =>
-                item !== null && item.status === 'done' && (mark <= 0 || item.updated > mark),
-        );
-}
-
-const STATUS_ORDER: Record<ItemStatus, number> = { check: 0, done: 3, failed: 1, progress: 2 };
-
-const text = (value: null | string) => (value ?? '').toLocaleLowerCase();
-
-/** Sorted by `key`; newest first is the default, and every order ends on newest first. */
-export function sortItems<
-    T extends {
-        artist: null | string;
-        created: number;
-        source: null | string;
-        status: ItemStatus;
-        title: string;
-        updated: number;
-    },
->(items: T[], key: SortKey): T[] {
-    const newest = (a: T, b: T) => b.updated - a.updated || b.created - a.created;
-    const by: Record<SortKey, (a: T, b: T) => number> = {
-        artist: (a, b) => text(a.artist).localeCompare(text(b.artist)),
-        name: (a, b) => text(a.title).localeCompare(text(b.title)),
-        newest: () => 0,
-        oldest: (a, b) => a.updated - b.updated || a.created - b.created,
-        source: (a, b) => text(a.source).localeCompare(text(b.source)),
-        status: (a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status],
-    };
-    return [...items].sort((a, b) => by[key](a, b) || newest(a, b));
 }
 
 /**
@@ -176,20 +158,15 @@ export function itemSources(items: { source: null | string }[]): string[] {
     return names.sort((a, b) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b)));
 }
 
-const NETWORK = [
-    'getaddrinfo failed',
-    'failed to resolve',
-    'name or service not known',
-    'temporary failure in name resolution',
-    'connection reset',
-    'connection refused',
-    'connection aborted',
-    'timed out',
-    'network is unreachable',
-    'max retries exceeded',
-];
-
-export const MAX_ERROR = 200;
+/** The downloaded songs (and copies), finished after the Clear all mark. */
+export function recentItems<J extends JobLike>(jobs: J[], mark = 0): ActivityItem<J, never>[] {
+    return jobs
+        .map((job) => fromJob<J, never>(job))
+        .filter(
+            (item): item is ActivityItem<J, never> =>
+                item !== null && item.status === 'done' && (mark <= 0 || item.updated > mark),
+        );
+}
 
 /**
  * A short, plain error for a card or a row. A failed connection says so (`network`); any other error keeps its
@@ -202,4 +179,27 @@ export function shortError(error: null | string | undefined, network: string): s
     if (NETWORK.some((marker) => low.includes(marker))) return network;
     const first = full.split('\n')[0].replace(/^ERROR:\s*/, '');
     return first.length <= MAX_ERROR ? first : `${first.slice(0, MAX_ERROR - 1).trimEnd()}…`;
+}
+
+/** Sorted by `key`; newest first is the default, and every order ends on newest first. */
+export function sortItems<
+    T extends {
+        artist: null | string;
+        created: number;
+        source: null | string;
+        status: ItemStatus;
+        title: string;
+        updated: number;
+    },
+>(items: T[], key: SortKey): T[] {
+    const newest = (a: T, b: T) => b.updated - a.updated || b.created - a.created;
+    const by: Record<SortKey, (a: T, b: T) => number> = {
+        artist: (a, b) => text(a.artist).localeCompare(text(b.artist)),
+        name: (a, b) => text(a.title).localeCompare(text(b.title)),
+        newest: () => 0,
+        oldest: (a, b) => a.updated - b.updated || a.created - b.created,
+        source: (a, b) => text(a.source).localeCompare(text(b.source)),
+        status: (a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status],
+    };
+    return [...items].sort((a, b) => by[key](a, b) || newest(a, b));
 }

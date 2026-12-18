@@ -5,9 +5,9 @@ import { ItemStatus, SortKey } from '/@/renderer/features/mubox/lib/activity-ite
 
 /** How one list of the Downloader shows: cards or rows, its order and its filter. */
 export interface ListView {
+    sort: SortKey;
     /** albums or playlists to show (Recently downloaded); none: all */
     sources: string[];
-    sort: SortKey;
     /** statuses to show (Activity); none: all */
     statuses: ItemStatus[];
     view: 'grid' | 'list';
