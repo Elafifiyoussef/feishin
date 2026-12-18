@@ -19,6 +19,10 @@ import {
     RecentDownloads,
 } from '/@/renderer/features/mubox/downloader/activity-panel';
 import { CheckResults, PlaylistActions } from '/@/renderer/features/mubox/downloader/check-results';
+import {
+    linksText,
+    useDownloaderStore,
+} from '/@/renderer/features/mubox/downloader/downloader-state.store';
 import { LinkComposer } from '/@/renderer/features/mubox/downloader/link-composer';
 import { PauseBanner } from '/@/renderer/features/mubox/downloader/pause-banner';
 import { CheckedItem, toCheckedItem } from '/@/renderer/features/mubox/downloader/types';
@@ -54,7 +58,11 @@ const keepRowOptions = (old: CheckedItem, next: CheckedItem): CheckedItem => {
     };
 };
 
-/** The Downloader: paste links, Check, choose, Download, and watch the queue. */
+/**
+ * The Downloader: paste links, Check, choose, Download, and watch the queue. The links, the Check results and the
+ * picks are kept in the Downloader's store, so they are still there after a visit to another page; a Check started
+ * before leaving still lands in it.
+ */
 export const DownloaderPage = () => {
     const { t } = useTranslation();
     const queryClient = useQueryClient();
@@ -62,9 +70,14 @@ export const DownloaderPage = () => {
     const { data: jobsData } = useQuery(muboxQueries.jobs());
     const { etaText } = useEta();
 
-    const [text, setText] = useState('');
-    const [checked, setChecked] = useState<CheckedItem[]>([]);
-    const [status, setStatus] = useState('');
+    const text = useDownloaderStore((state) => linksText(state.chips, state.rest));
+    const checked = useDownloaderStore((state) => state.checked);
+    const status = useDownloaderStore((state) => state.status);
+    const checking = useDownloaderStore((state) => state.checking);
+    const setChecked = useDownloaderStore((state) => state.setChecked);
+    const setStatus = useDownloaderStore((state) => state.setStatus);
+    const setChecking = useDownloaderStore((state) => state.setChecking);
+    const clearDownloader = useDownloaderStore((state) => state.clear);
     // the playlist being read again (Reload or Load more), for that button's spinner
     const [busy, setBusy] = useState<PlaylistActions['busy']>(null);
 
@@ -96,6 +109,7 @@ export const DownloaderPage = () => {
     const runCheck = useCallback(
         (input: string, mode: CheckMode = { kind: 'new' }, playlist?: CheckPlaylistOptions) => {
             setStatus(t('mubox.downloader.check.checking'));
+            setChecking(true);
             setBusy(
                 mode.kind === 'new'
                     ? null
@@ -104,12 +118,11 @@ export const DownloaderPage = () => {
                           kind: mode.kind === 'append' ? 'more' : 'reload',
                       },
             );
-            checkMutation.mutate(
-                { playlist, text: input },
-                {
-                    onError: (error) => setStatus(getMuboxErrorMessage(error)),
-                    onSettled: () => setBusy(null),
-                    onSuccess: (data) => {
+            // mutateAsync, not mutate: its answer still lands after the page was left
+            void checkMutation
+                .mutateAsync({ playlist, text: input })
+                .then(
+                    (data) => {
                         const all = data.items.map(toCheckedItem);
                         const items = all.filter((item) => item.status === 'ok');
                         const failed = all.filter((item) => item.status !== 'ok');
@@ -172,10 +185,14 @@ export const DownloaderPage = () => {
                         );
                         refreshJobs();
                     },
-                },
-            );
+                    (error) => setStatus(getMuboxErrorMessage(error)),
+                )
+                .finally(() => {
+                    setBusy(null);
+                    setChecking(false);
+                });
         },
-        [checkMutation, refreshJobs, t],
+        [checkMutation, refreshJobs, setChecked, setChecking, setStatus, t],
     );
 
     const handleCheck = () => {
@@ -188,7 +205,7 @@ export const DownloaderPage = () => {
 
     const playlistActions: PlaylistActions = {
         busy,
-        isChecking: checkMutation.isPending,
+        isChecking: checking,
         onLoadMore: (item) => {
             const last = Math.max(0, ...(item.entries ?? []).map((e) => e.position));
             if (item.canonical)
@@ -234,9 +251,7 @@ export const DownloaderPage = () => {
                 message: parts.join(', '),
                 title: t('mubox.downloader.toast.title'),
             });
-            setChecked([]);
-            setText('');
-            setStatus('');
+            clearDownloader();
         } catch (error) {
             toast.error({ message: getMuboxErrorMessage(error) });
         }
@@ -261,11 +276,9 @@ export const DownloaderPage = () => {
                                 ? { isAdding: addFiles.isAdding, onAdd: addFiles.choose }
                                 : undefined
                         }
-                        isChecking={checkMutation.isPending}
-                        onChange={setText}
+                        isChecking={checking}
                         onCheck={handleCheck}
                         status={status}
-                        value={text}
                     />
                     <CheckResults
                         actions={playlistActions}

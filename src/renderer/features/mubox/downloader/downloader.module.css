@@ -281,6 +281,25 @@
     font-weight: 600;
 }
 
+/* text that is no link mubox accepts, kept in its place so it can be edited again */
+.link-chip[data-invalid] .link-chip-kind {
+    color: var(--theme-colors-state-error);
+}
+
+/* a chip turned back into text (double-click): it keeps its place among the chips */
+.link-chip-edit {
+    flex: 1 1 14rem;
+    min-width: 8rem;
+    padding: var(--theme-spacing-xs);
+    font: inherit;
+    font-size: var(--theme-font-size-md);
+    color: var(--theme-colors-surface-foreground);
+    outline: none;
+    background: transparent;
+    border: 1px solid var(--theme-colors-border);
+    border-radius: var(--theme-radius-sm);
+}
+
 .link-input {
     flex: 1 1 14rem;
     min-width: 8rem;

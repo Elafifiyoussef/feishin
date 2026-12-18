@@ -208,10 +208,14 @@ export const muboxEn = {
         check: {
             button: 'Check',
             checking: 'Checking, a few seconds per link',
+            editHint: 'Double-click to edit',
+            editLink: 'Edit this link',
             failedMany: '{{count}} links could not be checked',
             hint: 'Enter adds a link, Ctrl + Enter checks',
+            invalidLink: 'Not a link mubox can check. Double-click to edit it.',
             kind: {
                 album: 'Album',
+                invalid: 'Not a link',
                 mix: 'Mix',
                 playlist: 'Playlist',
                 spotifyAlbum: 'Spotify album',
