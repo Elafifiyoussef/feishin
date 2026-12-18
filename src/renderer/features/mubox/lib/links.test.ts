@@ -184,11 +184,25 @@ test('Spotify links mubox can not read stay text', () => {
         'https://open.spotify.com/artist/0bAsR2unSRpn6BQPEnNlZm',
         'https://open.spotify.com/collection/tracks',
         'https://open.spotify.com/album/short',
-        'https://spotify.link/AbCdEf',
+        'https://spotify.link/',
+        'https://spotify.link/a/b',
         'https://open.spotify.com.evil.com/album/4aawyAB9vmqN3uQ7FjRGTy',
     ]) {
         assert.equal(parseLink(raw), null, raw);
     }
+});
+
+test('short Spotify share links are Spotify links Check follows', () => {
+    assert.deepEqual(parseLink('https://spotify.link/AbC12dEf?_branch_match_id=1'), {
+        id: 'AbC12dEf',
+        kind: 'spotify',
+        url: 'https://spotify.link/AbC12dEf',
+    });
+    assert.deepEqual(parseLink('spoti.fi/3xYz9Q'), {
+        id: '3xYz9Q',
+        kind: 'spotify',
+        url: 'https://spoti.fi/3xYz9Q',
+    });
 });
 
 test('a YouTube Music album page is a playlist; other browse pages are not links', () => {

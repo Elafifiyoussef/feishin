@@ -7,13 +7,13 @@
  * so it comes first. Only a private list or a personal mix, which cannot be downloaded, leaves the video alone.
  * A YouTube Music album page (`music.youtube.com/browse/MPREb_...`) is a playlist: mubox's Check reads it as the
  * album's own playlist. A Spotify playlist, album or song link is its own kind (mubox reads only its song information,
- * ADR-0014).
+ * ADR-0014); a short share link (spotify.link, spoti.fi) is one too, with no type until Check follows it.
  */
 
 export interface ParsedLink {
     id: string;
     kind: 'mix' | 'playlist' | 'spotify' | 'video';
-    /** spotify only: playlist, album or track */
+    /** spotify only: playlist, album or track; none for a short share link, which only Check can follow */
     spotifyType?: SpotifyType;
     /** the link as mubox's Check gets it */
     url: string;
@@ -35,6 +35,8 @@ const VIDEO_PATHS = new Set(['embed', 'live', 'shorts']);
 // music.youtube.com/browse/<id>: an album's page
 const ALBUM_PAGE = /^MPREb_[A-Za-z0-9_-]+$/;
 const SPOTIFY_HOSTS = new Set(['open.spotify.com', 'play.spotify.com']);
+const SPOTIFY_SHORT_HOSTS = new Set(['spoti.fi', 'spotify.link']);
+const SHORT_CODE = /^[A-Za-z0-9_-]{3,40}$/;
 const SPOTIFY_ID = /^[A-Za-z0-9]{22}$/;
 const SPOTIFY_TYPES = ['album', 'playlist', 'track'] as const;
 type SpotifyType = (typeof SPOTIFY_TYPES)[number];
@@ -55,6 +57,15 @@ const parseSpotify = (url: URL): null | ParsedLink => {
     if (segments[0]?.startsWith('intl-')) segments = segments.slice(1);
     if (segments[0] === 'embed') segments = segments.slice(1);
     return spotify(segments[0], segments[1]);
+};
+
+/** spotify.link/<code> or spoti.fi/<code>: what it stands for is only known once mubox follows it. */
+const spotifyShort = (url: URL): null | ParsedLink => {
+    const segments = url.pathname.split('/').filter(Boolean);
+    const host = url.hostname.toLowerCase();
+    return segments.length === 1 && SHORT_CODE.test(segments[0])
+        ? { id: segments[0], kind: 'spotify', url: `https://${host}/${segments[0]}` }
+        : null;
 };
 
 const video = (id: null | string | undefined): null | ParsedLink =>
@@ -121,6 +132,8 @@ export function parseLink(raw: string): null | ParsedLink {
     }
     const spotifyUrl = urlOn(raw, SPOTIFY_HOSTS);
     if (spotifyUrl) return parseSpotify(spotifyUrl);
+    const shortUrl = urlOn(raw, SPOTIFY_SHORT_HOSTS);
+    if (shortUrl) return spotifyShort(shortUrl);
     const url = youtubeUrl(raw);
     if (!url) return null;
     const segments = url.pathname.split('/').filter(Boolean);

@@ -215,6 +215,7 @@ export const muboxEn = {
                 mix: 'Mix',
                 playlist: 'Playlist',
                 spotifyAlbum: 'Spotify album',
+                spotifyLink: 'Spotify link',
                 spotifyPlaylist: 'Spotify playlist',
                 spotifyTrack: 'Spotify song',
                 video: 'Video',
