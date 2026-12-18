@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useMemo, useState } from 'react';
+import { FocusEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import styles from './downloader.module.css';
@@ -14,22 +14,23 @@ import {
     useDownload,
 } from '/@/renderer/features/mubox/api/mubox-api';
 import { CheckPlaylistOptions } from '/@/renderer/features/mubox/api/types';
-import {
-    ActivityPanel,
-    RecentDownloads,
-} from '/@/renderer/features/mubox/downloader/activity-panel';
+import { ActivityPanel } from '/@/renderer/features/mubox/downloader/activity-panel';
 import { CheckResults, PlaylistActions } from '/@/renderer/features/mubox/downloader/check-results';
 import {
     linksText,
     useDownloaderStore,
 } from '/@/renderer/features/mubox/downloader/downloader-state.store';
 import { LinkComposer } from '/@/renderer/features/mubox/downloader/link-composer';
-import { PauseBanner } from '/@/renderer/features/mubox/downloader/pause-banner';
 import { CheckedItem, toCheckedItem } from '/@/renderer/features/mubox/downloader/types';
 import { useAddFiles } from '/@/renderer/features/mubox/downloader/use-add-files';
 import { useEta } from '/@/renderer/features/mubox/downloader/use-eta';
 import { appendEntries, reverseEntries } from '/@/renderer/features/mubox/lib/playlist-options';
-import { buildFinds, buildSelection, countOf } from '/@/renderer/features/mubox/lib/queue';
+import {
+    batchCounts,
+    buildFinds,
+    buildSelection,
+    countOf,
+} from '/@/renderer/features/mubox/lib/queue';
 import { toast } from '/@/shared/components/toast/toast';
 
 /**
@@ -59,15 +60,20 @@ const keepRowOptions = (old: CheckedItem, next: CheckedItem): CheckedItem => {
 };
 
 /**
- * The Downloader: paste links, Check, choose, Download, and watch the queue. The links, the Check results and the
- * picks are kept in the Downloader's store, so they are still there after a visit to another page; a Check started
- * before leaving still lands in it.
+ * The Downloader: paste links, find their songs, choose, Download, and watch the queue. The links, the results and
+ * the picks are kept in the Downloader's store, so they are still there after a visit to another page; a search
+ * started before leaving still lands in it.
+ *
+ * With nothing going on (no results, nothing waiting, failed or to check), the link box waits in the middle of the
+ * page. A search, or anything in the queue, moves it to the top: it glides up and shrinks to one line, and the
+ * results and the activity take the page under it. A click on it grows it again, at the top.
  */
 export const DownloaderPage = () => {
     const { t } = useTranslation();
     const queryClient = useQueryClient();
     const addFiles = useAddFiles();
     const { data: jobsData } = useQuery(muboxQueries.jobs());
+    const { data: findsData } = useQuery(muboxQueries.finds());
     const { etaText } = useEta();
 
     const text = useDownloaderStore((state) => linksText(state.chips, state.rest));
@@ -78,6 +84,7 @@ export const DownloaderPage = () => {
     const setStatus = useDownloaderStore((state) => state.setStatus);
     const setChecking = useDownloaderStore((state) => state.setChecking);
     const clearDownloader = useDownloaderStore((state) => state.clear);
+    const setSince = useDownloaderStore((state) => state.setSince);
     // the playlist being read again (Reload or Load more), for that button's spinner
     const [busy, setBusy] = useState<PlaylistActions['busy']>(null);
 
@@ -195,8 +202,46 @@ export const DownloaderPage = () => {
         [checkMutation, refreshJobs, setChecked, setChecking, setStatus, t],
     );
 
+    // songs still waiting, failed or to check: the queue has something to show
+    const open = useMemo(() => {
+        const counts = batchCounts(jobsData?.jobs ?? [], findsData?.finds ?? []);
+        return counts.waiting + counts.failed + counts.toCheck;
+    }, [findsData, jobsData]);
+    const docked = checked.length > 0 || checking || open > 0;
+    // at the top, the box is one line until it is clicked
+    const [expanded, setExpanded] = useState(false);
+    const compact = docked && !expanded;
+
+    // no gliding before the queue is known: a page opened with downloads going starts with the box at the top
+    const known = jobsData !== undefined && findsData !== undefined;
+    const [animate, setAnimate] = useState(false);
+    useEffect(() => {
+        if (!known) return undefined;
+        const frame = window.requestAnimationFrame(() => setAnimate(true));
+        return () => window.cancelAnimationFrame(frame);
+    }, [known]);
+
+    // the results and the activity start under the box, whatever its height while it moves
+    const dock = useRef<HTMLDivElement>(null);
+    const [dockHeight, setDockHeight] = useState(0);
+    useEffect(() => {
+        const node = dock.current;
+        if (!node) return undefined;
+        const observer = new ResizeObserver(() => setDockHeight(node.offsetHeight));
+        observer.observe(node);
+        return () => observer.disconnect();
+    }, []);
+
+    const collapse = (event: FocusEvent<HTMLDivElement>) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setExpanded(false);
+    };
+
     const handleCheck = () => {
-        if (text.trim()) runCheck(text.trim());
+        if (!text.trim()) return;
+        runCheck(text.trim());
+        // the box goes to the top as one line; a click grows it again
+        setExpanded(false);
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     };
 
     const handleWholePlaylist = (item: CheckedItem) => {
@@ -222,6 +267,8 @@ export const DownloaderPage = () => {
 
     const handleDownload = async () => {
         if (!selectedCount) return;
+        // a new batch starts here when nothing was going on: the ring counts from now
+        if (open === 0) setSince(Date.now() / 1000);
         try {
             const [data, found] = await Promise.all([
                 selection.length ? downloadMutation.mutateAsync(selection) : null,
@@ -257,8 +304,8 @@ export const DownloaderPage = () => {
         }
     };
 
-    // recent downloads take the results' place once they clear (right after Download)
-    const showRecent = checked.length === 0;
+    // Recently downloaded is hidden for now (it may get a tab of its own); the activity takes its room
+    const hasResults = checked.length > 0;
 
     return (
         <div
@@ -266,10 +313,18 @@ export const DownloaderPage = () => {
             data-dragging={addFiles.isDragging || undefined}
             {...(isLocalApp ? addFiles.dropProps : {})}
         >
-            <PauseBanner />
-            {/* stacked (narrow): link box, results or activity, then recent downloads; wide: activity on the right */}
-            <div className={styles.layout} data-recent={showRecent}>
-                <div className={styles.main}>
+            <div className={styles.stage}>
+                <div
+                    className={styles.dock}
+                    data-animate={animate || undefined}
+                    data-checking={checking || undefined}
+                    data-compact={compact || undefined}
+                    data-docked={docked || undefined}
+                    data-known={known || undefined}
+                    onBlur={collapse}
+                    onFocus={() => setExpanded(true)}
+                    ref={dock}
+                >
                     <LinkComposer
                         addFiles={
                             isLocalApp
@@ -280,22 +335,33 @@ export const DownloaderPage = () => {
                         onCheck={handleCheck}
                         status={status}
                     />
-                    <CheckResults
-                        actions={playlistActions}
-                        downloadEta={downloadEta}
-                        downloadHint={downloadHint}
-                        isDownloading={downloadMutation.isPending || findsMutation.isPending}
-                        items={checked}
-                        onChange={setChecked}
-                        onDownload={() => void handleDownload()}
-                        onWholePlaylist={handleWholePlaylist}
-                        selectedCount={selectedCount}
-                    />
                 </div>
-                <ActivityPanel />
-                {showRecent && (
-                    <div className={styles.recentArea}>
-                        <RecentDownloads />
+                {docked && (
+                    <div
+                        className={styles.content}
+                        style={{ paddingTop: `calc(${dockHeight}px + var(--theme-spacing-xl))` }}
+                    >
+                        {/* stacked (narrow): results, then activity; wide: activity on the right */}
+                        <div className={styles.layout} data-results={hasResults}>
+                            {hasResults && (
+                                <div className={styles.main}>
+                                    <CheckResults
+                                        actions={playlistActions}
+                                        downloadEta={downloadEta}
+                                        downloadHint={downloadHint}
+                                        isDownloading={
+                                            downloadMutation.isPending || findsMutation.isPending
+                                        }
+                                        items={checked}
+                                        onChange={setChecked}
+                                        onDownload={() => void handleDownload()}
+                                        onWholePlaylist={handleWholePlaylist}
+                                        selectedCount={selectedCount}
+                                    />
+                                </div>
+                            )}
+                            <ActivityPanel />
+                        </div>
                     </div>
                 )}
             </div>

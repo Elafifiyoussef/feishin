@@ -272,3 +272,51 @@ export function summarize(counts: Counts): ActivitySummary {
         waiting: countOf(counts, 'queued'),
     };
 }
+
+// --- the batch ring: where the songs of the current batch stand -------------------------------------------------
+
+export interface BatchCounts {
+    /** downloaded, or already in the library */
+    done: number;
+    /** failed, canceled or not found */
+    failed: number;
+    /** a Spotify song waiting for the user to pick its YouTube result */
+    toCheck: number;
+    /** waiting, being found or downloading */
+    waiting: number;
+}
+
+const FIND_WAITING = ['queued', 'running'];
+const FIND_FAILED = ['canceled', 'failed', 'not_found'];
+
+/**
+ * The songs of the current batch by where they stand. The batch is what is still open (waiting, failed or to
+ * check), plus what finished since `since` (when Download was pressed), or since the oldest open song when that
+ * is not known. Nothing open and no `since`: an empty batch.
+ */
+export function batchCounts(
+    jobs: { created: number; state: JobState }[],
+    finds: { created: number; state: string }[],
+    since = 0,
+): BatchCounts {
+    const openJobs = jobs.filter((job) => !['done', 'skipped'].includes(job.state));
+    const openFinds = finds.filter((find) => find.state !== 'found');
+    const oldestOpen = Math.min(
+        ...openJobs.map((job) => job.created),
+        ...openFinds.map((find) => find.created),
+    );
+    const start = since > 0 ? Math.min(since, oldestOpen) : oldestOpen;
+    return {
+        done: Number.isFinite(start)
+            ? jobs.filter((job) => ['done', 'skipped'].includes(job.state) && job.created >= start)
+                  .length
+            : 0,
+        failed: countStates(openJobs, ['canceled', 'failed']) + countStates(openFinds, FIND_FAILED),
+        toCheck: countStates(openFinds, ['needs_check']),
+        waiting:
+            countStates(openJobs, ['queued', 'running']) + countStates(openFinds, FIND_WAITING),
+    };
+}
+
+const countStates = (items: { state: string }[], states: string[]) =>
+    items.filter((item) => states.includes(item.state)).length;

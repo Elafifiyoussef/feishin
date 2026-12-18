@@ -26,6 +26,8 @@ interface MuboxPageProps {
     /** Right side of the header (search, buttons). */
     headerActions?: ReactNode;
     title: string;
+    /** Beside the title, before the count (a small status mark). */
+    titleAddon?: ReactNode;
 }
 
 /**
@@ -41,6 +43,7 @@ export const MuboxPage = ({
     footer,
     headerActions,
     title,
+    titleAddon,
 }: MuboxPageProps) => {
     const { t } = useTranslation();
     const { isAdmin, isSupported } = useMuboxAccess();
@@ -52,6 +55,7 @@ export const MuboxPage = ({
                 <PageHeader>
                     <LibraryHeaderBar ignoreMaxWidth>
                         <LibraryHeaderBar.Title>{title}</LibraryHeaderBar.Title>
+                        {canManage && titleAddon}
                         {canManage && count !== undefined && (
                             <LibraryHeaderBar.Badge>{count}</LibraryHeaderBar.Badge>
                         )}

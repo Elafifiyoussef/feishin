@@ -25,7 +25,10 @@ interface DownloaderState {
     setChecked: (next: ((current: CheckedItem[]) => CheckedItem[]) | CheckedItem[]) => void;
     setChecking: (checking: boolean) => void;
     setLinks: (chips: LinkChip[], rest: string) => void;
+    setSince: (since: number) => void;
     setStatus: (status: string) => void;
+    /** when Download started the current batch (seconds, as mubox's times), 0 when not known */
+    since: number;
     /** the line under the link box after a Check */
     status: string;
 }
@@ -53,6 +56,8 @@ export const useDownloaderStore = createWithEqualityFn<DownloaderState>()((set) 
         set((state) => ({ checked: typeof next === 'function' ? next(state.checked) : next })),
     setChecking: (checking) => set({ checking }),
     setLinks: (chips, rest) => set({ chips, rest }),
+    setSince: (since) => set({ since }),
     setStatus: (status) => set({ status }),
+    since: 0,
     status: '',
 }));

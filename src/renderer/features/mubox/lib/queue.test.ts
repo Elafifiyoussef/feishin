@@ -4,6 +4,7 @@ import { test } from 'node:test';
 
 import {
     afterClearMark,
+    batchCounts,
     buildFinds,
     buildSelection,
     entriesToDownload,
@@ -322,4 +323,31 @@ test('buildFinds: chosen songs of Spotify links, never in the YouTube selection 
         buildFinds([none]).map((f) => f.title),
         ['Lemon', 'Off'],
     );
+});
+
+test('batchCounts: the open songs, plus what finished since the oldest of them', () => {
+    const jobs = [
+        { created: 50, state: 'done' as const },
+        { created: 100, state: 'done' as const },
+        { created: 101, state: 'skipped' as const },
+        { created: 102, state: 'running' as const },
+        { created: 103, state: 'queued' as const },
+        { created: 104, state: 'failed' as const },
+    ];
+    const finds = [
+        { created: 99, state: 'needs_check' },
+        { created: 105, state: 'not_found' },
+        { created: 106, state: 'queued' },
+        { created: 98, state: 'found' },
+    ];
+    assert.deepEqual(batchCounts(jobs, finds), { done: 2, failed: 2, toCheck: 1, waiting: 3 });
+    // Download pressed earlier than the oldest open song: what finished since then counts too
+    assert.equal(batchCounts(jobs, finds, 40).done, 3);
+});
+
+test('batchCounts: nothing open is an empty batch, unless Download was pressed', () => {
+    const jobs = [{ created: 100, state: 'done' as const }];
+    assert.deepEqual(batchCounts(jobs, []), { done: 0, failed: 0, toCheck: 0, waiting: 0 });
+    assert.equal(batchCounts(jobs, [], 90).done, 1);
+    assert.equal(batchCounts(jobs, [], 110).done, 0);
 });

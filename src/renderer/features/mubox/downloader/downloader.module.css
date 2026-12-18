@@ -8,21 +8,67 @@
 .page {
     display: flex;
     flex-direction: column;
-    gap: var(--theme-spacing-xl);
     width: 100%;
     height: 100%;
     padding: var(--theme-spacing-md);
     container-type: inline-size;
 }
 
-/* One column on phones and narrow panes (that column scrolls); composer left and activity right when wide */
+/* The link box floats over the page: in the middle while nothing is going on, at the top once something is */
+.stage {
+    --dock-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --dock-time: 0.5s;
+
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.dock {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    z-index: 2;
+    visibility: hidden;
+    width: min(48rem, 100%);
+    transform: translate(-50%, -50%);
+
+    &[data-known] {
+        visibility: visible;
+    }
+
+    &[data-docked] {
+        top: 0;
+        transform: translate(-50%, 0);
+    }
+
+    &[data-compact] {
+        width: min(36rem, 100%);
+    }
+
+    /* the move and the size change ease out together, so the box glides rather than jumps */
+    &[data-animate] {
+        transition:
+            top var(--dock-time) var(--dock-ease),
+            transform var(--dock-time) var(--dock-ease),
+            width var(--dock-time) var(--dock-ease);
+    }
+}
+
+/* the results and the activity, under the box at the top (its height is set from the page) */
+.content {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+/* One column on phones and narrow panes (that column scrolls); results left and activity right when wide */
 .layout {
     display: grid;
     flex: 1 1 auto;
     grid-template-areas:
         'main'
-        'activity'
-        'recent';
+        'activity';
     grid-template-columns: minmax(0, 1fr);
     gap: var(--theme-spacing-xl);
     align-items: start;
@@ -52,11 +98,14 @@
     grid-area: activity;
 }
 
-.recent-area {
-    display: flex;
-    flex-direction: column;
-    grid-area: recent;
-    min-height: 0;
+/* no results: the activity is the whole page under the box, with no line before it */
+.layout[data-results='false'] {
+    grid-template-areas: 'activity';
+}
+
+.layout[data-results='false'] > .activity {
+    padding-top: 0;
+    border-top: none;
 }
 
 .results {
@@ -80,12 +129,9 @@
         overflow: hidden;
     }
 
-    /* no results: the link box on top, recent downloads filling the rest of the left column */
-    .layout[data-recent='true'] {
-        grid-template-areas:
-            'main activity'
-            'recent activity';
-        grid-template-rows: auto minmax(0, 1fr);
+    .layout[data-results='false'] {
+        grid-template-areas: 'activity';
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .main,
@@ -103,6 +149,11 @@
         overflow-y: auto;
         border-top: none;
         border-left: 1px solid var(--theme-colors-border);
+    }
+
+    .layout[data-results='false'] > .activity {
+        padding-left: 0;
+        border-left: none;
     }
 
     /* the check results take the room left under the link box and scroll inside */
@@ -231,44 +282,146 @@
     }
 }
 
-.banner {
+/* the link box with its buttons, and the hint line under it */
+.composer {
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--theme-spacing-md);
-    align-items: center;
-    justify-content: space-between;
-    padding: var(--theme-spacing-sm) var(--theme-spacing-md);
+    flex-direction: column;
+    gap: var(--theme-spacing-sm);
+}
+
+/* one block: the links on top, the buttons centered under them */
+.composer-box {
+    display: flex;
+    flex-direction: column;
+    gap: var(--theme-spacing-sm);
+    padding: var(--theme-spacing-sm);
+    cursor: text;
     background: var(--theme-colors-surface);
-    border: 1px solid var(--theme-colors-border);
-    border-left: 3px solid var(--theme-colors-state-warning);
+    border: 1px solid transparent;
     border-radius: var(--theme-radius-md);
+    transition: gap var(--dock-time) var(--dock-ease);
+
+    &:focus-within {
+        border-color: lighten(var(--theme-colors-border), 10%);
+    }
 }
 
-.banner-text {
-    flex: 1 1 12rem;
-    min-width: 0;
-    font-size: var(--theme-font-size-md);
-}
-
-/* the link box: chips inside it one after another, wrapping, with the typing after the last one */
+/* the chips one after another, wrapping, with the typing after the last one */
 .link-box {
     display: flex;
     flex-wrap: wrap;
     gap: var(--theme-spacing-xs);
     align-content: flex-start;
     align-items: center;
-    min-height: 7rem;
+    min-height: 9rem;
     max-height: 18rem;
-    padding: var(--theme-spacing-sm);
     overflow-y: auto;
-    cursor: text;
-    background: var(--theme-colors-surface);
-    border: 1px solid transparent;
-    border-radius: var(--theme-radius-md);
+    transition:
+        min-height var(--dock-time) var(--dock-ease),
+        max-height var(--dock-time) var(--dock-ease);
+}
 
-    &:focus-within {
-        border-color: lighten(var(--theme-colors-border), 10%);
+.composer-buttons {
+    display: flex;
+    gap: var(--theme-spacing-sm);
+    justify-content: center;
+    max-height: 3rem;
+    overflow: hidden;
+    cursor: default;
+    transition:
+        max-height var(--dock-time) var(--dock-ease),
+        opacity var(--dock-time) var(--dock-ease);
+}
+
+.composer > .hint {
+    text-align: center;
+}
+
+/* at the top and not clicked: one line of links, no buttons and no hint (except while searching) */
+.dock[data-compact] {
+    .composer-box {
+        gap: 0;
     }
+
+    .link-box {
+        min-height: 0;
+        max-height: 2.5rem;
+        overflow: hidden;
+    }
+
+    .composer-buttons {
+        max-height: 0;
+        pointer-events: none;
+        opacity: 0;
+    }
+}
+
+.dock[data-compact]:not([data-checking]) .composer > .hint {
+    display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .stage {
+        --dock-time: 0s;
+    }
+}
+
+/* beside the title: the batch in one ring, split by where its songs stand */
+.batch-ring {
+    flex-shrink: 0;
+    transform: rotate(-90deg);
+
+    circle {
+        stroke: var(--theme-colors-border);
+    }
+
+    circle[data-part='done'] {
+        stroke: var(--theme-colors-state-success);
+    }
+
+    circle[data-part='toCheck'] {
+        stroke: var(--theme-colors-state-warning);
+    }
+
+    circle[data-part='failed'] {
+        stroke: var(--theme-colors-state-error);
+    }
+}
+
+/* the wait YouTube asked for: the time left, in a pill whose outline empties as it runs out */
+.rate-pill {
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+
+    svg {
+        display: block;
+    }
+}
+
+.rate-pill-track,
+.rate-pill-left {
+    fill: none;
+    stroke-linecap: round;
+}
+
+.rate-pill-track {
+    stroke: var(--theme-colors-border);
+}
+
+.rate-pill-left {
+    stroke: var(--theme-colors-state-error);
+    transition: stroke-dasharray 1s linear;
+}
+
+.rate-pill-time {
+    position: absolute;
+    font-size: var(--theme-font-size-sm);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--theme-colors-foreground);
 }
 
 .link-chip {
@@ -316,7 +469,6 @@
     }
 }
 
-.composer-bar,
 .action-bar {
     display: flex;
     flex-wrap: wrap;

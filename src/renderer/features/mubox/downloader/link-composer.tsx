@@ -1,4 +1,4 @@
-import { KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { KeyboardEvent, MouseEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import styles from './downloader.module.css';
@@ -10,9 +10,7 @@ import {
     useDownloaderStore,
 } from '/@/renderer/features/mubox/downloader/downloader-state.store';
 import { isPersonalMix, ParsedLink, parseLink } from '/@/renderer/features/mubox/lib/links';
-import { Button } from '/@/shared/components/button/button';
-import { Group } from '/@/shared/components/group/group';
-import { Icon } from '/@/shared/components/icon/icon';
+import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 import { Pill } from '/@/shared/components/pill/pill';
 import { toast } from '/@/shared/components/toast/toast';
 
@@ -70,7 +68,7 @@ const kindOf = (chip: LinkChip) => {
 };
 
 /**
- * The link box and the Check button. Each link mubox accepts becomes a boxy chip inside the box, with its kind
+ * The link box, with Add files (the local app) and Find songs inside it. Each link mubox accepts becomes a boxy chip inside the box, with its kind
  * (video, playlist, album, mix or a Spotify kind) and an x; typing goes on after the last chip, and the chips wrap. Space or
  * Enter ends a link, a paste of several links gives several chips, Backspace in an empty box takes the last
  * chip away, Ctrl/Cmd + Enter checks. A double-click on a chip turns it back into text in its place: Enter or
@@ -175,6 +173,10 @@ export const LinkComposer = ({ addFiles, isChecking, onCheck, status }: LinkComp
         input.current?.focus();
     };
 
+    const focusTyping = (event: MouseEvent<HTMLDivElement>) => {
+        if (event.target === event.currentTarget) input.current?.focus();
+    };
+
     const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
         if (event.key === 'Enter') {
             event.preventDefault();
@@ -188,94 +190,95 @@ export const LinkComposer = ({ addFiles, isChecking, onCheck, status }: LinkComp
     };
 
     return (
-        <section data-tour="downloader-links">
+        <section className={styles.composer} data-tour="downloader-links">
             {/* a click anywhere in the box, between chips too, goes on typing */}
-            <div
-                className={styles.linkBox}
-                onClick={(event) => {
-                    if (event.target === event.currentTarget) input.current?.focus();
-                }}
-            >
-                {chips.map((chip, index) =>
-                    index === editing ? (
-                        <input
-                            aria-label={t('mubox.downloader.check.editLink')}
-                            autoFocus
-                            className={styles.linkChipEdit}
-                            key="editing"
-                            onBlur={() => finishEdit(true, false)}
-                            onChange={(event) => setDraft(event.currentTarget.value)}
-                            onKeyDown={handleEditKeyDown}
-                            value={draft}
-                        />
-                    ) : (
-                        <Pill
-                            className={styles.linkChip}
-                            data-invalid={isInvalidChip(chip) || undefined}
-                            key={
-                                isInvalidChip(chip) ? `invalid:${index}` : `${chip.kind}:${chip.id}`
-                            }
-                            onDoubleClick={() => startEdit(index)}
-                            onRemove={() => remove(chip)}
-                            radius="sm"
-                            removeButtonProps={{
-                                'aria-label': t('mubox.downloader.check.removeLink'),
-                            }}
-                            title={
-                                isInvalidChip(chip)
-                                    ? t('mubox.downloader.check.invalidLink')
-                                    : `${chip.url}\n${t('mubox.downloader.check.editHint')}`
-                            }
-                            withRemoveButton
-                        >
-                            <span className={styles.linkChipKind}>
-                                {t(`mubox.downloader.check.kind.${kindOf(chip)}`)}
-                            </span>
-                            {isInvalidChip(chip) ? chip.text : chip.id}
-                        </Pill>
-                    ),
-                )}
-                <input
-                    aria-label={t('mubox.downloader.check.label')}
-                    className={styles.linkInput}
-                    onBlur={(event) => handleChange(event.currentTarget.value, true)}
-                    onChange={(event) => handleChange(event.currentTarget.value)}
-                    onKeyDown={handleKeyDown}
-                    onPaste={() => {
-                        pasted.current = true;
-                    }}
-                    placeholder={chips.length ? '' : t('mubox.downloader.check.placeholder')}
-                    ref={input}
-                    value={rest}
-                />
-            </div>
-            <div className={styles.composerBar}>
-                <span aria-live="polite" className={styles.hint}>
-                    {status || t('mubox.downloader.check.hint')}
-                </span>
-                {/* the buttons stay together on the right */}
-                <Group gap="sm" wrap="nowrap">
+            <div className={styles.composerBox} onClick={focusTyping}>
+                <div className={styles.linkBox} onClick={focusTyping}>
+                    {chips.map((chip, index) =>
+                        index === editing ? (
+                            <input
+                                aria-label={t('mubox.downloader.check.editLink')}
+                                autoFocus
+                                className={styles.linkChipEdit}
+                                key="editing"
+                                onBlur={() => finishEdit(true, false)}
+                                onChange={(event) => setDraft(event.currentTarget.value)}
+                                onKeyDown={handleEditKeyDown}
+                                value={draft}
+                            />
+                        ) : (
+                            <Pill
+                                className={styles.linkChip}
+                                data-invalid={isInvalidChip(chip) || undefined}
+                                key={
+                                    isInvalidChip(chip)
+                                        ? `invalid:${index}`
+                                        : `${chip.kind}:${chip.id}`
+                                }
+                                onDoubleClick={() => startEdit(index)}
+                                onRemove={() => remove(chip)}
+                                radius="sm"
+                                removeButtonProps={{
+                                    'aria-label': t('mubox.downloader.check.removeLink'),
+                                }}
+                                title={
+                                    isInvalidChip(chip)
+                                        ? t('mubox.downloader.check.invalidLink')
+                                        : `${chip.url}\n${t('mubox.downloader.check.editHint')}`
+                                }
+                                withRemoveButton
+                            >
+                                <span className={styles.linkChipKind}>
+                                    {t(`mubox.downloader.check.kind.${kindOf(chip)}`)}
+                                </span>
+                                {isInvalidChip(chip) ? chip.text : chip.id}
+                            </Pill>
+                        ),
+                    )}
+                    <input
+                        aria-label={t('mubox.downloader.check.label')}
+                        className={styles.linkInput}
+                        onBlur={(event) => handleChange(event.currentTarget.value, true)}
+                        onChange={(event) => handleChange(event.currentTarget.value)}
+                        onKeyDown={handleKeyDown}
+                        onPaste={() => {
+                            pasted.current = true;
+                        }}
+                        placeholder={chips.length ? '' : t('mubox.downloader.check.placeholder')}
+                        ref={input}
+                        value={rest}
+                    />
+                </div>
+                {/* the buttons sit in the box, centered under the links: one block with it */}
+                <div className={styles.composerButtons}>
                     {addFiles && (
-                        <Button
-                            leftSection={<Icon icon="folder" />}
+                        <ActionIcon
+                            aria-label={t('mubox.addFiles.hint')}
+                            icon="paperclip"
+                            iconProps={{ size: 'lg' }}
                             loading={addFiles.isAdding}
                             onClick={addFiles.onAdd}
+                            size="lg"
+                            tooltip={{ label: t('mubox.addFiles.hint') }}
                             variant="default"
-                        >
-                            {t('mubox.addFiles.button')}
-                        </Button>
+                        />
                     )}
-                    <Button
+                    <ActionIcon
+                        aria-label={t('mubox.downloader.check.button')}
                         disabled={!value.trim()}
-                        leftSection={<Icon icon="search" />}
+                        icon="search"
+                        iconProps={{ size: 'lg' }}
                         loading={isChecking}
                         onClick={onCheck}
+                        size="lg"
+                        tooltip={{ label: t('mubox.downloader.check.button') }}
                         variant="filled"
-                    >
-                        {t('mubox.downloader.check.button')}
-                    </Button>
-                </Group>
+                    />
+                </div>
             </div>
+            <span aria-live="polite" className={styles.hint}>
+                {status || t('mubox.downloader.check.hint')}
+            </span>
         </section>
     );
 };

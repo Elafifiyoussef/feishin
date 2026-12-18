@@ -7,6 +7,7 @@ export const muboxEn = {
         added_one: '{{count}} file added to the library.',
         added_other: '{{count}} files added to the library.',
         button: 'Add files...',
+        hint: 'Add audio files from this PC',
         skipped_one: '{{name}} was not added: {{reason}}.',
         skipped_other: '{{count}} files were not added ({{name}}: {{reason}}).',
     },
@@ -201,17 +202,18 @@ export const muboxEn = {
             title: 'Activity',
         },
         banner: {
-            paused: 'Paused until {{time}}',
-            pausedReason: 'YouTube refused requests',
+            slowDown:
+                'YouTube asked mubox to slow down for a while. Downloads start again by themselves when the timer ends.',
+            slowDownTime: 'Downloads start again in {{time}}',
             tryNow: 'Try now',
         },
         check: {
-            button: 'Check',
+            button: 'Find songs',
             checking: 'Checking, a few seconds per link',
             editHint: 'Double-click to edit',
             editLink: 'Edit this link',
             failedMany: '{{count}} links could not be checked',
-            hint: 'Enter adds a link, Ctrl + Enter checks',
+            hint: 'Enter adds a link, Ctrl + Enter finds the songs',
             invalidLink: 'Not a link mubox can check. Double-click to edit it.',
             kind: {
                 album: 'Album',
@@ -229,8 +231,7 @@ export const muboxEn = {
             okAll_other: '{{count}} links ok',
             okSome: '{{ok}} of {{total}} ok',
             personalMix: 'My Mix links cannot be downloaded.',
-            placeholder:
-                'Paste or type YouTube or YouTube Music links (videos, playlists, albums or mixes), or Spotify playlist, album or song links',
+            placeholder: 'Paste songs, albums or playlists from YouTube, YouTube Music or Spotify',
             removeLink: 'Remove this link',
         },
         choose: {
@@ -291,6 +292,9 @@ export const muboxEn = {
             videos_other: '{{count}} videos',
             videosOf: '{{chosen}} of {{count}} videos',
             wholePlaylist: 'Whole playlist instead',
+        },
+        ring: {
+            done: '{{count}} downloaded',
         },
         spotify: {
             album: 'Spotify album',
