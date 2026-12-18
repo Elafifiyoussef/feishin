@@ -182,6 +182,8 @@ export interface Job {
     requested_by?: null | string;
     requested_name?: null | string;
     state: JobState;
+    /** the title tag mubox wrote in the file: the name Navidrome knows the song by */
+    tag_title?: null | string;
     title: null | string;
     updated: number;
     uploader?: null | string;
