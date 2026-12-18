@@ -84,11 +84,32 @@ test('recentItems: downloaded songs and copies after the Clear all mark', () => 
 
 test('sortItems: newest first by default, and every order breaks ties newest first', () => {
     const items = [
-        { artist: 'b', created: 1, source: 'Y', status: 'failed', title: 'beta', updated: 1 },
-        { artist: 'a', created: 2, source: 'X', status: 'progress', title: 'alpha', updated: 2 },
-        { artist: 'a', created: 3, source: 'X', status: 'check', title: 'gamma', updated: 3 },
+        {
+            artist: 'b',
+            created: 1,
+            source: 'Y',
+            status: 'failed' as const,
+            title: 'beta',
+            updated: 1,
+        },
+        {
+            artist: 'a',
+            created: 2,
+            source: 'X',
+            status: 'progress' as const,
+            title: 'alpha',
+            updated: 2,
+        },
+        {
+            artist: 'a',
+            created: 3,
+            source: 'X',
+            status: 'check' as const,
+            title: 'gamma',
+            updated: 3,
+        },
     ];
-    const titles = (key: string) =>
+    const titles = (key: 'artist' | 'name' | 'newest' | 'oldest' | 'source' | 'status') =>
         sortItems(items, key).map((item: { title: string }) => item.title);
     assert.deepEqual(titles('newest'), ['gamma', 'alpha', 'beta']);
     assert.deepEqual(titles('oldest'), ['beta', 'alpha', 'gamma']);
@@ -100,9 +121,9 @@ test('sortItems: newest first by default, and every order breaks ties newest fir
 
 test('filterItems and itemSources: by status and by album or playlist', () => {
     const items = [
-        { source: 'Road trip', status: 'failed' },
-        { source: null, status: 'progress' },
-        { source: 'Album', status: 'check' },
+        { source: 'Road trip', status: 'failed' as const },
+        { source: null, status: 'progress' as const },
+        { source: 'Album', status: 'check' as const },
     ];
     assert.equal(filterItems(items).length, 3);
     assert.deepEqual(filterItems(items, ['failed', 'check']), [items[0], items[2]]);
