@@ -42,8 +42,25 @@
         transform: translate(-50%, 0);
     }
 
+    /* at the top and not clicked: one line of links, no buttons and no hint (except while searching) */
     &[data-compact] {
         width: min(36rem, 100%);
+
+        .composer-box {
+            gap: 0;
+        }
+
+        .link-box {
+            min-height: 0;
+            max-height: 2.5rem;
+            overflow: hidden;
+        }
+
+        .composer-buttons {
+            max-height: 0;
+            pointer-events: none;
+            opacity: 0;
+        }
     }
 
     /* the move and the size change ease out together, so the box glides rather than jumps */
@@ -335,25 +352,6 @@
 
 .composer > .hint {
     text-align: center;
-}
-
-/* at the top and not clicked: one line of links, no buttons and no hint (except while searching) */
-.dock[data-compact] {
-    .composer-box {
-        gap: 0;
-    }
-
-    .link-box {
-        min-height: 0;
-        max-height: 2.5rem;
-        overflow: hidden;
-    }
-
-    .composer-buttons {
-        max-height: 0;
-        pointer-events: none;
-        opacity: 0;
-    }
 }
 
 .dock[data-compact]:not([data-checking]) .composer > .hint {
