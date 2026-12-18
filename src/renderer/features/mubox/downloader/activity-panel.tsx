@@ -678,7 +678,7 @@ const ItemList = ({
     if (items.length === 0) return <p className={styles.empty}>{empty}</p>;
     if (view === 'grid') {
         return (
-            <ul className={`${styles.cardGrid} ${styles.scrollY}`}>
+            <ul className={styles.cardGrid}>
                 {items.map((item) => (
                     <ActivityCard item={item} key={item.key} />
                 ))}

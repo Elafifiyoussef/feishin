@@ -155,9 +155,14 @@
     align-items: center;
 }
 
-/* the songs as square cards, as many to a row as fit */
+/*
+ * The songs as square cards, as many to a row as fit. The grid keeps its full height (the list around it
+ * scrolls): a card clips what overflows it, so a grid squeezed into the column would shrink every row to a
+ * sliver and pile the cards on one another.
+ */
 .card-grid {
     display: grid;
+    flex-shrink: 0;
     grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
     gap: var(--theme-spacing-md);
     align-content: start;
