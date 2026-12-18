@@ -3,6 +3,8 @@ import { createWithEqualityFn } from 'zustand/traditional';
 
 import { ItemStatus, SortKey } from '/@/renderer/features/mubox/lib/activity-items';
 
+export type ListName = 'activity' | 'recent';
+
 /** How one list of the Downloader shows: cards or rows, its order and its filter. */
 export interface ListView {
     sort: SortKey;
@@ -12,8 +14,6 @@ export interface ListView {
     statuses: ItemStatus[];
     view: 'grid' | 'list';
 }
-
-export type ListName = 'activity' | 'recent';
 
 /**
  * How Activity and Recently downloaded show, kept on this PC with the app's other saved settings; whether
