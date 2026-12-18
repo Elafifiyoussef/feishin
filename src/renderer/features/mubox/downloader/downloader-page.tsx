@@ -14,12 +14,16 @@ import {
     useDownload,
 } from '/@/renderer/features/mubox/api/mubox-api';
 import { CheckPlaylistOptions } from '/@/renderer/features/mubox/api/types';
-import { ActivityPanel } from '/@/renderer/features/mubox/downloader/activity-panel';
+import {
+    ActivityPanel,
+    RecentDownloads,
+} from '/@/renderer/features/mubox/downloader/activity-panel';
 import { CheckResults, PlaylistActions } from '/@/renderer/features/mubox/downloader/check-results';
 import {
     linksText,
     useDownloaderStore,
 } from '/@/renderer/features/mubox/downloader/downloader-state.store';
+import { useDownloaderViewStore } from '/@/renderer/features/mubox/downloader/downloader-view.store';
 import { LinkComposer } from '/@/renderer/features/mubox/downloader/link-composer';
 import { CheckedItem, toCheckedItem } from '/@/renderer/features/mubox/downloader/types';
 import { useAddFiles } from '/@/renderer/features/mubox/downloader/use-add-files';
@@ -32,6 +36,7 @@ import {
     buildSelection,
     countOf,
 } from '/@/renderer/features/mubox/lib/queue';
+import { Icon } from '/@/shared/components/icon/icon';
 import { toast } from '/@/shared/components/toast/toast';
 
 /**
@@ -212,7 +217,10 @@ export const DownloaderPage = () => {
         const counts = batchCounts(jobsData?.jobs ?? [], findsData?.finds ?? []);
         return counts.waiting + counts.failed + counts.toCheck;
     }, [findsData, jobsData]);
-    const docked = checked.length > 0 || checking || open > 0;
+    const recentOpen = useDownloaderViewStore((state) => state.recentOpen);
+    const setRecentOpen = useDownloaderViewStore((state) => state.setRecentOpen);
+    // Recently downloaded opens over the cards area, so the box goes to the top for it too
+    const docked = checked.length > 0 || checking || open > 0 || recentOpen;
     // at the top, the box is one line until it is clicked
     const [expanded, setExpanded] = useState(false);
     const compact = docked && !expanded;
@@ -312,7 +320,6 @@ export const DownloaderPage = () => {
         }
     };
 
-    // Recently downloaded is hidden for now (it may get a tab of its own); the activity takes its room
     const hasResults = checked.length > 0;
 
     return (
@@ -344,34 +351,54 @@ export const DownloaderPage = () => {
                         status={status}
                     />
                 </div>
-                {docked && (
+                {docked ? (
                     <div
                         className={styles.content}
                         style={{ paddingTop: `calc(${dockHeight}px + var(--theme-spacing-xl))` }}
                     >
-                        {/* stacked (narrow): results, then activity; wide: activity on the right */}
-                        <div className={styles.layout} data-results={hasResults}>
-                            {hasResults && (
-                                <div className={styles.main}>
-                                    <CheckResults
-                                        actions={playlistActions}
-                                        downloadEta={downloadEta}
-                                        downloadHint={downloadHint}
-                                        isDownloading={
-                                            downloadMutation.isPending || findsMutation.isPending
-                                        }
-                                        items={checked}
-                                        onChange={setChecked}
-                                        onDownload={() => void handleDownload()}
-                                        onWholePlaylist={handleWholePlaylist}
-                                        selectedCount={selectedCount}
-                                    />
+                        <div className={styles.contentBody}>
+                            {/* stacked (narrow): results, then activity; wide: activity on the right */}
+                            <div className={styles.layout} data-results={hasResults}>
+                                {hasResults && (
+                                    <div className={styles.main}>
+                                        <CheckResults
+                                            actions={playlistActions}
+                                            downloadEta={downloadEta}
+                                            downloadHint={downloadHint}
+                                            isDownloading={
+                                                downloadMutation.isPending ||
+                                                findsMutation.isPending
+                                            }
+                                            items={checked}
+                                            onChange={setChecked}
+                                            onDownload={() => void handleDownload()}
+                                            onWholePlaylist={handleWholePlaylist}
+                                            selectedCount={selectedCount}
+                                        />
+                                    </div>
+                                )}
+                                <ActivityPanel />
+                            </div>
+                            {/* over the cards area only: the header, the timer and the box stay in reach */}
+                            {recentOpen && (
+                                <div className={styles.recentPanel}>
+                                    <RecentDownloads />
                                 </div>
                             )}
-                            <ActivityPanel />
                         </div>
                     </div>
+                ) : (
+                    <div className={styles.content} />
                 )}
+                <button
+                    aria-expanded={recentOpen}
+                    className={styles.recentBar}
+                    onClick={() => setRecentOpen(!recentOpen)}
+                    type="button"
+                >
+                    {t('mubox.downloader.activity.recent')}
+                    <Icon icon={recentOpen ? 'arrowDownS' : 'arrowUpS'} />
+                </button>
             </div>
         </div>
     );

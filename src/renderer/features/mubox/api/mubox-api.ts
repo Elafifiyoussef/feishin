@@ -263,7 +263,8 @@ export const useQueuePause = (): PauseState | undefined => {
 export const useFindAction = () => {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: ({ action, id }: { action: 'cancel' | 'retry'; id: number }) =>
+        // clear: remove one not found, failed or canceled from the list
+        mutationFn: ({ action, id }: { action: 'cancel' | 'clear' | 'retry'; id: number }) =>
             muboxFetch<{ ok: boolean }>(`/finds/${id}/${action}`, { method: 'POST' }),
         onSettled: () => queryClient.invalidateQueries({ queryKey: muboxKeys.finds() }),
     });
@@ -308,7 +309,8 @@ export const useWrongSong = () => {
 export const useJobAction = () => {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: ({ action, id }: { action: 'cancel' | 'retry'; id: number }) =>
+        // clear: remove a failed or canceled one from the list
+        mutationFn: ({ action, id }: { action: 'cancel' | 'clear' | 'retry'; id: number }) =>
             muboxFetch<Job>(`/jobs/${id}/${action}`, { method: 'POST' }),
         onSettled: () => queryClient.invalidateQueries({ queryKey: muboxKeys.jobs() }),
     });

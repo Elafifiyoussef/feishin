@@ -12,36 +12,42 @@ import {
     useFindsAction,
     useJobAction,
     useJobsBulkAction,
+    useQueuePause,
 } from '/@/renderer/features/mubox/api/mubox-api';
+import { Find, FindState, Job, JobState } from '/@/renderer/features/mubox/api/types';
+import { MuboxCover, YoutubeCover } from '/@/renderer/features/mubox/components/mubox-cover';
 import {
-    Find,
-    FindsResponse,
-    FindState,
-    Job,
-    JobsResponse,
-    JobState,
-} from '/@/renderer/features/mubox/api/types';
-import { MuboxCover } from '/@/renderer/features/mubox/components/mubox-cover';
+    ActivityToolbar,
+    MenuItems,
+    ToolbarAction,
+} from '/@/renderer/features/mubox/downloader/activity-toolbar';
+import { BatchRing } from '/@/renderer/features/mubox/downloader/batch-ring';
 import { formatDuration } from '/@/renderer/features/mubox/downloader/check-results';
 import { openChooseSongDialog } from '/@/renderer/features/mubox/downloader/choose-song-dialog';
+import { openConfirmDialog } from '/@/renderer/features/mubox/downloader/confirm-dialog';
+import { useDownloaderViewStore } from '/@/renderer/features/mubox/downloader/downloader-view.store';
 import { useRecentClearStore } from '/@/renderer/features/mubox/downloader/recent-clear.store';
 import { useEta } from '/@/renderer/features/mubox/downloader/use-eta';
 import { useOpenInLibrary } from '/@/renderer/features/mubox/downloader/use-open-in-library';
 import { openWrongSongDialog } from '/@/renderer/features/mubox/downloader/wrong-song-dialog';
 import { useMuboxAccess } from '/@/renderer/features/mubox/hooks/use-mubox-access';
 import {
-    afterClearMark,
-    recentClearMark,
-    splitActivity,
-    splitFinds,
-    summarize,
-} from '/@/renderer/features/mubox/lib/queue';
+    ActivityItem,
+    activityItems,
+    filterItems,
+    itemSources,
+    recentItems,
+    shortError,
+    sortItems,
+} from '/@/renderer/features/mubox/lib/activity-items';
+import { recentClearMark } from '/@/renderer/features/mubox/lib/queue';
 import { AppRoute } from '/@/renderer/router/routes';
+import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 import { Button } from '/@/shared/components/button/button';
+import { DropdownMenu } from '/@/shared/components/dropdown-menu/dropdown-menu';
 import { AppIconSelection, Icon, IconColor } from '/@/shared/components/icon/icon';
 import { Spinner } from '/@/shared/components/spinner/spinner';
 import { TextScrolling } from '/@/shared/components/text-scrolling/text-scrolling';
-import { TextTitle } from '/@/shared/components/text-title/text-title';
 import { Text } from '/@/shared/components/text/text';
 import { toast } from '/@/shared/components/toast/toast';
 
@@ -242,7 +248,8 @@ const ActiveRow = memo(({ job }: { job: Job }) => {
 
     const status =
         job.state === 'failed'
-            ? job.error || t('mubox.downloader.activity.note.failed')
+            ? shortError(job.error, t('mubox.downloader.activity.networkError')) ||
+              t('mubox.downloader.activity.note.failed')
             : job.state === 'running'
               ? t('mubox.downloader.activity.note.downloading')
               : job.state === 'canceled'
@@ -321,7 +328,8 @@ const FindRow = memo(({ find }: { find: Find }) => {
             : find.state === 'not_found'
               ? t('mubox.downloader.activity.note.notFound')
               : find.state === 'failed'
-                ? find.note || t('mubox.downloader.activity.note.failed')
+                ? shortError(find.note, t('mubox.downloader.activity.networkError')) ||
+                  t('mubox.downloader.activity.note.failed')
                 : find.state === 'running'
                   ? t('mubox.downloader.activity.note.finding')
                   : find.state === 'canceled'
@@ -441,271 +449,362 @@ const RecentRow = memo(
     },
 );
 
-/** One count in the summary: a colored state icon and the number, with the full words on hover. */
-const SummaryCount = ({
-    count,
-    label,
-    state,
-}: {
-    count: number;
-    label: string;
-    state: RowState;
-}) => {
+type Item = ActivityItem<Job, Find>;
+
+/** What a card or a row can do: its ⋮ menu, and the one step its chip offers (Retry, Choose). */
+const useItemActions = (item: Item) => {
+    const { t } = useTranslation();
+    const { isAdmin } = useMuboxAccess();
+    const jobAction = useJobAction();
+    const findAction = useFindAction();
+    const { open } = useOpenInLibrary();
+    const { find, job } = item;
+    const onError = (error: Error) => toast.error({ message: getMuboxErrorMessage(error) });
+
+    const run = (verb: 'cancel' | 'clear' | 'retry') => {
+        if (job) jobAction.mutate({ action: verb, id: job.id }, { onError });
+        else if (find) findAction.mutate({ action: verb, id: find.id }, { onError });
+    };
+    const busy = jobAction.isPending || findAction.isPending;
+    const state = job?.state ?? find?.state;
+
+    const menu: ToolbarAction[] = [];
+    if (find?.state === 'needs_check') {
+        menu.push({
+            icon: 'warn',
+            key: 'choose',
+            label: t('mubox.downloader.activity.actions.chooseVideo'),
+            onClick: () => openChooseSongDialog(find),
+        });
+    }
+    if (state === 'queued' || state === 'needs_check') {
+        menu.push({
+            icon: 'x',
+            key: 'cancel',
+            label: t('mubox.downloader.activity.actions.cancel'),
+            onClick: () => run('cancel'),
+        });
+    }
+    if (item.status === 'failed') {
+        menu.push(
+            {
+                icon: 'refresh',
+                key: 'retry',
+                label: t('mubox.downloader.activity.actions.retry'),
+                onClick: () => run('retry'),
+            },
+            {
+                icon: 'delete',
+                key: 'clear',
+                label: t('mubox.downloader.activity.actions.remove'),
+                onClick: () => run('clear'),
+            },
+        );
+    }
+    if (item.status === 'done' && job) {
+        menu.push({
+            icon: 'album',
+            key: 'open',
+            label: t('mubox.downloader.activity.actions.openAlbum'),
+            onClick: () => void open(job, item.title),
+        });
+        if (isAdmin && job.state === 'done' && job.find_id) {
+            menu.push({
+                danger: true,
+                icon: 'warn',
+                key: 'wrong',
+                label: t('mubox.downloader.activity.actions.wrongSong'),
+                onClick: () => openWrongSongDialog(job.id, item.title),
+            });
+        }
+    }
+    if (item.videoId) {
+        menu.push({
+            href: trackUrl(item.videoId),
+            icon: 'externalLink',
+            key: 'youtube',
+            label: t('mubox.downloader.activity.actions.openYoutube'),
+            onClick: () => {},
+        });
+    }
+
+    const chip =
+        find?.state === 'needs_check'
+            ? {
+                  label: t('mubox.downloader.activity.actions.choose'),
+                  onClick: () => openChooseSongDialog(find),
+                  warn: true,
+              }
+            : item.status === 'failed'
+              ? {
+                    label: t('mubox.downloader.activity.actions.retry'),
+                    onClick: () => run('retry'),
+                    warn: false,
+                }
+              : null;
+
+    return { busy, chip, menu };
+};
+
+/** The mark of where an item stands, with its error (short) on hover when it failed. */
+const ItemMark = ({ item }: { item: Item }) => {
+    const { t } = useTranslation();
+    const state: RowState = item.job
+        ? item.job.state
+        : item.find
+          ? FIND_STATE[item.find.state]
+          : 'done';
     const mark = STATE_ICON[state];
+    const error =
+        item.status === 'failed'
+            ? shortError(
+                  item.job?.error ?? item.find?.note,
+                  t('mubox.downloader.activity.networkError'),
+              ) || t(`mubox.downloader.activity.states.${state}`)
+            : t(`mubox.downloader.activity.states.${state}`);
     return (
-        <span aria-label={label} className={styles.summaryCount} role="img" title={label}>
-            <Icon color={mark.color} icon={mark.icon} />
-            {count}
+        <span aria-label={error} className={styles.cardMark} role="img" title={error}>
+            <Icon animate={mark.spin ? 'spin' : undefined} color={mark.color} icon={mark.icon} />
         </span>
     );
 };
 
 /**
- * Downloading, waiting and failed as colored icons on the left; the time left, short, on the right. Spotify
- * songs still to find on YouTube count as waiting, being searched for as running, not found as failed.
+ * One song as a square card: its cover fills it, the album or playlist it came from on top with the ⋮ menu, and
+ * its title (to the song) with artist and length at the bottom. A song that failed offers Retry there, one that
+ * waits for the user's pick offers Choose, with an attention mark.
  */
-const Summary = ({ data, finds }: { data?: JobsResponse; finds?: FindsResponse }) => {
+const ActivityCard = memo(({ item }: { item: Item }) => {
     const { t } = useTranslation();
-    const { etaShort, etaText } = useEta();
-
-    if (!data) return null;
-
-    const jobs = summarize(data.counts);
-    const findCounts = finds?.counts ?? {};
-    const running = jobs.running + (findCounts.running ?? 0);
-    const waiting = jobs.waiting + (findCounts.queued ?? 0);
-    const failed =
-        jobs.failed +
-        (findCounts.not_found ?? 0) +
-        (findCounts.failed ?? 0) +
-        (findCounts.canceled ?? 0);
-    const toCheck = findCounts.needs_check ?? 0;
-    const busy = running + waiting > 0 && !data.pause.paused;
-    const eta = busy ? etaShort(running + waiting) : '';
-
-    if (running + waiting + failed + toCheck === 0) {
-        return (
-            <div aria-live="polite" className={styles.summary}>
-                {t('mubox.downloader.activity.idle')}
-            </div>
-        );
-    }
+    const { busy, chip, menu } = useItemActions(item);
+    const { job } = item;
 
     return (
-        <div aria-live="polite" className={styles.summary}>
-            <div className={styles.summaryCounts}>
-                {running > 0 && (
-                    <SummaryCount
-                        count={running}
-                        label={t('mubox.downloader.activity.summary.running', { count: running })}
-                        state="running"
-                    />
+        <li className={styles.card}>
+            {item.status === 'done' && job ? (
+                <MuboxCover fill videoId={job.video_id} />
+            ) : (
+                <YoutubeCover fill videoId={item.videoId} />
+            )}
+            <div className={styles.cardTop}>
+                {item.source ? (
+                    <span className={styles.cardSource} title={item.source}>
+                        {item.source}
+                    </span>
+                ) : (
+                    <span />
                 )}
-                {waiting > 0 && (
-                    <SummaryCount
-                        count={waiting}
-                        label={t('mubox.downloader.activity.summary.waiting', { count: waiting })}
-                        state="queued"
-                    />
-                )}
-                {toCheck > 0 && (
-                    <SummaryCount
-                        count={toCheck}
-                        label={t('mubox.downloader.activity.summary.needsCheck', {
-                            count: toCheck,
-                        })}
-                        state="needs_check"
-                    />
-                )}
-                {failed > 0 && (
-                    <SummaryCount
-                        count={failed}
-                        label={t('mubox.downloader.activity.summary.failed', { count: failed })}
-                        state="failed"
-                    />
+                {menu.length > 0 && (
+                    <DropdownMenu position="bottom-end">
+                        <DropdownMenu.Target>
+                            <ActionIcon
+                                aria-label={t('mubox.downloader.toolbar.more')}
+                                icon="ellipsisVertical"
+                                title={t('mubox.downloader.toolbar.more')}
+                                variant="default"
+                            />
+                        </DropdownMenu.Target>
+                        <DropdownMenu.Dropdown>
+                            <MenuItems actions={menu} />
+                        </DropdownMenu.Dropdown>
+                    </DropdownMenu>
                 )}
             </div>
-            {eta && (
-                <span
-                    className={styles.summaryEta}
-                    title={t('mubox.downloader.activity.summary.timeLeftHint', {
-                        eta: etaText(running + waiting),
-                    })}
-                >
-                    {eta}
-                </span>
-            )}
-        </div>
+            <div className={styles.cardBottom}>
+                <div className={styles.cardState}>
+                    {chip && (
+                        <Button
+                            leftSection={chip.warn ? <Icon color="warn" icon="warn" /> : undefined}
+                            loading={!chip.warn && busy}
+                            onClick={chip.onClick}
+                            size="compact-sm"
+                            variant="default"
+                        >
+                            {chip.label}
+                        </Button>
+                    )}
+                    <ItemMark item={item} />
+                </div>
+                <div className={styles.cardText}>
+                    {job ? (
+                        job.library_path && item.status === 'done' ? (
+                            <LibraryLink job={job} />
+                        ) : (
+                            <TitleLink job={job} />
+                        )
+                    ) : (
+                        <div className={styles.line} title={item.title}>
+                            <TextScrolling fw={500} size="md" {...SCROLL}>
+                                {item.title}
+                            </TextScrolling>
+                        </div>
+                    )}
+                    <MetaLine parts={[item.artist, formatDuration(item.duration)]} />
+                </div>
+            </div>
+        </li>
+    );
+});
+
+/** The time left for what is on its way, short, beside the ring; the long form on hover. */
+const TimeLeft = ({ count, paused }: { count: number; paused: boolean }) => {
+    const { t } = useTranslation();
+    const { etaShort, etaText } = useEta();
+    const eta = count > 0 && !paused ? etaShort(count) : '';
+    if (!eta) return null;
+    return (
+        <span
+            className={styles.summaryEta}
+            title={t('mubox.downloader.activity.summary.timeLeftHint', { eta: etaText(count) })}
+        >
+            {eta}
+        </span>
     );
 };
 
-const ListSection = ({
-    action,
-    children,
-    kind,
-    many,
-    title,
+/** The items as cards or as rows, as the toolbar says; rows are the detailed form (status line, details). */
+const ItemList = ({
+    empty,
+    items,
+    view,
 }: {
-    /** a button for the whole list, on the right of the title */
-    action?: React.ReactNode;
-    children: React.ReactNode;
-    kind?: 'active' | 'failed';
-    /** three rows or more: the list keeps room for three before it scrolls */
-    many?: boolean;
-    title: string;
-}) => (
-    <section className={styles.activitySection} data-kind={kind} data-many={many || undefined}>
-        {action ? (
-            <div className={styles.sectionHead}>
-                <h3 className={styles.groupHead}>{title}</h3>
-                {action}
-            </div>
-        ) : (
-            <h3 className={styles.groupHead}>{title}</h3>
-        )}
-        {children}
-    </section>
-);
+    empty: string;
+    items: Item[];
+    view: 'grid' | 'list';
+}) => {
+    const { i18n } = useTranslation();
+    const { isAdmin } = useMuboxAccess();
+
+    if (items.length === 0) return <p className={styles.empty}>{empty}</p>;
+    if (view === 'grid') {
+        return (
+            <ul className={`${styles.cardGrid} ${styles.scrollY}`}>
+                {items.map((item) => (
+                    <ActivityCard item={item} key={item.key} />
+                ))}
+            </ul>
+        );
+    }
+    return (
+        <ul className={`${styles.list} ${styles.scrollY}`}>
+            {items.map((item) =>
+                item.status === 'done' && item.job ? (
+                    <RecentRow
+                        canDelete={isAdmin}
+                        job={item.job}
+                        key={item.key}
+                        locale={i18n.language}
+                    />
+                ) : item.job ? (
+                    <ActiveRow job={item.job} key={item.key} />
+                ) : item.find ? (
+                    <FindRow find={item.find} key={item.key} />
+                ) : null,
+            )}
+        </ul>
+    );
+};
 
 /**
- * The activity panel: what is happening now, what failed (only when something did), and the newest
- * few finished downloads. The full history is in the library tools.
+ * Activity: what is on its way, what failed and what waits for the user's pick, as cards or rows. Downloaded
+ * songs leave it for Recently downloaded. The toolbar has the batch ring, the order, the view, the filter and,
+ * in its ⋮ menu, Cancel all (asked first), Retry all and Clear all failed.
  */
 export const ActivityPanel = () => {
     const { t } = useTranslation();
     const { data, isLoading } = useQuery(muboxQueries.jobs());
-    // Spotify songs being found on YouTube show with the downloads, in the same rows (ADR-0014)
+    // Spotify songs being found on YouTube show with the downloads, as the same cards (ADR-0014)
     const { data: findsData } = useQuery(muboxQueries.finds());
+    const pause = useQueuePause();
+    const view = useDownloaderViewStore((state) => state.activity);
 
     const bulk = useJobsBulkAction();
     const findsBulk = useFindsAction();
 
-    const activity = useMemo(() => (data ? splitActivity(data.jobs) : null), [data]);
-    const finds = useMemo(() => splitFinds(findsData?.finds ?? []), [findsData]);
+    const all = useMemo(
+        () => activityItems(data?.jobs ?? [], findsData?.finds ?? []),
+        [data, findsData],
+    );
+    const shown = useMemo(
+        () => sortItems(filterItems(all, view.statuses), view.sort),
+        [all, view.sort, view.statuses],
+    );
 
     if (isLoading) return <Spinner container />;
-    if (!data || !activity) return null;
-
-    // a running download is left to finish, so only waiting ones can be canceled
-    const hasWaiting =
-        activity.active.some((job) => job.state === 'queued') ||
-        finds.active.some((find) => find.state === 'queued');
-    const failedCount = activity.failed.length + finds.failed.length;
-    const activeCount = activity.active.length + finds.active.length;
+    if (!data) return null;
 
     const onError = (error: Error) => toast.error({ message: getMuboxErrorMessage(error) });
-    type Bulk = 'cancel' | 'clear' | 'retry';
-    const findsVerb = (what: Bulk) => (what === 'cancel' ? 'cancel-all' : what);
-    const runBulk = (what: Bulk) => {
-        if (activity.active.length || activity.failed.length) {
-            bulk.mutate(what, { onError });
-        }
-        if (finds.active.length || finds.failed.length) {
-            findsBulk.mutate(findsVerb(what), { onError });
-        }
-    };
-    const bulkBusy = (what: Bulk) =>
-        (bulk.isPending && bulk.variables === what) ||
-        (findsBulk.isPending && findsBulk.variables === findsVerb(what));
+    const waiting = all.filter(
+        (item) => item.job?.state === 'queued' || item.find?.state === 'queued',
+    ).length;
+    const failed = all.filter((item) => item.status === 'failed');
+    const onTheirWay = all.filter((item) => item.status === 'progress').length;
+
+    const actions: ToolbarAction[] = [];
+    if (waiting > 0) {
+        actions.push({
+            danger: true,
+            icon: 'x',
+            key: 'cancel-all',
+            label: t('mubox.downloader.activity.actions.cancelAll'),
+            onClick: () =>
+                openConfirmDialog({
+                    body: t('mubox.downloader.activity.cancelAllBody', { count: waiting }),
+                    cancel: t('mubox.downloader.activity.actions.keep'),
+                    confirm: t('mubox.downloader.activity.actions.cancelAll'),
+                    onConfirm: () => {
+                        bulk.mutate('cancel', { onError });
+                        findsBulk.mutate('cancel-all', { onError });
+                    },
+                    title: t('mubox.downloader.activity.cancelAllTitle'),
+                }),
+        });
+    }
+    if (failed.length > 0) {
+        actions.push(
+            {
+                icon: 'refresh',
+                key: 'retry-all',
+                label: t('mubox.downloader.activity.actions.retryAll'),
+                onClick: () => {
+                    if (failed.some((item) => item.job)) bulk.mutate('retry', { onError });
+                    if (failed.some((item) => item.find)) findsBulk.mutate('retry', { onError });
+                },
+            },
+            {
+                icon: 'delete',
+                key: 'clear-all',
+                // forgets them, for when Cancel all was meant as "never mind"; nothing was downloaded for them
+                label: t('mubox.downloader.activity.actions.clearAllFailed'),
+                onClick: () => {
+                    if (failed.some((item) => item.job)) bulk.mutate('clear', { onError });
+                    if (failed.some((item) => item.find)) findsBulk.mutate('clear', { onError });
+                },
+            },
+        );
+    }
 
     return (
         <aside className={styles.activity}>
-            {/* title and the one-line summary under it, as one compact header */}
-            <div className={styles.activityHead}>
-                <TextTitle fw={600} order={4}>
-                    {t('mubox.downloader.activity.title')}
-                </TextTitle>
-                <Summary data={data} finds={findsData} />
-            </div>
-
-            {/* songs from Spotify whose YouTube result doesn't clearly match: nothing downloads until the user
-                chooses one or pastes a link */}
-            {finds.check.length > 0 && (
-                <ListSection kind="failed" title={t('mubox.downloader.activity.needsCheck')}>
-                    <ul className={`${styles.list} ${styles.scrollY}`}>
-                        {finds.check.map((find) => (
-                            <FindRow find={find} key={`find-${find.id}`} />
-                        ))}
-                    </ul>
-                </ListSection>
-            )}
-
-            {failedCount > 0 && (
-                <ListSection
-                    action={
-                        <div className={styles.actions}>
-                            {/* forgets them, for when Cancel all was meant as "never mind" */}
-                            <Button
-                                loading={bulkBusy('clear')}
-                                onClick={() => runBulk('clear')}
-                                size="compact-sm"
-                                tooltip={{
-                                    label: t('mubox.downloader.activity.actions.clearFailedHint'),
-                                }}
-                                variant="default"
-                            >
-                                {t('mubox.downloader.activity.actions.clearList')}
-                            </Button>
-                            <Button
-                                loading={bulkBusy('retry')}
-                                onClick={() => runBulk('retry')}
-                                size="compact-sm"
-                                variant="default"
-                            >
-                                {t('mubox.downloader.activity.actions.retryAll')}
-                            </Button>
-                        </div>
-                    }
-                    kind="failed"
-                    title={t('mubox.downloader.activity.failed')}
-                >
-                    <ul className={`${styles.list} ${styles.scrollY}`}>
-                        {activity.failed.map((job) => (
-                            <ActiveRow job={job} key={job.id} />
-                        ))}
-                        {finds.failed.map((find) => (
-                            <FindRow find={find} key={`find-${find.id}`} />
-                        ))}
-                    </ul>
-                </ListSection>
-            )}
-
-            {activeCount > 0 && (
-                <ListSection
-                    action={
-                        hasWaiting ? (
-                            <Button
-                                loading={bulkBusy('cancel')}
-                                onClick={() => runBulk('cancel')}
-                                size="compact-sm"
-                                variant="default"
-                            >
-                                {t('mubox.downloader.activity.actions.cancelAll')}
-                            </Button>
-                        ) : undefined
-                    }
-                    kind="active"
-                    many={activeCount >= 3}
-                    title={t('mubox.downloader.activity.inProgress')}
-                >
-                    {/* Long batches scroll inside this box instead of pushing the page down */}
-                    <div
-                        aria-label={t('mubox.downloader.activity.inProgress')}
-                        className={styles.scrollBox}
-                        role="region"
-                        tabIndex={0}
-                    >
-                        <ul className={styles.listBare}>
-                            {activity.active.map((job) => (
-                                <ActiveRow job={job} key={job.id} />
-                            ))}
-                            {finds.active.map((find) => (
-                                <FindRow find={find} key={`find-${find.id}`} />
-                            ))}
-                        </ul>
-                    </div>
-                </ListSection>
-            )}
+            <ActivityToolbar
+                actions={actions}
+                lead={
+                    <>
+                        <BatchRing />
+                        <TimeLeft count={onTheirWay} paused={Boolean(pause?.paused)} />
+                    </>
+                }
+                list="activity"
+            />
+            <ItemList
+                empty={
+                    all.length === 0
+                        ? t('mubox.downloader.activity.idle')
+                        : t('mubox.downloader.toolbar.nothingShown')
+                }
+                items={shown}
+                view={view.view}
+            />
         </aside>
     );
 };
@@ -713,24 +812,24 @@ export const ActivityPanel = () => {
 const CLEARED_TOAST = 'mubox-recent-cleared';
 
 /**
- * The newest few finished downloads. Shown in the left column under the link box whenever there are no
- * check results (after Download the results clear, so this takes their place). "Clear list" only hides
- * what is listed now (see recent-clear.store): the jobs, the files and the library are left alone, and
- * the toast offers Undo.
+ * Recently downloaded: the downloaded songs, as cards or rows, with the same toolbar as Activity (filtered by
+ * album or playlist). Clear all only hides what is listed now (see recent-clear.store): the jobs, the files and
+ * the library are left alone, and the toast offers Undo.
  */
 export const RecentDownloads = () => {
-    const { i18n, t } = useTranslation();
-    const { isAdmin } = useMuboxAccess();
+    const { t } = useTranslation();
     // the same polled /jobs query as the activity panel
     const { data } = useQuery(muboxQueries.jobs());
     const mark = useRecentClearStore((state) => state.mark);
     const setMark = useRecentClearStore((state) => state.setMark);
-    const recent = useMemo(
-        () => (data ? splitActivity(afterClearMark(data.jobs, mark)).recent : null),
-        [data, mark],
-    );
+    const view = useDownloaderViewStore((state) => state.recent);
 
-    if (!recent) return null;
+    const all = useMemo(() => recentItems(data?.jobs ?? [], mark), [data, mark]);
+    const sources = useMemo(() => itemSources(all), [all]);
+    const shown = useMemo(
+        () => sortItems(filterItems(all, [], view.sources), view.sort),
+        [all, view.sort, view.sources],
+    );
 
     const clearList = () => {
         if (!data) return;
@@ -751,42 +850,37 @@ export const RecentDownloads = () => {
     };
 
     return (
-        <ListSection
-            action={
-                recent.length > 0 ? (
-                    <Button
-                        onClick={clearList}
-                        size="compact-sm"
-                        tooltip={{ label: t('mubox.downloader.activity.actions.clearListHint') }}
-                        variant="default"
-                    >
-                        {t('mubox.downloader.activity.actions.clearList')}
-                    </Button>
-                ) : undefined
-            }
-            title={t('mubox.downloader.activity.recent')}
-        >
-            {recent.length === 0 ? (
-                <p className={styles.empty}>
-                    {mark > 0
-                        ? t('mubox.downloader.activity.recentCleared')
-                        : t('mubox.downloader.activity.recentEmpty')}
-                </p>
-            ) : (
-                <ul className={`${styles.list} ${styles.scrollY}`}>
-                    {recent.map((job) => (
-                        <RecentRow
-                            canDelete={isAdmin}
-                            job={job}
-                            key={job.id}
-                            locale={i18n.language}
-                        />
-                    ))}
-                </ul>
-            )}
+        <section className={styles.activity}>
+            <ActivityToolbar
+                actions={
+                    all.length > 0
+                        ? [
+                              {
+                                  icon: 'delete',
+                                  key: 'clear-all',
+                                  label: t('mubox.downloader.activity.actions.clearAll'),
+                                  onClick: clearList,
+                              },
+                          ]
+                        : []
+                }
+                list="recent"
+                sources={sources}
+            />
+            <ItemList
+                empty={
+                    all.length > 0
+                        ? t('mubox.downloader.toolbar.nothingShown')
+                        : mark > 0
+                          ? t('mubox.downloader.activity.recentCleared')
+                          : t('mubox.downloader.activity.recentEmpty')
+                }
+                items={shown}
+                view={view.view}
+            />
             <Link className={styles.seeAll} to={AppRoute.LIBRARY_SONGS}>
                 {t('mubox.downloader.activity.seeAll')}
             </Link>
-        </ListSection>
+        </section>
     );
 };

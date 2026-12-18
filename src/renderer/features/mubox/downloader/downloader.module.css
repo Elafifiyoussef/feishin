@@ -20,7 +20,9 @@
     --dock-time: 0.5s;
 
     position: relative;
+    display: flex;
     flex: 1 1 auto;
+    flex-direction: column;
     min-height: 0;
 }
 
@@ -76,8 +78,162 @@
 /* the results and the activity, under the box at the top (its height is set from the page) */
 .content {
     display: flex;
+    flex: 1 1 auto;
     flex-direction: column;
-    height: 100%;
+    min-height: 0;
+}
+
+/* the cards area: Recently downloaded opens over it, and over nothing else */
+.content-body {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.recent-panel {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    background: var(--theme-colors-background);
+
+    > .activity {
+        flex: 1 1 auto;
+        min-height: 0;
+        padding: 0;
+        overflow-y: auto;
+        border: none;
+    }
+}
+
+/* at the bottom of the page: opens and closes Recently downloaded */
+.recent-bar {
+    display: flex;
+    flex-shrink: 0;
+    gap: var(--theme-spacing-xs);
+    align-items: center;
+    justify-content: center;
+    padding: var(--theme-spacing-sm) 0 0;
+    margin-top: var(--theme-spacing-md);
+    font: inherit;
+    font-size: var(--theme-font-size-sm);
+    font-weight: 600;
+    color: var(--theme-colors-foreground);
+    cursor: pointer;
+    background: transparent;
+    border: none;
+    border-top: 1px solid var(--theme-colors-border);
+
+    &:hover {
+        color: var(--theme-colors-foreground-muted);
+    }
+
+    &:focus-visible {
+        outline: 1px solid var(--theme-colors-primary-filled);
+        outline-offset: 2px;
+    }
+}
+
+/* over Activity and Recently downloaded: ring and order on the left; view, filter and ⋮ on the right */
+.toolbar {
+    display: flex;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    gap: var(--theme-spacing-sm) var(--theme-spacing-md);
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: var(--theme-spacing-sm);
+    border-bottom: 1px solid var(--theme-colors-border);
+}
+
+.toolbar-side {
+    display: flex;
+    gap: var(--theme-spacing-sm);
+    align-items: center;
+}
+
+/* the songs as square cards, as many to a row as fit */
+.card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+    gap: var(--theme-spacing-md);
+    align-content: start;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+.card {
+    position: relative;
+    aspect-ratio: 1;
+    overflow: hidden;
+    background: var(--theme-colors-surface);
+    border: 1px solid var(--theme-colors-border);
+    border-radius: var(--theme-radius-md);
+
+    /* the cover fills the card, under everything else */
+    > :first-child {
+        position: absolute;
+        inset: 0;
+    }
+}
+
+.card-top,
+.card-bottom {
+    position: absolute;
+    right: var(--theme-spacing-xs);
+    left: var(--theme-spacing-xs);
+    z-index: 1;
+    display: flex;
+    gap: var(--theme-spacing-xs);
+}
+
+.card-top {
+    top: var(--theme-spacing-xs);
+    align-items: flex-start;
+    justify-content: space-between;
+}
+
+.card-bottom {
+    bottom: var(--theme-spacing-xs);
+    flex-direction: column;
+}
+
+.card-source {
+    max-width: 75%;
+    padding: 2px var(--theme-spacing-sm);
+    overflow: hidden;
+    font-size: var(--theme-font-size-xs);
+    font-weight: 500;
+    color: var(--theme-colors-foreground);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    background: alpha(var(--theme-colors-background), 0.85);
+    border-radius: var(--theme-radius-sm);
+}
+
+.card-state {
+    display: flex;
+    gap: var(--theme-spacing-xs);
+    align-items: center;
+    justify-content: flex-end;
+}
+
+.card-mark {
+    display: inline-flex;
+    padding: 4px;
+    background: alpha(var(--theme-colors-background), 0.85);
+    border-radius: 50%;
+}
+
+.card-text {
+    min-width: 0;
+    padding: var(--theme-spacing-xs) var(--theme-spacing-sm);
+    background: alpha(var(--theme-colors-background), 0.85);
+    border-radius: var(--theme-radius-sm);
 }
 
 /* One column on phones and narrow panes (that column scrolls); results left and activity right when wide */
