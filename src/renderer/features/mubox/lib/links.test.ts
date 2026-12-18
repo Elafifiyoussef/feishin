@@ -190,3 +190,29 @@ test('Spotify links mubox can not read stay text', () => {
         assert.equal(parseLink(raw), null, raw);
     }
 });
+
+test('a YouTube Music album page is a playlist; other browse pages are not links', () => {
+    assert.deepEqual(
+        parseLink('https://music.youtube.com/browse/MPREb_4pL8gzRtw1p?feature=share'),
+        {
+            id: 'MPREb_4pL8gzRtw1p',
+            kind: 'playlist',
+            url: 'https://music.youtube.com/browse/MPREb_4pL8gzRtw1p',
+        },
+    );
+    assert.deepEqual(
+        parseLink('https://music.youtube.com/browse/VLPLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG'),
+        {
+            id: 'PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG',
+            kind: 'playlist',
+            url: 'https://www.youtube.com/playlist?list=PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG',
+        },
+    );
+    for (const raw of [
+        'https://music.youtube.com/browse/UCuAXFkgsw1L7xaCfnd5JJOw',
+        'https://music.youtube.com/browse/FEmusic_home',
+        'https://www.youtube.com/browse/MPREb_4pL8gzRtw1p',
+    ]) {
+        assert.equal(parseLink(raw), null, raw);
+    }
+});

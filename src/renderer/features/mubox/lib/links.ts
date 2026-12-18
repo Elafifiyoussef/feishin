@@ -5,7 +5,9 @@
  * or album page most likely wants that, and the Check results still let them pick single songs. The same goes
  * for a mix (`RD...`, the endless list YouTube makes from a song): the video is the song the mix is read from,
  * so it comes first. Only a private list or a personal mix, which cannot be downloaded, leaves the video alone.
- * A Spotify playlist, album or song link is its own kind (mubox reads only its song information, ADR-0014).
+ * A YouTube Music album page (`music.youtube.com/browse/MPREb_...`) is a playlist: mubox's Check reads it as the
+ * album's own playlist. A Spotify playlist, album or song link is its own kind (mubox reads only its song information,
+ * ADR-0014).
  */
 
 export interface ParsedLink {
@@ -30,6 +32,8 @@ const PLAYLIST_ID = /^[A-Za-z0-9_-]{10,}$/;
 const PLAYLIST_PREFIXES = ['PL', 'OLAK5uy_', 'UU', 'FL', 'RDCLAK5uy_'];
 const PERSONAL_MIXES = ['RDMM', 'RDTMAK5uy_'];
 const VIDEO_PATHS = new Set(['embed', 'live', 'shorts']);
+// music.youtube.com/browse/<id>: an album's page
+const ALBUM_PAGE = /^MPREb_[A-Za-z0-9_-]+$/;
 const SPOTIFY_HOSTS = new Set(['open.spotify.com', 'play.spotify.com']);
 const SPOTIFY_ID = /^[A-Za-z0-9]{22}$/;
 const SPOTIFY_TYPES = ['album', 'playlist', 'track'] as const;
@@ -132,5 +136,12 @@ export function parseLink(raw: string): null | ParsedLink {
     if (VIDEO_PATHS.has(head)) return video(segments[1]);
     // `&v=` on a playlist link is mubox's own way to name a mix's song
     if (head === 'playlist') return playlist(list, v);
+    // a YouTube Music album page, or a playlist's page (VL<id>)
+    if (head === 'browse' && url.hostname.toLowerCase() === 'music.youtube.com') {
+        const page = segments[1] ?? '';
+        if (ALBUM_PAGE.test(page))
+            return { id: page, kind: 'playlist', url: `https://music.youtube.com/browse/${page}` };
+        return page.startsWith('VL') ? playlist(page) : null;
+    }
     return null;
 }

@@ -45,15 +45,16 @@ const split = (text: string, finished: boolean, known: ParsedLink[]) => {
 };
 
 /**
- * What a chip says it is: an album link (OLAK5uy_) is a playlist to mubox, but the person knows it as an album.
- * A Spotify link says which Spotify kind it is (playlist, album or song).
+ * What a chip says it is: an album link (OLAK5uy_) or album page (MPREb_) is a playlist to mubox, but the person knows
+ * it as an album. A Spotify link says which Spotify kind it is (playlist, album or song).
  */
 const kindOf = (chip: ParsedLink) => {
     if (chip.kind === 'spotify') {
         const type = chip.spotifyType ?? 'playlist';
         return `spotify${type[0].toUpperCase()}${type.slice(1)}`;
     }
-    return chip.kind === 'playlist' && chip.id.startsWith('OLAK5uy_') ? 'album' : chip.kind;
+    const isAlbum = ['MPREb_', 'OLAK5uy_'].some((prefix) => chip.id.startsWith(prefix));
+    return chip.kind === 'playlist' && isAlbum ? 'album' : chip.kind;
 };
 
 /**
