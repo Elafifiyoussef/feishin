@@ -37,12 +37,11 @@ export const BatchRing = () => {
 
     const shown = PARTS.filter((part) => counts[part] > 0);
     const gap = shown.length > 1 ? GAP : 0;
-    let start = 0;
-    const arcs = shown.map((part) => {
+    // each part starts where the parts before it end
+    const arcs = shown.map((part, index) => {
         const share = (counts[part] / total) * 100;
-        const arc = { length: Math.max(share - gap, 0.5), part, start };
-        start += share;
-        return arc;
+        const before = shown.slice(0, index).reduce((n, p) => n + counts[p], 0);
+        return { length: Math.max(share - gap, 0.5), part, start: (before / total) * 100 };
     });
 
     const label = [

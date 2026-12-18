@@ -40,6 +40,18 @@ export interface ActivitySummary {
     waiting: number;
 }
 
+/** Where the songs of the current batch stand (batchCounts). */
+export interface BatchCounts {
+    /** downloaded, or already in the library */
+    done: number;
+    /** failed, canceled or not found */
+    failed: number;
+    /** a Spotify song waiting for the user to pick its YouTube result */
+    toCheck: number;
+    /** waiting, being found or downloading */
+    waiting: number;
+}
+
 export type Eta =
     | { hours: number; minutes: number; unit: 'hours' }
     | { minutes: number; unit: 'minutes' }
@@ -274,17 +286,6 @@ export function summarize(counts: Counts): ActivitySummary {
 }
 
 // --- the batch ring: where the songs of the current batch stand -------------------------------------------------
-
-export interface BatchCounts {
-    /** downloaded, or already in the library */
-    done: number;
-    /** failed, canceled or not found */
-    failed: number;
-    /** a Spotify song waiting for the user to pick its YouTube result */
-    toCheck: number;
-    /** waiting, being found or downloading */
-    waiting: number;
-}
 
 const FIND_WAITING = ['queued', 'running'];
 const FIND_FAILED = ['canceled', 'failed', 'not_found'];
