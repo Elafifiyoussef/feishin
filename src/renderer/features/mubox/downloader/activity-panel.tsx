@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { memo, ReactNode, useMemo, useState } from 'react';
+import { createContext, memo, ReactNode, useContext, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
@@ -22,11 +22,13 @@ import {
     ToolbarAction,
 } from '/@/renderer/features/mubox/downloader/activity-toolbar';
 import { BatchRing } from '/@/renderer/features/mubox/downloader/batch-ring';
-import { formatDuration } from '/@/renderer/features/mubox/downloader/check-results';
 import { openChooseSongDialog } from '/@/renderer/features/mubox/downloader/choose-song-dialog';
 import { openConfirmDialog } from '/@/renderer/features/mubox/downloader/confirm-dialog';
+import { useDownloaderStore } from '/@/renderer/features/mubox/downloader/downloader-state.store';
 import { useDownloaderViewStore } from '/@/renderer/features/mubox/downloader/downloader-view.store';
+import { formatDuration } from '/@/renderer/features/mubox/downloader/format-duration';
 import { useRecentClearStore } from '/@/renderer/features/mubox/downloader/recent-clear.store';
+import { CheckedItem } from '/@/renderer/features/mubox/downloader/types';
 import { useEta } from '/@/renderer/features/mubox/downloader/use-eta';
 import { useOpenInLibrary } from '/@/renderer/features/mubox/downloader/use-open-in-library';
 import { openWrongSongDialog } from '/@/renderer/features/mubox/downloader/wrong-song-dialog';
@@ -35,8 +37,12 @@ import {
     ActivityItem,
     activityItems,
     filterItems,
+    foundItems,
     itemSources,
+    pickAllFound,
+    pickFound,
     recentItems,
+    removeFound,
     shortError,
     sortItems,
 } from '/@/renderer/features/mubox/lib/activity-items';
@@ -44,6 +50,7 @@ import { recentClearMark } from '/@/renderer/features/mubox/lib/queue';
 import { AppRoute } from '/@/renderer/router/routes';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 import { Button } from '/@/shared/components/button/button';
+import { Checkbox } from '/@/shared/components/checkbox/checkbox';
 import { DropdownMenu } from '/@/shared/components/dropdown-menu/dropdown-menu';
 import { AppIconSelection, Icon, IconColor } from '/@/shared/components/icon/icon';
 import { Spinner } from '/@/shared/components/spinner/spinner';
@@ -449,7 +456,17 @@ const RecentRow = memo(
     },
 );
 
+/** What a found song's ⋮ menu can ask the page for, by the index of its search result. */
+export interface FoundActions {
+    /** reads the next songs of a playlist that goes on */
+    onLoadMore: (item: number) => void;
+    /** finds the whole playlist a video link also names, in that video's place */
+    onWholePlaylist: (item: number) => void;
+}
+
 type Item = ActivityItem<Job, Find>;
+
+const FoundActionsContext = createContext<FoundActions | null>(null);
 
 /** What a card or a row can do: its ⋮ menu, and the one step its chip offers (Retry, Choose). */
 const useItemActions = (item: Item) => {
@@ -458,7 +475,9 @@ const useItemActions = (item: Item) => {
     const jobAction = useJobAction();
     const findAction = useFindAction();
     const { open } = useOpenInLibrary();
-    const { find, job } = item;
+    const setChecked = useDownloaderStore((state) => state.setChecked);
+    const foundActions = useContext(FoundActionsContext);
+    const { find, found, job } = item;
     const onError = (error: Error) => toast.error({ message: getMuboxErrorMessage(error) });
 
     const run = (verb: 'cancel' | 'clear' | 'retry') => {
@@ -469,6 +488,39 @@ const useItemActions = (item: Item) => {
     const state = job?.state ?? find?.state;
 
     const menu: ToolbarAction[] = [];
+    if (found) {
+        if (found.more && foundActions) {
+            menu.push({
+                icon: 'add',
+                key: 'more',
+                label: t('mubox.downloader.results.loadMoreSongs'),
+                onClick: () => foundActions.onLoadMore(found.item),
+            });
+        }
+        if (found.wholeUrl && foundActions) {
+            menu.push({
+                icon: 'playlist',
+                key: 'whole',
+                label: t('mubox.downloader.results.wholePlaylist'),
+                onClick: () => foundActions.onWholePlaylist(found.item),
+            });
+        }
+        menu.push({
+            icon: 'x',
+            key: 'remove',
+            label: t('mubox.downloader.results.remove'),
+            onClick: () => setChecked((current) => removeFound(current, found)),
+        });
+        if (found.entry !== null) {
+            menu.push({
+                danger: true,
+                icon: 'delete',
+                key: 'remove-link',
+                label: t('mubox.downloader.results.removeLink'),
+                onClick: () => setChecked((current) => removeFound(current, found, true)),
+            });
+        }
+    }
     if (find?.state === 'needs_check') {
         menu.push({
             icon: 'warn',
@@ -569,13 +621,64 @@ const ItemMark = ({ item }: { item: Item }) => {
     );
 };
 
+/** The ⋮ menu of a card or a row: what can be done with that one song. */
+const ItemMenu = ({ menu }: { menu: ToolbarAction[] }) => {
+    const { t } = useTranslation();
+    if (menu.length === 0) return null;
+    return (
+        <DropdownMenu position="bottom-end">
+            <DropdownMenu.Target>
+                <ActionIcon
+                    aria-label={t('mubox.downloader.toolbar.more')}
+                    icon="ellipsisVertical"
+                    title={t('mubox.downloader.toolbar.more')}
+                    variant="default"
+                />
+            </DropdownMenu.Target>
+            <DropdownMenu.Dropdown>
+                <MenuItems actions={menu} />
+            </DropdownMenu.Dropdown>
+        </DropdownMenu>
+    );
+};
+
+/**
+ * A found song's checkbox: picked songs download with Download. A song already in the library has nothing to
+ * pick, only its mark.
+ */
+const FoundPick = ({ item }: { item: Item }) => {
+    const { t } = useTranslation();
+    const setChecked = useDownloaderStore((state) => state.setChecked);
+    const { found } = item;
+    if (!found) return null;
+    if (found.owned) {
+        const label = t('mubox.downloader.results.inLibrary');
+        return (
+            <span aria-label={label} className={styles.cardMark} role="img" title={label}>
+                <Icon color="success" icon="success" />
+            </span>
+        );
+    }
+    return (
+        <Checkbox
+            aria-label={t('mubox.downloader.results.pick')}
+            checked={found.picked}
+            onChange={(event) => {
+                const on = event.currentTarget.checked;
+                setChecked((current) => pickFound(current, found, on));
+            }}
+            size="xs"
+            title={t('mubox.downloader.results.pick')}
+        />
+    );
+};
+
 /**
  * One song as a square card: its cover fills it, the album or playlist it came from on top with the ⋮ menu, and
  * its title (to the song) with artist and length at the bottom. A song that failed offers Retry there, one that
- * waits for the user's pick offers Choose, with an attention mark.
+ * waits for the user's pick offers Choose, with an attention mark. A song a search found has its checkbox there.
  */
 const ActivityCard = memo(({ item }: { item: Item }) => {
-    const { t } = useTranslation();
     const { busy, chip, menu } = useItemActions(item);
     const { job } = item;
 
@@ -594,21 +697,7 @@ const ActivityCard = memo(({ item }: { item: Item }) => {
                 ) : (
                     <span />
                 )}
-                {menu.length > 0 && (
-                    <DropdownMenu position="bottom-end">
-                        <DropdownMenu.Target>
-                            <ActionIcon
-                                aria-label={t('mubox.downloader.toolbar.more')}
-                                icon="ellipsisVertical"
-                                title={t('mubox.downloader.toolbar.more')}
-                                variant="default"
-                            />
-                        </DropdownMenu.Target>
-                        <DropdownMenu.Dropdown>
-                            <MenuItems actions={menu} />
-                        </DropdownMenu.Dropdown>
-                    </DropdownMenu>
-                )}
+                <ItemMenu menu={menu} />
             </div>
             <div className={styles.cardBottom}>
                 <div className={styles.cardState}>
@@ -623,7 +712,7 @@ const ActivityCard = memo(({ item }: { item: Item }) => {
                             {chip.label}
                         </Button>
                     )}
-                    <ItemMark item={item} />
+                    {item.found ? <FoundPick item={item} /> : <ItemMark item={item} />}
                 </div>
                 <div className={styles.cardText}>
                     {job ? (
@@ -642,6 +731,33 @@ const ActivityCard = memo(({ item }: { item: Item }) => {
                     <MetaLine parts={[item.artist, formatDuration(item.duration)]} />
                 </div>
             </div>
+        </li>
+    );
+});
+
+/** A song a search found, as a row: its checkbox, cover, title, who, length and where from, and its ⋮ menu. */
+const FoundRow = memo(({ item }: { item: Item }) => {
+    const { menu } = useItemActions(item);
+    return (
+        <li className={styles.row}>
+            <span className={styles.rowLead}>
+                <FoundPick item={item} />
+            </span>
+            {/* a Spotify song has no YouTube video yet, so no cover */}
+            {item.videoId && <YoutubeCover videoId={item.videoId} />}
+            <div className={styles.body}>
+                <div className={styles.line} title={item.title}>
+                    <TextScrolling fw={500} size="md" {...SCROLL}>
+                        {item.title}
+                    </TextScrolling>
+                </div>
+                <MetaLine parts={[item.artist, formatDuration(item.duration), item.source]} />
+            </div>
+            {menu.length > 0 && (
+                <div className={styles.actions}>
+                    <ItemMenu menu={menu} />
+                </div>
+            )}
         </li>
     );
 });
@@ -688,7 +804,9 @@ const ItemList = ({
     return (
         <ul className={`${styles.list} ${styles.scrollY}`}>
             {items.map((item) =>
-                item.status === 'done' && item.job ? (
+                item.found ? (
+                    <FoundRow item={item} key={item.key} />
+                ) : item.status === 'done' && item.job ? (
                     <RecentRow
                         canDelete={isAdmin}
                         job={item.job}
@@ -705,13 +823,31 @@ const ItemList = ({
     );
 };
 
+/** The Download button of the toolbar, for the found songs that are picked. */
+export interface DownloadAction {
+    count: number;
+    /** the time these take, shown on hover */
+    hint: string;
+    loading: boolean;
+    onDownload: () => void;
+}
+
 /**
- * Activity: what is on its way, what failed and what waits for the user's pick, as cards or rows. Downloaded
- * songs leave it for Recently downloaded. The toolbar has the batch ring, the order, the view, the filter and,
- * in its ⋮ menu, Cancel all (asked first), Retry all and Clear all failed.
+ * Activity: the songs a search found, what is on its way, what failed and what waits for the user's pick, as cards
+ * or rows. Downloaded songs leave it for Recently downloaded. The toolbar has the batch ring, the order, the view,
+ * the filter, in its ⋮ menu Pick all, Pick none, Clear found songs, Cancel all (asked first), Retry all and Clear
+ * all failed, and Download when found songs are picked.
  */
-export const ActivityPanel = () => {
+export const ActivityPanel = ({
+    download,
+    foundActions,
+}: {
+    download: DownloadAction;
+    foundActions: FoundActions;
+}) => {
     const { t } = useTranslation();
+    const checked = useDownloaderStore((state) => state.checked);
+    const setChecked = useDownloaderStore((state) => state.setChecked);
     const { data, isLoading } = useQuery(muboxQueries.jobs());
     // Spotify songs being found on YouTube show with the downloads, as the same cards (ADR-0014)
     const { data: findsData } = useQuery(muboxQueries.finds());
@@ -721,10 +857,12 @@ export const ActivityPanel = () => {
     const bulk = useJobsBulkAction();
     const findsBulk = useFindsAction();
 
-    const all = useMemo(
+    const found = useMemo(() => foundItems<Job, Find, CheckedItem>(checked), [checked]);
+    const activity = useMemo(
         () => activityItems(data?.jobs ?? [], findsData?.finds ?? []),
         [data, findsData],
     );
+    const all = useMemo(() => [...found, ...activity], [activity, found]);
     const shown = useMemo(
         () => sortItems(filterItems(all, view.statuses), view.sort),
         [all, view.sort, view.statuses],
@@ -734,13 +872,35 @@ export const ActivityPanel = () => {
     if (!data) return null;
 
     const onError = (error: Error) => toast.error({ message: getMuboxErrorMessage(error) });
-    const waiting = all.filter(
+    const waiting = activity.filter(
         (item) => item.job?.state === 'queued' || item.find?.state === 'queued',
     ).length;
-    const failed = all.filter((item) => item.status === 'failed');
-    const onTheirWay = all.filter((item) => item.status === 'progress').length;
+    const failed = activity.filter((item) => item.status === 'failed');
+    const onTheirWay = activity.filter((item) => item.status === 'progress').length;
 
     const actions: ToolbarAction[] = [];
+    if (found.length > 0) {
+        actions.push(
+            {
+                icon: 'success',
+                key: 'pick-all',
+                label: t('mubox.downloader.results.pickAll'),
+                onClick: () => setChecked((current) => pickAllFound(current, true)),
+            },
+            {
+                icon: 'x',
+                key: 'pick-none',
+                label: t('mubox.downloader.results.pickNone'),
+                onClick: () => setChecked((current) => pickAllFound(current, false)),
+            },
+            {
+                icon: 'delete',
+                key: 'clear-found',
+                label: t('mubox.downloader.toolbar.clearFound'),
+                onClick: () => setChecked([]),
+            },
+        );
+    }
     if (waiting > 0) {
         actions.push({
             danger: true,
@@ -795,16 +955,31 @@ export const ActivityPanel = () => {
                     </>
                 }
                 list="activity"
-            />
-            <ItemList
-                empty={
-                    all.length === 0
-                        ? t('mubox.downloader.activity.idle')
-                        : t('mubox.downloader.toolbar.nothingShown')
+                trailing={
+                    download.count > 0 && (
+                        <Button
+                            leftSection={<Icon icon="download" />}
+                            loading={download.loading}
+                            onClick={download.onDownload}
+                            tooltip={download.hint ? { label: download.hint } : undefined}
+                            variant="filled"
+                        >
+                            {t('mubox.downloader.results.downloadCount', { count: download.count })}
+                        </Button>
+                    )
                 }
-                items={shown}
-                view={view.view}
             />
+            <FoundActionsContext.Provider value={foundActions}>
+                <ItemList
+                    empty={
+                        all.length === 0
+                            ? t('mubox.downloader.activity.idle')
+                            : t('mubox.downloader.toolbar.nothingShown')
+                    }
+                    items={shown}
+                    view={view.view}
+                />
+            </FoundActionsContext.Provider>
         </aside>
     );
 };

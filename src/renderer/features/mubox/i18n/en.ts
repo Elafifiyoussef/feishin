@@ -268,6 +268,7 @@ export const muboxEn = {
         results: {
             chooseVideos: 'Choose videos',
             download: 'Download',
+            downloadCount: 'Download {{count}}',
             downloadHint:
                 '{{eta}} for these. {{waiting}} already in the queue: {{allEta}} until all are done.',
             from: 'From video',
@@ -275,9 +276,11 @@ export const muboxEn = {
             hideVideos: 'Hide videos',
             inLibrary: 'In library',
             loadMore: 'Load {{count}} more',
+            loadMoreSongs: 'Load more songs',
             max: 'Max videos',
             mix: 'Mix',
             nothingSelected: 'Nothing selected',
+            pick: 'Pick',
             pickAll: 'Pick all',
             picked_one: '{{count}} song picked, only it downloads',
             picked_other: '{{count}} songs picked, only these download',
@@ -289,6 +292,7 @@ export const muboxEn = {
             reload: 'Reload',
             reloadHelp: 'Read the list again: {{max}} videos from video {{from}}',
             remove: 'Remove from the list',
+            removeLink: 'Remove the whole album or playlist',
             reverse: 'Last video first',
             reversed: 'First video first',
             selected_one: '{{count}} video selected',
@@ -326,6 +330,7 @@ export const muboxEn = {
             toFind_other: '{{count}} Spotify songs to find on YouTube',
         },
         toolbar: {
+            clearFound: 'Clear found songs',
             filter: 'Filter',
             more: 'More',
             noSource: 'Not from an album or playlist',
@@ -345,6 +350,7 @@ export const muboxEn = {
             status: {
                 check: 'Needs your pick',
                 failed: 'Failed',
+                found: 'Found',
                 progress: 'In progress',
             },
         },

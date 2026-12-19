@@ -9,7 +9,7 @@ import { getMuboxErrorMessage } from '/@/renderer/features/mubox/api/client';
 import { useChooseSong, useFindAction } from '/@/renderer/features/mubox/api/mubox-api';
 import { Find, FindCandidate } from '/@/renderer/features/mubox/api/types';
 import { YoutubeCover } from '/@/renderer/features/mubox/components/mubox-cover';
-import { formatDuration } from '/@/renderer/features/mubox/downloader/check-results';
+import { formatDuration } from '/@/renderer/features/mubox/downloader/format-duration';
 import '/@/renderer/features/mubox/i18n/register';
 import { Button } from '/@/shared/components/button/button';
 import { Group } from '/@/shared/components/group/group';

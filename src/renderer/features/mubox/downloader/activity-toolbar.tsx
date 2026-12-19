@@ -54,23 +54,26 @@ export const MenuItems = ({ actions }: { actions: ToolbarAction[] }) => (
 );
 
 const SORTS: SortKey[] = ['newest', 'oldest', 'name', 'artist', 'source', 'status'];
-const STATUSES: ItemStatus[] = ['progress', 'failed', 'check'];
+const STATUSES: ItemStatus[] = ['found', 'progress', 'failed', 'check'];
 
 /**
  * The bar over Activity and Recently downloaded: on the left an optional mark (the batch ring) and the order;
- * on the right cards or rows, the filter and the ⋮ menu for the whole list. Activity filters by status, Recently
- * downloaded by album or playlist (`sources`), and only Activity sorts by status.
+ * on the right cards or rows, the filter, the ⋮ menu for the whole list and, last, an optional button
+ * (`trailing`: Download, for the found songs that are picked). Activity filters by status, Recently downloaded by
+ * album or playlist (`sources`), and only Activity sorts by status.
  */
 export const ActivityToolbar = ({
     actions,
     lead,
     list,
     sources = [],
+    trailing,
 }: {
     actions: ToolbarAction[];
     lead?: ReactNode;
     list: ListName;
     sources?: string[];
+    trailing?: ReactNode;
 }) => {
     const { t } = useTranslation();
     const view = useDownloaderViewStore((state) => state[list]);
@@ -189,6 +192,7 @@ export const ActivityToolbar = ({
                         </DropdownMenu.Dropdown>
                     </DropdownMenu>
                 )}
+                {trailing}
             </div>
         </div>
     );

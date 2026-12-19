@@ -10,6 +10,8 @@ export interface ActivityItem<J, F> {
     duration: null | number;
     /** a Spotify song being found (absent for a download) */
     find?: F;
+    /** a song a search found, not downloaded yet: which result and song it is, and whether it is picked */
+    found?: FoundRef;
     /** a download (absent for a Spotify song still being found) */
     job?: J;
     key: string;
@@ -22,10 +24,47 @@ export interface ActivityItem<J, F> {
     videoId: null | string;
 }
 
-/** Where an item stands: on its way, failed, waiting for the user's pick, or downloaded. */
-export type ItemStatus = 'check' | 'done' | 'failed' | 'progress';
+/** Where a found song is in the search results: its result, and its song in that result (none for a video). */
+export interface FoundRef {
+    entry: null | number;
+    item: number;
+    /** the result is a playlist that goes on past the songs read (Load more) */
+    more: boolean;
+    /** already in the library: nothing to pick */
+    owned: boolean;
+    picked: boolean;
+    /** a video link that also names a playlist: that playlist's link (Whole playlist instead) */
+    wholeUrl: null | string;
+}
+
+/** Where an item stands: found by a search, on its way, failed, waiting for the user's pick, or downloaded. */
+export type ItemStatus = 'check' | 'done' | 'failed' | 'found' | 'progress';
 
 export type SortKey = 'artist' | 'name' | 'newest' | 'oldest' | 'source' | 'status';
+
+interface CheckedLike {
+    entries?: (EntryLike & { selected: boolean })[];
+    kind: string;
+    more?: boolean;
+    playlist_url?: string;
+    selected: boolean;
+    status: string;
+    title?: string;
+    uploader?: null | string;
+    video_id: null | string;
+}
+
+interface EntryLike {
+    artists?: string[];
+    duration?: null | number;
+    id: null | string;
+    in_library?: boolean;
+    position: number;
+    skip?: null | string;
+    spotify_id?: null | string;
+    title: string;
+    uploader?: null | string;
+}
 
 interface FindLike {
     artists: null | string;
@@ -69,7 +108,16 @@ const FIND_STATUS: Record<string, ItemStatus | undefined> = {
     running: 'progress',
 };
 
-const STATUS_ORDER: Record<ItemStatus, number> = { check: 0, done: 3, failed: 1, progress: 2 };
+const STATUS_ORDER: Record<ItemStatus, number> = {
+    check: 1,
+    done: 4,
+    failed: 2,
+    found: 0,
+    progress: 3,
+};
+
+// found songs sort as the newest of all, in the order the search listed them
+const FOUND_TIME = 4_000_000_000;
 
 const NETWORK = [
     'getaddrinfo failed',
@@ -125,6 +173,18 @@ const fromFind = <J, F extends FindLike>(find: F): ActivityItem<J, F> | null => 
 
 const text = (value: null | string) => (value ?? '').toLocaleLowerCase();
 
+/** A song of a found list that a download can take (not private or deleted, not already owned). */
+const usable = (entry: EntryLike) =>
+    Boolean(entry.id || entry.spotify_id) && !entry.skip && !entry.in_library;
+
+/** The picked songs of a found list: the ones picked one by one, or every usable one when none is. */
+const pickedOf = (item: CheckedLike) => {
+    const entries = (item.entries ?? []).filter(usable);
+    if (!item.selected) return new Set<EntryLike>();
+    const chosen = entries.filter((entry) => entry.selected);
+    return new Set<EntryLike>(chosen.length ? chosen : entries);
+};
+
 /** Everything still open: on its way, failed or waiting for a pick. A downloaded song is in recentItems. */
 export function activityItems<J extends JobLike, F extends FindLike>(
     jobs: J[],
@@ -152,10 +212,108 @@ export function filterItems<T extends { source: null | string; status: ItemStatu
     );
 }
 
+/**
+ * The songs a search found, one item each, picked as they will download: a video is its own song, a playlist,
+ * album or Spotify link gives its songs (not the private or deleted ones). A song already in the library shows,
+ * with nothing to pick.
+ */
+export function foundItems<J, F, C extends CheckedLike>(checked: C[]): ActivityItem<J, F>[] {
+    const out: ActivityItem<J, F>[] = [];
+    checked.forEach((item, index) => {
+        if (item.status !== 'ok') return;
+        const time = FOUND_TIME - index * 10_000;
+        if (item.kind === 'video') {
+            out.push({
+                artist: item.uploader ?? null,
+                created: time,
+                duration: null,
+                found: {
+                    entry: null,
+                    item: index,
+                    more: false,
+                    owned: false,
+                    picked: item.selected,
+                    wholeUrl: item.playlist_url ?? null,
+                },
+                key: `found-${index}`,
+                source: null,
+                status: 'found',
+                title: item.title || item.video_id || '',
+                updated: time,
+                videoId: item.video_id,
+            });
+            return;
+        }
+        const picked = pickedOf(item);
+        (item.entries ?? []).forEach((entry, at) => {
+            if (entry.skip || !(entry.id || entry.spotify_id)) return;
+            out.push({
+                artist: entry.artists?.join(', ') || entry.uploader || null,
+                created: time - at,
+                duration: entry.duration ?? null,
+                found: {
+                    entry: at,
+                    item: index,
+                    more: Boolean(item.more),
+                    owned: Boolean(entry.in_library),
+                    picked: picked.has(entry),
+                    wholeUrl: null,
+                },
+                key: `found-${index}-${entry.position}`,
+                source: item.title ?? null,
+                status: 'found',
+                title: entry.title,
+                updated: time - at,
+                videoId: entry.id,
+            });
+        });
+    });
+    return out;
+}
+
 /** The albums and playlists the items came from, by name, for the filter (the empty name last). */
 export function itemSources(items: { source: null | string }[]): string[] {
     const names = [...new Set(items.map((item) => item.source ?? ''))];
     return names.sort((a, b) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b)));
+}
+
+/** Every found song picked (on) or none (off). */
+export function pickAllFound<C extends CheckedLike>(checked: C[], on: boolean): C[] {
+    return checked.map((item) => ({
+        ...item,
+        entries: item.entries?.map((entry) => ({ ...entry, selected: false })),
+        selected: on,
+    }));
+}
+
+/**
+ * The results with one found song picked or not. A list keeps its own form: none picked one by one means the whole
+ * list, so picking every song goes back to that, and unpicking the last one unpicks the result.
+ */
+export function pickFound<C extends CheckedLike>(checked: C[], ref: FoundRef, on: boolean): C[] {
+    return checked.map((item, index) => {
+        if (index !== ref.item) return item;
+        if (ref.entry === null) return { ...item, selected: on };
+        const entries = item.entries ?? [];
+        const target = entries[ref.entry];
+        const next = pickedOf(item);
+        if (on) next.add(target);
+        else next.delete(target);
+        const all = entries.filter(usable);
+        if (next.size === 0) {
+            return {
+                ...item,
+                entries: entries.map((e) => ({ ...e, selected: false })),
+                selected: false,
+            };
+        }
+        const whole = all.every((entry) => next.has(entry));
+        return {
+            ...item,
+            entries: entries.map((e) => ({ ...e, selected: !whole && next.has(e) })),
+            selected: true,
+        };
+    });
 }
 
 /** The downloaded songs (and copies), finished after the Clear all mark. */
@@ -166,6 +324,20 @@ export function recentItems<J extends JobLike>(jobs: J[], mark = 0): ActivityIte
             (item): item is ActivityItem<J, never> =>
                 item !== null && item.status === 'done' && (mark <= 0 || item.updated > mark),
         );
+}
+
+/** The results without one found song (or, with `whole`, without the result it came from). */
+export function removeFound<C extends CheckedLike>(
+    checked: C[],
+    ref: FoundRef,
+    whole = false,
+): C[] {
+    if (whole || ref.entry === null) return checked.filter((_, index) => index !== ref.item);
+    return checked.flatMap((item, index) => {
+        if (index !== ref.item) return [item];
+        const entries = (item.entries ?? []).filter((_, at) => at !== ref.entry);
+        return entries.some((entry) => !entry.skip) ? [{ ...item, entries }] : [];
+    });
 }
 
 /**

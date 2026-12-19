@@ -241,29 +241,17 @@
     border-radius: var(--theme-radius-sm);
 }
 
-/* One column on phones and narrow panes (that column scrolls); results left and activity right when wide */
+/* The activity is the whole page under the box; it scrolls inside its own box when there is room for that */
 .layout {
     display: grid;
     flex: 1 1 auto;
-    grid-template-areas:
-        'main'
-        'activity';
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--theme-spacing-xl);
     align-items: start;
     min-height: 0;
     overflow-y: auto;
 }
 
-.main {
-    display: flex;
-    flex-direction: column;
-    grid-area: main;
-    gap: var(--theme-spacing-xl);
-    min-width: 0;
-}
-
-/* A line separates the composer from the activity: above it when stacked, to its left when side by side */
+/* A line separates the composer from the activity (no line when it is the whole page) */
 .activity {
     display: flex;
     flex-direction: column;
@@ -274,23 +262,8 @@
 }
 
 .layout > .activity {
-    grid-area: activity;
-}
-
-/* no results: the activity is the whole page under the box, with no line before it */
-.layout[data-results='false'] {
-    grid-template-areas: 'activity';
-}
-
-.layout[data-results='false'] > .activity {
     padding-top: 0;
     border-top: none;
-}
-
-.results {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
 }
 
 .activity-section {
@@ -301,48 +274,18 @@
 
 @container (min-width: 56rem) {
     .layout {
-        grid-template-areas: 'main activity';
         grid-template-rows: minmax(0, 1fr);
-        grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
         align-items: stretch;
         overflow: hidden;
     }
 
-    .layout[data-results='false'] {
-        grid-template-areas: 'activity';
-        grid-template-columns: minmax(0, 1fr);
-    }
-
-    .main,
-    .layout > .activity {
-        min-height: 0;
-    }
-
     /*
-     * The lists fit the column and scroll inside their own box. Only a window too short for even their
-     * smallest size scrolls the column, instead of cutting a list off.
+     * The list fits the page and scrolls inside its own box. Only a window too short for even its smallest
+     * size scrolls the page, instead of cutting the list off.
      */
     .layout > .activity {
-        padding-top: 0;
-        padding-left: var(--theme-spacing-xl);
-        overflow-y: auto;
-        border-top: none;
-        border-left: 1px solid var(--theme-colors-border);
-    }
-
-    .layout[data-results='false'] > .activity {
-        padding-left: 0;
-        border-left: none;
-    }
-
-    /* the check results take the room left under the link box and scroll inside */
-    .main > .results {
-        flex: 0 1 auto;
-    }
-
-    .results > .scroll-y {
-        flex: 0 1 auto;
         min-height: 0;
+        overflow-y: auto;
     }
 
     /* the title and summary keep their size; the lists under them take what is left */

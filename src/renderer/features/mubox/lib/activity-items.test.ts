@@ -5,8 +5,12 @@ import { test } from 'node:test';
 import {
     activityItems,
     filterItems,
+    foundItems,
     itemSources,
+    pickAllFound,
+    pickFound,
     recentItems,
+    removeFound,
     shortError,
     sortItems,
     // @ts-expect-error Node's test runner needs the explicit .ts extension; the app tsconfig does not allow it
@@ -139,4 +143,92 @@ test('shortError: a failed connection in plain words, anything else its first li
     assert.equal(shortError('ERROR: Odd\nmore', 'offline'), 'Odd');
     assert.equal(shortError('x'.repeat(500), 'offline').length, 200);
     assert.equal(shortError(null, 'offline'), '');
+});
+
+type Checked = Parameters<typeof pickAllFound>[0][number];
+type Ref = Parameters<typeof pickFound>[1];
+
+const entry = (position: number, extra: { in_library?: boolean; skip?: string } = {}) => ({
+    id: `vid${String(position).padStart(8, '0')}`,
+    position,
+    selected: false,
+    title: `Song ${position}`,
+    uploader: 'Band',
+    ...extra,
+});
+
+const results = (): Checked[] => [
+    {
+        kind: 'video',
+        selected: true,
+        status: 'ok',
+        title: 'One video',
+        uploader: 'Me',
+        video_id: 'videoAAAAAA',
+    },
+    {
+        entries: [
+            entry(1),
+            entry(2),
+            entry(3, { in_library: true }),
+            entry(4, { skip: 'Private video' }),
+        ],
+        kind: 'playlist',
+        more: true,
+        selected: true,
+        status: 'ok',
+        title: 'Road trip',
+        video_id: null,
+    },
+];
+
+const refs = (checked: Checked[]) => foundItems(checked).map((item) => item.found as Ref);
+const picks = (checked: Checked[]) =>
+    foundItems(checked).map((item) => [item.key, item.found?.picked, item.found?.owned]);
+const selected = (checked: Checked[]) =>
+    (checked[1].entries ?? []).map((e: { selected: boolean }) => e.selected);
+
+test('foundItems: a video and the songs of a list, picked as they will download', () => {
+    assert.deepEqual(picks(results()), [
+        ['found-0', true, false],
+        ['found-1-1', true, false],
+        ['found-1-2', true, false],
+        ['found-1-3', false, true],
+    ]);
+    const [, song] = foundItems(results());
+    assert.equal(song.source, 'Road trip');
+    assert.equal(song.status, 'found');
+    assert.equal(song.found?.more, true);
+});
+
+test('pickFound: one song off picks the rest one by one; all back on is the whole list again', () => {
+    const checked = results();
+    const [, first, second] = refs(checked);
+    const off = pickFound(checked, first, false);
+    assert.deepEqual(
+        picks(off).map((p) => p[1]),
+        [true, false, true, false],
+    );
+    assert.deepEqual(selected(off), [false, true, false, false]);
+    const none = pickFound(off, second, false);
+    assert.equal(none[1].selected, false);
+    const back = pickFound(pickFound(none, first, true), second, true);
+    assert.equal(back[1].selected, true);
+    assert.deepEqual(selected(back), [false, false, false, false]);
+});
+
+test('pickAllFound and removeFound', () => {
+    const none = pickAllFound(results(), false);
+    assert.deepEqual(
+        picks(none).map((p) => p[1]),
+        [false, false, false, false],
+    );
+    const [video, first] = refs(results());
+    assert.equal(removeFound(results(), video).length, 1);
+    const fewer = removeFound(results(), first);
+    assert.deepEqual(
+        (fewer[1].entries ?? []).map((e: { position: number }) => e.position),
+        [2, 3, 4],
+    );
+    assert.equal(removeFound(results(), first, true).length, 1);
 });

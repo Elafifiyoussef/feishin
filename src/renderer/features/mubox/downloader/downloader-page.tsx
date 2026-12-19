@@ -16,9 +16,9 @@ import {
 import { CheckPlaylistOptions } from '/@/renderer/features/mubox/api/types';
 import {
     ActivityPanel,
+    FoundActions,
     RecentDownloads,
 } from '/@/renderer/features/mubox/downloader/activity-panel';
-import { CheckResults, PlaylistActions } from '/@/renderer/features/mubox/downloader/check-results';
 import {
     linksText,
     useDownloaderStore,
@@ -29,7 +29,7 @@ import { CheckedItem, toCheckedItem } from '/@/renderer/features/mubox/downloade
 import { useAddFiles } from '/@/renderer/features/mubox/downloader/use-add-files';
 import { useEta } from '/@/renderer/features/mubox/downloader/use-eta';
 import { parseLink } from '/@/renderer/features/mubox/lib/links';
-import { appendEntries, reverseEntries } from '/@/renderer/features/mubox/lib/playlist-options';
+import { appendEntries } from '/@/renderer/features/mubox/lib/playlist-options';
 import {
     batchCounts,
     buildFinds,
@@ -41,8 +41,7 @@ import { toast } from '/@/shared/components/toast/toast';
 
 /**
  * How a check's results land: `new` replaces all results; `replace` puts them in one row's place (a video's
- * whole playlist, or a playlist read again with other options, which keeps that row's order and choices);
- * `append` adds the next part of a playlist to its row.
+ * whole playlist); `append` adds the next part of a playlist to its row.
  */
 type CheckMode =
     | { item: CheckedItem; kind: 'append' }
@@ -52,18 +51,6 @@ type CheckMode =
 /** The same row: the very item, or the same playlist (the row may have changed while it was read). */
 const sameRow = (a: CheckedItem, b: CheckedItem) =>
     a === b || (a.kind === 'playlist' && b.kind === 'playlist' && a.playlist_id === b.playlist_id);
-
-/** A playlist read again keeps the row open and in the person's order (picks start over). */
-const keepRowOptions = (old: CheckedItem, next: CheckedItem): CheckedItem => {
-    if (old.kind !== 'playlist' || next.kind !== 'playlist') return next;
-    const entries = next.entries ?? [];
-    return {
-        ...next,
-        entries: old.reversed ? reverseEntries(entries) : entries,
-        open: true,
-        reversed: old.reversed,
-    };
-};
 
 /**
  * The Downloader: paste links, find their songs, choose, Download, and watch the queue. The links, the results and
@@ -91,8 +78,6 @@ export const DownloaderPage = () => {
     const setChecking = useDownloaderStore((state) => state.setChecking);
     const clearDownloader = useDownloaderStore((state) => state.clear);
     const setSince = useDownloaderStore((state) => state.setSince);
-    // the playlist being read again (Reload or Load more), for that button's spinner
-    const [busy, setBusy] = useState<PlaylistActions['busy']>(null);
 
     const checkMutation = useCheckLinks();
     const downloadMutation = useDownload();
@@ -127,14 +112,6 @@ export const DownloaderPage = () => {
                 setStatus(t('mubox.downloader.check.checking'));
                 setChecking(true);
             }
-            setBusy(
-                mode.kind === 'new'
-                    ? null
-                    : {
-                          id: mode.item.playlist_id,
-                          kind: mode.kind === 'append' ? 'more' : 'reload',
-                      },
-            );
             // mutateAsync, not mutate: its answer still lands after the page was left
             void checkMutation
                 .mutateAsync({ playlist, text: input })
@@ -183,11 +160,7 @@ export const DownloaderPage = () => {
                                     };
                                 });
                             }
-                            return current.flatMap((i) =>
-                                sameRow(i, mode.item)
-                                    ? items.map((next) => keepRowOptions(i, next))
-                                    : [i],
-                            );
+                            return current.flatMap((i) => (sameRow(i, mode.item) ? items : [i]));
                         });
 
                         setStatus(
@@ -204,10 +177,7 @@ export const DownloaderPage = () => {
                     },
                     (error) => setStatus(getMuboxErrorMessage(error)),
                 )
-                .finally(() => {
-                    setBusy(null);
-                    setChecking(false);
-                });
+                .finally(() => setChecking(false));
         },
         [checkMutation, refreshJobs, setChecked, setChecking, setStatus, t],
     );
@@ -260,24 +230,21 @@ export const DownloaderPage = () => {
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     };
 
-    const handleWholePlaylist = (item: CheckedItem) => {
-        if (item.playlist_url) runCheck(item.playlist_url, { item, kind: 'replace' });
-    };
-
-    const playlistActions: PlaylistActions = {
-        busy,
-        isChecking: checking,
-        onLoadMore: (item) => {
+    // a found song's ⋮ menu names its search result by index
+    const foundActions: FoundActions = {
+        onLoadMore: (index) => {
+            const item = checked[index];
+            if (!item?.canonical) return;
             const last = Math.max(0, ...(item.entries ?? []).map((e) => e.position));
-            if (item.canonical)
-                runCheck(
-                    item.canonical,
-                    { item, kind: 'append' },
-                    { limit: item.limit, start: last + 1 },
-                );
+            runCheck(
+                item.canonical,
+                { item, kind: 'append' },
+                { limit: item.limit, start: last + 1 },
+            );
         },
-        onReload: (item, options) => {
-            if (item.canonical) runCheck(item.canonical, { item, kind: 'replace' }, options);
+        onWholePlaylist: (index) => {
+            const item = checked[index];
+            if (item?.playlist_url) runCheck(item.playlist_url, { item, kind: 'replace' });
         },
     };
 
@@ -320,8 +287,6 @@ export const DownloaderPage = () => {
         }
     };
 
-    const hasResults = checked.length > 0;
-
     return (
         <div
             className={styles.page}
@@ -357,27 +322,18 @@ export const DownloaderPage = () => {
                         style={{ paddingTop: `calc(${dockHeight}px + var(--theme-spacing-xl))` }}
                     >
                         <div className={styles.contentBody}>
-                            {/* stacked (narrow): results, then activity; wide: activity on the right */}
-                            <div className={styles.layout} data-results={hasResults}>
-                                {hasResults && (
-                                    <div className={styles.main}>
-                                        <CheckResults
-                                            actions={playlistActions}
-                                            downloadEta={downloadEta}
-                                            downloadHint={downloadHint}
-                                            isDownloading={
-                                                downloadMutation.isPending ||
-                                                findsMutation.isPending
-                                            }
-                                            items={checked}
-                                            onChange={setChecked}
-                                            onDownload={() => void handleDownload()}
-                                            onWholePlaylist={handleWholePlaylist}
-                                            selectedCount={selectedCount}
-                                        />
-                                    </div>
-                                )}
-                                <ActivityPanel />
+                            {/* the found songs are cards (or rows) with the rest of the activity */}
+                            <div className={styles.layout}>
+                                <ActivityPanel
+                                    download={{
+                                        count: selectedCount,
+                                        hint: downloadHint || downloadEta,
+                                        loading:
+                                            downloadMutation.isPending || findsMutation.isPending,
+                                        onDownload: () => void handleDownload(),
+                                    }}
+                                    foundActions={foundActions}
+                                />
                             </div>
                             {/* over the cards area only: the header, the timer and the box stay in reach */}
                             {recentOpen && (
