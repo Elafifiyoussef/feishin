@@ -677,36 +677,46 @@ const FoundPick = ({ item }: { item: Item }) => {
     );
 };
 
-/** A downloaded song's cover, from mubox, drawn the way the library cards draw theirs. */
-const LibraryCardCover = ({ videoId }: { videoId: string }) => {
-    const { failed, src } = useMuboxCoverSrc(videoId);
+/**
+ * A card's cover: the picture with the library card's own image styles, or, with none (or one that fails), the
+ * Downloader's plain tile with the bigger music icon.
+ */
+const CardImage = ({ src }: { src: null | string | undefined }) => {
+    const [failed, setFailed] = useState<null | string>(null);
+    if (!src || failed === src) {
+        return (
+            <span aria-hidden="true" className={styles.cardPlaceholder}>
+                <Icon color="muted" icon="emptySongImage" size="25%" />
+            </span>
+        );
+    }
     return (
         <Image
             className={cardStyles.image}
             enableDebounce={false}
-            src={failed ? undefined : (src ?? undefined)}
-            unloaderIcon="emptySongImage"
+            onError={() => setFailed(src)}
+            src={src}
         />
     );
 };
 
-/**
- * A card's cover with the library card's own image: its fit, its corners, and the same placeholder (and music
- * icon) as a song with no cover. A song not downloaded yet shows its YouTube thumbnail.
- */
+/** A downloaded song's cover, from mubox. */
+const LibraryCardCover = ({ videoId }: { videoId: string }) => {
+    const { failed, src } = useMuboxCoverSrc(videoId);
+    return <CardImage src={failed ? null : src} />;
+};
+
+/** The cover of a song on its card: from mubox once downloaded, its YouTube thumbnail before. */
 const CardCover = ({ item }: { item: Item }) =>
     item.status === 'done' && item.job ? (
         <LibraryCardCover videoId={item.job.video_id} />
     ) : (
-        <Image
-            className={cardStyles.image}
-            enableDebounce={false}
+        <CardImage
             src={
                 item.videoId
                     ? `https://i.ytimg.com/vi/${encodeURIComponent(item.videoId)}/hqdefault.jpg`
-                    : undefined
+                    : null
             }
-            unloaderIcon="emptySongImage"
         />
     );
 
@@ -755,14 +765,29 @@ const CardTitle = ({ item }: { item: Item }) => {
 const ActivityCard = memo(({ item }: { item: Item }) => {
     const { busy, chip, menu } = useItemActions(item);
     const meta = [item.artist, formatDuration(item.duration)].filter(Boolean).join(' · ');
+    const picked = Boolean(item.found?.picked);
 
     return (
-        <li className={cardStyles.container}>
+        <li
+            className={`${cardStyles.container} ${styles.card} ${picked ? cardStyles.selected : ''}`}
+            data-picked={picked || undefined}
+        >
             <div className={cardStyles.imageContainer}>
                 <CardCover item={item} />
                 <div className={styles.cardCorners}>
-                    {item.found ? <FoundPick item={item} /> : <ItemMark item={item} />}
-                    <ItemMenu menu={menu} />
+                    {item.found && !item.found.owned ? (
+                        // the checkbox shows on hover, and stays while the song is picked
+                        <span className={styles.cardHover} data-keep={picked || undefined}>
+                            <FoundPick item={item} />
+                        </span>
+                    ) : item.found ? (
+                        <FoundPick item={item} />
+                    ) : (
+                        <ItemMark item={item} />
+                    )}
+                    <span className={styles.cardHover}>
+                        <ItemMenu menu={menu} />
+                    </span>
                 </div>
                 {chip && (
                     <div className={styles.cardChip}>

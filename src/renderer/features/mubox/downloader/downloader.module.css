@@ -172,8 +172,44 @@
 }
 
 /*
- * The cards are Mubox's own card (item-card.module.css) as it is; only what a Downloader song needs goes on
- * its cover. Over the cover, inset from its edges: the checkbox or where the song stands on the left, the ⋮ menu on the
+ * The cards are Mubox's own card (item-card.module.css), in its three looks: no panel at rest, its panel on
+ * hover, and its selected panel for a picked song.
+ */
+.card {
+    background-color: transparent;
+
+    &:hover,
+    &[data-picked] {
+        background-color: var(--theme-colors-surface);
+    }
+}
+
+/* A cover with no picture: the plain tile with the bigger music icon */
+.card-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    background: var(--theme-colors-surface);
+}
+
+/* The checkbox and the ⋮ menu show on hover (the checkbox stays while picked, the menu while it is open) */
+.card-hover {
+    display: inline-flex;
+    opacity: 0;
+    transition: opacity 0.2s ease-in-out;
+}
+
+.card:hover .card-hover,
+.card:focus-within .card-hover,
+.card-hover[data-keep],
+.card-hover:has([data-expanded]) {
+    opacity: 1;
+}
+
+/*
+ * Only what a Downloader song needs goes on its cover. Over the cover, inset from its edges: the checkbox or where the song stands on the left, the ⋮ menu on the
  * right. Above the cover's hover shade (z-index 5), so they stay clear when it darkens.
  */
 .card-corners {
