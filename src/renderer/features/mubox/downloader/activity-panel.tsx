@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 
 import styles from './downloader.module.css';
 
+import cardStyles from '/@/renderer/components/item-card/item-card.module.css';
 import { getMuboxErrorMessage } from '/@/renderer/features/mubox/api/client';
 import {
     muboxQueries,
@@ -667,41 +668,36 @@ const FoundPick = ({ item }: { item: Item }) => {
                 const on = event.currentTarget.checked;
                 setChecked((current) => pickFound(current, found, on));
             }}
-            size="xs"
+            radius="sm"
+            size="sm"
             title={t('mubox.downloader.results.pick')}
         />
     );
 };
 
 /**
- * One song as a square card: its cover fills it, the album or playlist it came from on top with the ⋮ menu, and
- * its title (to the song) with artist and length at the bottom. A song that failed offers Retry there, one that
- * waits for the user's pick offers Choose, with an attention mark. A song a search found has its checkbox there.
+ * One song as Mubox's own card, the one albums and songs have: the cover, with the checkbox (a found song) or
+ * where it stands at its top left and the ⋮ menu at its top right, then the title (to the song) and the artist
+ * and length under it. A song that failed offers Retry on its cover, one that waits for the user's pick Choose.
  */
 const ActivityCard = memo(({ item }: { item: Item }) => {
     const { busy, chip, menu } = useItemActions(item);
     const { job } = item;
 
     return (
-        <li className={styles.card}>
-            {item.status === 'done' && job ? (
-                <MuboxCover fill videoId={job.video_id} />
-            ) : (
-                <YoutubeCover fill videoId={item.videoId} />
-            )}
-            <div className={styles.cardTop}>
-                {item.source ? (
-                    <span className={styles.cardSource} title={item.source}>
-                        {item.source}
-                    </span>
+        <li className={`${cardStyles.container} ${styles.card}`}>
+            <div className={cardStyles.imageContainer}>
+                {item.status === 'done' && job ? (
+                    <MuboxCover fill videoId={job.video_id} />
                 ) : (
-                    <span />
+                    <YoutubeCover fill videoId={item.videoId} />
                 )}
-                <ItemMenu menu={menu} />
-            </div>
-            <div className={styles.cardBottom}>
-                <div className={styles.cardState}>
-                    {chip && (
+                <div className={styles.cardCorners}>
+                    {item.found ? <FoundPick item={item} /> : <ItemMark item={item} />}
+                    <ItemMenu menu={menu} />
+                </div>
+                {chip && (
+                    <div className={styles.cardChip}>
                         <Button
                             leftSection={chip.warn ? <Icon color="warn" icon="warn" /> : undefined}
                             loading={!chip.warn && busy}
@@ -711,25 +707,24 @@ const ActivityCard = memo(({ item }: { item: Item }) => {
                         >
                             {chip.label}
                         </Button>
-                    )}
-                    {item.found ? <FoundPick item={item} /> : <ItemMark item={item} />}
-                </div>
-                <div className={styles.cardText}>
-                    {job ? (
-                        job.library_path && item.status === 'done' ? (
-                            <LibraryLink job={job} />
-                        ) : (
-                            <TitleLink job={job} />
-                        )
+                    </div>
+                )}
+            </div>
+            <div className={cardStyles.detailContainer}>
+                {job ? (
+                    job.library_path && item.status === 'done' ? (
+                        <LibraryLink job={job} />
                     ) : (
-                        <div className={styles.line} title={item.title}>
-                            <TextScrolling fw={500} size="md" {...SCROLL}>
-                                {item.title}
-                            </TextScrolling>
-                        </div>
-                    )}
-                    <MetaLine parts={[item.artist, formatDuration(item.duration)]} />
-                </div>
+                        <TitleLink job={job} />
+                    )
+                ) : (
+                    <div className={styles.line} title={item.title}>
+                        <TextScrolling fw={500} size="md" {...SCROLL}>
+                            {item.title}
+                        </TextScrolling>
+                    </div>
+                )}
+                <MetaLine parts={[item.artist, formatDuration(item.duration)]} />
             </div>
         </li>
     );

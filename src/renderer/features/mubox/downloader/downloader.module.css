@@ -171,60 +171,36 @@
     list-style: none;
 }
 
+/* Mubox's own card (item-card.module.css), with what a song in the Downloader needs on its cover */
 .card {
-    position: relative;
-    aspect-ratio: 1;
-    overflow: hidden;
-    background: var(--theme-colors-surface);
-    border: 1px solid var(--theme-colors-border);
-    border-radius: var(--theme-radius-md);
+    list-style: none;
+}
 
-    /* the cover fills the card, under everything else */
-    > :first-child {
-        position: absolute;
-        inset: 0;
+/*
+ * Over the cover, inset from its edges: the checkbox or where the song stands on the left, the ⋮ menu on the
+ * right. Above the cover's hover shade (z-index 5), so they stay clear when it darkens.
+ */
+.card-corners {
+    position: absolute;
+    top: var(--theme-spacing-sm);
+    right: var(--theme-spacing-sm);
+    left: var(--theme-spacing-sm);
+    z-index: 6;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    pointer-events: none;
+
+    > * {
+        pointer-events: auto;
     }
 }
 
-.card-top,
-.card-bottom {
+.card-chip {
     position: absolute;
-    right: var(--theme-spacing-xs);
-    left: var(--theme-spacing-xs);
-    z-index: 1;
-    display: flex;
-    gap: var(--theme-spacing-xs);
-}
-
-.card-top {
-    top: var(--theme-spacing-xs);
-    align-items: flex-start;
-    justify-content: space-between;
-}
-
-.card-bottom {
-    bottom: var(--theme-spacing-xs);
-    flex-direction: column;
-}
-
-.card-source {
-    max-width: 75%;
-    padding: 2px var(--theme-spacing-sm);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    font-size: var(--theme-font-size-xs);
-    font-weight: 500;
-    color: var(--theme-colors-foreground);
-    white-space: nowrap;
-    background: alpha(var(--theme-colors-background), 0.85);
-    border-radius: var(--theme-radius-sm);
-}
-
-.card-state {
-    display: flex;
-    gap: var(--theme-spacing-xs);
-    align-items: center;
-    justify-content: flex-end;
+    right: var(--theme-spacing-sm);
+    bottom: var(--theme-spacing-sm);
+    z-index: 6;
 }
 
 .card-mark {
@@ -232,13 +208,6 @@
     padding: 4px;
     background: alpha(var(--theme-colors-background), 0.85);
     border-radius: 50%;
-}
-
-.card-text {
-    min-width: 0;
-    padding: var(--theme-spacing-xs) var(--theme-spacing-sm);
-    background: alpha(var(--theme-colors-background), 0.85);
-    border-radius: var(--theme-radius-sm);
 }
 
 /* The activity is the whole page under the box; it scrolls inside its own box when there is room for that */
