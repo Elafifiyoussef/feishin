@@ -34,6 +34,7 @@ import { useEta } from '/@/renderer/features/mubox/downloader/use-eta';
 import { useOpenInLibrary } from '/@/renderer/features/mubox/downloader/use-open-in-library';
 import { openWrongSongDialog } from '/@/renderer/features/mubox/downloader/wrong-song-dialog';
 import { useMuboxAccess } from '/@/renderer/features/mubox/hooks/use-mubox-access';
+import { useMuboxCoverSrc } from '/@/renderer/features/mubox/hooks/use-mubox-cover';
 import {
     ActivityItem,
     activityItems,
@@ -54,6 +55,7 @@ import { Button } from '/@/shared/components/button/button';
 import { Checkbox } from '/@/shared/components/checkbox/checkbox';
 import { DropdownMenu } from '/@/shared/components/dropdown-menu/dropdown-menu';
 import { AppIconSelection, Icon, IconColor } from '/@/shared/components/icon/icon';
+import { Image } from '/@/shared/components/image/image';
 import { Spinner } from '/@/shared/components/spinner/spinner';
 import { TextScrolling } from '/@/shared/components/text-scrolling/text-scrolling';
 import { Text } from '/@/shared/components/text/text';
@@ -675,23 +677,89 @@ const FoundPick = ({ item }: { item: Item }) => {
     );
 };
 
+/** A downloaded song's cover, from mubox, drawn the way the library cards draw theirs. */
+const LibraryCardCover = ({ videoId }: { videoId: string }) => {
+    const { failed, src } = useMuboxCoverSrc(videoId);
+    return (
+        <Image
+            className={cardStyles.image}
+            enableDebounce={false}
+            src={failed ? undefined : (src ?? undefined)}
+            unloaderIcon="emptySongImage"
+        />
+    );
+};
+
 /**
- * One song as Mubox's own card, the one albums and songs have: the cover, with the checkbox (a found song) or
- * where it stands at its top left and the ⋮ menu at its top right, then the title (to the song) and the artist
- * and length under it. A song that failed offers Retry on its cover, one that waits for the user's pick Choose.
+ * A card's cover with the library card's own image: its fit, its corners, and the same placeholder (and music
+ * icon) as a song with no cover. A song not downloaded yet shows its YouTube thumbnail.
+ */
+const CardCover = ({ item }: { item: Item }) =>
+    item.status === 'done' && item.job ? (
+        <LibraryCardCover videoId={item.job.video_id} />
+    ) : (
+        <Image
+            className={cardStyles.image}
+            enableDebounce={false}
+            src={
+                item.videoId
+                    ? `https://i.ytimg.com/vi/${encodeURIComponent(item.videoId)}/hqdefault.jpg`
+                    : undefined
+            }
+            unloaderIcon="emptySongImage"
+        />
+    );
+
+/** A downloaded song's title on its card: it opens the song in the library. */
+const CardLibraryTitle = ({ job }: { job: Job }) => {
+    const { t } = useTranslation();
+    const { open, opening } = useOpenInLibrary();
+    const title = jobTitle(job);
+    return (
+        <Text
+            aria-busy={opening === job.id || undefined}
+            className={`${cardStyles.row} ${cardStyles.bold} ${styles.cardTitleButton}`}
+            component="button"
+            onClick={() => void open(job, title)}
+            size="md"
+            title={t('mubox.downloader.activity.openInLibrary', { title })}
+            type="button"
+        >
+            {title}
+        </Text>
+    );
+};
+
+/** A card's title, in the library card's own title style: to the song in the library, on YouTube, or plain. */
+const CardTitle = ({ item }: { item: Item }) => {
+    const { job } = item;
+    if (job?.library_path && item.status === 'done') return <CardLibraryTitle job={job} />;
+    return (
+        <Text className={`${cardStyles.row} ${cardStyles.bold}`} size="md" title={item.title}>
+            {job ? (
+                <a href={trackUrl(job.video_id)} rel="noopener noreferrer" target="_blank">
+                    {item.title}
+                </a>
+            ) : (
+                item.title
+            )}
+        </Text>
+    );
+};
+
+/**
+ * One song as Mubox's own card, the one albums and songs have, drawn with that card's own styles: the cover,
+ * the title and, muted, the artist and length. On the cover only: the checkbox (a found song) or where it stands
+ * at its top left, the ⋮ menu at its top right, and Retry or Choose at its bottom right.
  */
 const ActivityCard = memo(({ item }: { item: Item }) => {
     const { busy, chip, menu } = useItemActions(item);
-    const { job } = item;
+    const meta = [item.artist, formatDuration(item.duration)].filter(Boolean).join(' · ');
 
     return (
-        <li className={`${cardStyles.container} ${styles.card}`}>
+        <li className={cardStyles.container}>
             <div className={cardStyles.imageContainer}>
-                {item.status === 'done' && job ? (
-                    <MuboxCover fill videoId={job.video_id} />
-                ) : (
-                    <YoutubeCover fill videoId={item.videoId} />
-                )}
+                <CardCover item={item} />
                 <div className={styles.cardCorners}>
                     {item.found ? <FoundPick item={item} /> : <ItemMark item={item} />}
                     <ItemMenu menu={menu} />
@@ -711,20 +779,10 @@ const ActivityCard = memo(({ item }: { item: Item }) => {
                 )}
             </div>
             <div className={cardStyles.detailContainer}>
-                {job ? (
-                    job.library_path && item.status === 'done' ? (
-                        <LibraryLink job={job} />
-                    ) : (
-                        <TitleLink job={job} />
-                    )
-                ) : (
-                    <div className={styles.line} title={item.title}>
-                        <TextScrolling fw={500} size="md" {...SCROLL}>
-                            {item.title}
-                        </TextScrolling>
-                    </div>
-                )}
-                <MetaLine parts={[item.artist, formatDuration(item.duration)]} />
+                <CardTitle item={item} />
+                <Text className={`${cardStyles.row} ${cardStyles.muted}`} size="sm" title={meta}>
+                    {meta || '\u00a0'}
+                </Text>
             </div>
         </li>
     );

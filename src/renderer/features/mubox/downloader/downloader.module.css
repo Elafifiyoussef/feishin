@@ -171,13 +171,9 @@
     list-style: none;
 }
 
-/* Mubox's own card (item-card.module.css), with what a song in the Downloader needs on its cover */
-.card {
-    list-style: none;
-}
-
 /*
- * Over the cover, inset from its edges: the checkbox or where the song stands on the left, the ⋮ menu on the
+ * The cards are Mubox's own card (item-card.module.css) as it is; only what a Downloader song needs goes on
+ * its cover. Over the cover, inset from its edges: the checkbox or where the song stands on the left, the ⋮ menu on the
  * right. Above the cover's hover shade (z-index 5), so they stay clear when it darkens.
  */
 .card-corners {
@@ -201,6 +197,25 @@
     right: var(--theme-spacing-sm);
     bottom: var(--theme-spacing-sm);
     z-index: 6;
+}
+
+/* a downloaded song's title is a button (it opens the song in the library), drawn as the card's title */
+.card-title-button {
+    padding: 0;
+    font-family: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    background: none;
+    border: none;
+
+    &:hover {
+        text-decoration: underline;
+    }
+
+    &[aria-busy='true'] {
+        cursor: progress;
+    }
 }
 
 .card-mark {
